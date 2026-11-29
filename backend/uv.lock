@@ -1527,7 +1527,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6" },
     { name = "scipy", specifier = ">=1.17.0" },
     { name = "tifffile", specifier = ">=2026.1.28" },
-    { name = "uc2-cam-py", marker = "python_full_version >= '3.12' and sys_platform == 'linux' and extra == 'camera'", git = "https://github.com/openUC2/UC2_cam_py.git?rev=390c8604227d4478d3285ed84881807d2f18445f" },
+    { name = "uc2-cam-py", marker = "python_full_version >= '3.12' and sys_platform == 'linux' and extra == 'camera'", git = "https://github.com/openUC2/UC2_cam_py.git?rev=ad5cf47a0bf6fedc4f9d71fdbe9a58d0faa70167" },
     { name = "uc2-rest", marker = "extra == 'uc2'", git = "https://github.com/openUC2/UC2-REST.git?rev=60f15bfc543baf41e46996cd149b298419de5eac" },
     { name = "uc2canopen", marker = "extra == 'uc2'", specifier = ">=0.2.0" },
     { name = "uvicorn", specifier = ">=0.40.0" },
@@ -2774,7 +2774,7 @@ wheels = [
 [[package]]
 name = "uc2-cam-py"
 version = "2.2.2"
-source = { git = "https://github.com/openUC2/UC2_cam_py.git?rev=390c8604227d4478d3285ed84881807d2f18445f#390c8604227d4478d3285ed84881807d2f18445f" }
+source = { git = "https://github.com/openUC2/UC2_cam_py.git?rev=ad5cf47a0bf6fedc4f9d71fdbe9a58d0faa70167#ad5cf47a0bf6fedc4f9d71fdbe9a58d0faa70167" }
 dependencies = [
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" } },
     { name = "tifffile", version = "2026.11.16", source = { registry = "https://pypi.org/simple" } },

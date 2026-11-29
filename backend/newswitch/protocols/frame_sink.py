@@ -6,6 +6,7 @@ from its own thread. Who watches is the entrypoint's business: the websocket liv
 ``app.py``).
 """
 
+from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 import numpy as np
@@ -35,14 +36,27 @@ class NewestOnlySink(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class RgbaFrame:
+    """A frame a detector's driver already scaled and converted for a stream (`RgbaSink`)."""
+
+    rgba: np.ndarray
+    """The frame, ``(height, width, 4)`` uint8 RGBA, of even size (which video encoders want)."""
+    value_range: tuple[float, float] | None
+    """The levels shown as black and as white (`newswitch.drivers.stretch`), in the camera's
+    units; None: the whole range of its pixel format (a color frame)."""
+    convert_s: float
+    """How long the driver took to convert it, in seconds."""
+
+
 @runtime_checkable
-class I420Sink(Protocol):
-    """A sink that also takes frames a detector's driver already scaled and converted to I420
+class RgbaSink(Protocol):
+    """A sink that also takes frames a detector's driver already scaled and converted to RGBA
     (`LovekitSink`): sent as they are, with no conversion in Python."""
 
-    i420_width: int
+    rgba_width: int
     """How wide such a frame may be: what is sent."""
 
-    def broadcast_i420(self, detector: str, width: int, height: int, data: np.ndarray) -> None:
-        """A new frame of `detector`, `width` x `height` pixels, in I420."""
+    def broadcast_rgba(self, detector: str, frame: RgbaFrame) -> None:
+        """A new frame of `detector`, ready to send. Called from the detector's thread."""
         ...

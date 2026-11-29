@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from main_fastapi import provide_frame_broadcaster
 from newswitch.infra.streaming import FrameBroadcaster
-from newswitch.protocols.frame_sink import FrameSink
+from newswitch.protocols.frame_sink import FrameSink, RgbaFrame, RgbaSink
 from newswitch.instrument import spec
 from newswitch.microscope.run import Run
 from tests.conftest import run_settings
@@ -25,6 +25,7 @@ from app import (  # noqa: E402  (needs the extra "agent")
     provide_lovekit_sink,
 )
 from newswitch.infra.streaming.lovekit import (  # noqa: E402
+    STREAM_MAX_WIDTH,
     CameraStream,
     CameraStreams,
     LovekitSink,
@@ -285,28 +286,19 @@ def test_a_color_frame_is_binned_per_channel_and_sent_in_color() -> None:
     assert rgba.shape == (4, 6, 4) and tuple(rgba[0, 0, :3]) == (200, 0, 90)
 
 
-def test_a_frame_converted_natively_is_sent_as_it_is_in_one_layer() -> None:
-    """A camera that scales and converts to I420 itself hands that over: it goes out unchanged,
-    and every stream is published as one layer (no simulcast to encode on the agent)."""
-    from lovekit import I420Frame
-
+def test_a_frame_its_driver_converted_is_sent_as_it_is() -> None:
+    """A camera that scales and converts to RGBA itself (uc2_cam_py's ``ImgData.to_rgba``) hands
+    that over: the lovekit sink takes it, and the very array goes out, converted no further."""
     sink = LovekitSink([CameraStream("main", "main", "Main")])
+    assert isinstance(sink, RgbaSink) and sink.rgba_width == STREAM_MAX_WIDTH
     lovekit = FakeLovekit()
-    declared: list = []
-    publish = lovekit.publish
-
-    def recording(streams: list) -> FakePublished:
-        declared.extend(streams)
-        return publish(streams)
-
-    lovekit.publish = recording  # type: ignore[method-assign]
-    data = np.arange(8 * 4 * 3 // 2, dtype=np.uint8)
+    rgba = np.zeros((4, 8, 4), dtype=np.uint8)
 
     async def run() -> None:
         task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams()))  # type: ignore[arg-type]
         while lovekit.published is None:
             await asyncio.sleep(0)
-        sink.broadcast_i420("main", 8, 4, data)
+        sink.broadcast_rgba("main", RgbaFrame(rgba, (10.0, 200.0), 0.002))
         await asyncio.sleep(0.3)
         lovekit.published.stopped.set()
         await asyncio.wait_for(task, timeout=2)
@@ -314,21 +306,4 @@ def test_a_frame_converted_natively_is_sent_as_it_is_in_one_layer() -> None:
     asyncio.run(run())
     assert lovekit.published is not None
     [frame] = lovekit.published.tracks["main"].frames
-    assert isinstance(frame, I420Frame) and (frame.width, frame.height) == (8, 4)
-    assert frame.data is data
-    assert [stream.simulcast for stream in declared] == [False]
-
-
-def test_only_eight_bit_frames_go_natively_and_color_only_for_color_detectors() -> None:
-    from types import SimpleNamespace
-
-    from newswitch.drivers.uc2.uc2_detector import _natively
-
-    takes = SimpleNamespace(broadcast_i420=lambda *a: None)
-    camera = lambda fmt: SimpleNamespace(pixel_format=fmt)  # noqa: E731
-    assert _natively(takes, camera("RGB8"), colored=True) is False
-    assert _natively(takes, camera("BGR8"), colored=True) is True
-    assert _natively(takes, camera("Mono8"), colored=False) is False
-    assert _natively(takes, camera("RGB8"), colored=False) is None  # shown gray: numpy's mean
-    assert _natively(takes, camera("Mono12"), colored=False) is None  # needs the stretch
-    assert _natively(object(), camera("RGB8"), colored=True) is None  # a sink taking no I420
+    assert frame is rgba

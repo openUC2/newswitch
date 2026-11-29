@@ -8,11 +8,16 @@ from their own threads; it keeps the newest one per detector, and the background
 loop. The declared streams are held in the state `CameraStreams`, which the agent's
 bloks show (``<StructureDisplay value="@stream" />``).
 
-A stream is a view, not the data: a frame is binned down to at most `STREAM_MAX_WIDTH` pixels
-wide before it is sent (`stream_rgba`), and stretched to eight bits from a sparse sample of its
-pixels. A full 6 MP frame converted whole took 0.6 s on a Pi, and a software encoder held to the
-stream's bitrate turned it to grain; binned, it takes a few tens of milliseconds and averages the
-sensor's noise away. Images and acquisitions keep every pixel: they never go through here.
+A stream is a view, not the data: a frame is scaled down to at most `STREAM_MAX_WIDTH` pixels
+wide before it is sent, and a gray one stretched to eight bits from a sparse sample of its pixels
+(`newswitch.drivers.stretch`). A full 6 MP frame converted whole took 0.6 s on a Pi, and a
+software encoder held to the stream's bitrate turned it to grain; scaled down, it averages the
+sensor's noise away. A real camera's driver hands its frames over converted already
+(`broadcast_rgba`: uc2_cam_py's ``ImgData.to_rgba``, in C++, a few milliseconds on a Pi); other
+detectors hand over raw frames, binned and converted here (`stream_rgba`, a few tens of
+milliseconds). Images and acquisitions keep every pixel: they never go through here.
+
+lovekit takes RGBA only (``VideoTrack.send``); LiveKit converts it to the encoder's I420 itself.
 
 Not imported by `newswitch.infra.streaming`: it needs the extra ``agent``
 (``arkitekt[rekuest,lovekit]``).
@@ -22,15 +27,17 @@ import asyncio
 import logging
 import threading
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
+from functools import partial
 
 import numpy as np
-from lovekit import I420Frame, VideoStream, to_rgba
+from lovekit import VideoStream, to_rgba
 from lovekit.api.schema import Stream
 from lovekit.lovekit import Lovekit
 
-from newswitch.protocols.frame_sink import FrameSink
+from newswitch.drivers.stretch import STRETCH_PERCENTILES, STRETCH_SAMPLE, stretch_range
+from newswitch.protocols.frame_sink import FrameSink, RgbaFrame
 from newswitch.simulation.test_pattern import timestamp_rgba
 
 logger = logging.getLogger(__name__)
@@ -48,8 +55,6 @@ STREAM_MAX_WIDTH = 1024
 STREAM_BITRATE = 2_500_000
 #: How large the test pattern is (``simulate: debug``): the size a stream sends at most, 3:2.
 TEST_PATTERN_SIZE = (STREAM_MAX_WIDTH, STREAM_MAX_WIDTH * 2 // 3)
-#: Every how many pixels (per axis) the contrast stretch is sampled.
-STRETCH_SAMPLE = 4
 
 
 def binned(frame: np.ndarray, max_width: int = STREAM_MAX_WIDTH) -> np.ndarray:
@@ -81,30 +86,16 @@ def binned(frame: np.ndarray, max_width: int = STREAM_MAX_WIDTH) -> np.ndarray:
     return view.reshape(shape).mean(axis=(1, 3), dtype=np.float32)
 
 
-def _full_scale(data: np.ndarray) -> float:
-    """The brightest a frame of this kind can be: 8, 12 or 16 bits, from its type and values (a
-    12-bit camera delivers uint16 that stay below 4096)."""
-    if data.dtype == np.uint8:
-        return 255.0
-    brightest = float(data.max()) if data.size else 0.0
-    return 4095.0 if brightest <= 4095 else 65535.0
-
-
 def stream_rgba(frame: np.ndarray, max_width: int = STREAM_MAX_WIDTH) -> np.ndarray:
     """A frame as the RGBA bytes a video track takes, binned down to the stream's size.
 
-    A gray image is stretched between the 1st and 99.9th percentile of a sparse sample of its
+    A gray image is stretched between the levels `stretch_range` finds in a sparse sample of its
     pixels (a uint16 frame shifted down to eight bits shows nothing of a dim sample); a color one
     is binned and handed to lovekit's `to_rgba`."""
     data = binned(np.asarray(frame), max_width)
     if data.ndim != 2:
         return to_rgba(np.asarray(data, dtype=np.uint8) if data.dtype != np.uint8 else data)
-    sample = data[::STRETCH_SAMPLE, ::STRETCH_SAMPLE]
-    low, high = (float(v) for v in np.percentile(sample, (1.0, 99.9)))
-    if high <= low:  # nearly all of it one level (black): a small bright spot is above that
-        high = float(data.max())
-    if high <= low:  # all of it one level: shown as that level of the sensor's range, so a
-        low, high = 0.0, _full_scale(data)  # saturated frame is white and a dark one black
+    low, high = stretch_range(data[::STRETCH_SAMPLE, ::STRETCH_SAMPLE], data)
     scale = 255.0 / (high - low) if high > low else 0.0
     eight = np.clip((data - low) * scale, 0, 255).astype(np.uint8)
     rgba = np.empty((*eight.shape, 4), dtype=np.uint8)
@@ -134,7 +125,7 @@ class LovekitSink:
         """
         self.cameras = list(cameras)
         self.test_pattern = test_pattern
-        self._newest: dict[str, np.ndarray | I420Frame] = {}
+        self._newest: dict[str, np.ndarray | RgbaFrame] = {}
         self._lock = threading.Lock()
         self.offered: dict[str, int] = {}
         """How many new frames each detector had (the publisher sends the newest it takes)."""
@@ -147,15 +138,15 @@ class LovekitSink:
         with self._lock:
             self._newest[detector] = frame
 
-    #: How wide a frame handed over ready to encode (`broadcast_i420`) may be: what is sent.
-    i420_width = STREAM_MAX_WIDTH
+    #: How wide a frame handed over ready to send (`broadcast_rgba`) may be: what is sent.
+    rgba_width = STREAM_MAX_WIDTH
 
-    def broadcast_i420(self, detector: str, width: int, height: int, data: np.ndarray) -> None:
-        """Keep a frame already scaled to the stream (at most `i420_width` wide) and converted to
-        I420 by the camera's driver as the newest of `detector`: it is sent as it is, with no
+    def broadcast_rgba(self, detector: str, frame: RgbaFrame) -> None:
+        """Keep a frame already scaled to the stream (at most `rgba_width` wide) and converted to
+        RGBA by the camera's driver as the newest of `detector`: it is sent as it is, with no
         conversion here (a camera that converts natively, straight from its ring, offers it)."""
         with self._lock:
-            self._newest[detector] = I420Frame(width, height, data)
+            self._newest[detector] = frame
 
     def wants(self, detector: str) -> bool:
         """Whether a new frame of `detector` is wanted: not while the last one is still untaken,
@@ -165,7 +156,7 @@ class LovekitSink:
             self.offered[detector] = self.offered.get(detector, 0) + 1
             return detector not in self._newest
 
-    def take(self, detector: str) -> Optional[np.ndarray | I420Frame]:
+    def take(self, detector: str) -> np.ndarray | RgbaFrame | None:
         """The newest frame of `detector` since the last take, or None."""
         with self._lock:
             return self._newest.pop(detector, None)
@@ -196,9 +187,9 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
             title=camera.title,
             max_framerate=MAX_FPS,
             max_bitrate=STREAM_BITRATE,
-            # One full-size layer: few viewers watch it, and every layer more is another software
-            # encoding on the agent's machine (the Pi 5 encodes no video in hardware).
-            simulcast=False,
+            # lovekit 7 publishes with LiveKit's default options and offers no choice of layers:
+            # one full-size layer would spare the agent's machine every software encoding more
+            # (the Pi 5 encodes no video in hardware), but cannot be asked for (open point).
         )
         for camera in sink.cameras
     ]
@@ -216,19 +207,30 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
                     rgba = timestamp_rgba(*TEST_PATTERN_SIZE, frame=stats.total(camera.key) + 1)
                     drawn = time.perf_counter()
                     await published[camera.key].send(rgba)
-                    stats.add(camera.key, rgba[..., 0], drawn - started, time.perf_counter() - drawn)
+                    stats.add(
+                        camera.key,
+                        rgba.shape,
+                        partial(_levels, rgba[..., 0]),
+                        drawn - started,
+                        time.perf_counter() - drawn,
+                    )
                 stats.report(sink)
                 busy = time.perf_counter() - started_round
                 await asyncio.sleep(max(0.0, 1.0 / MAX_FPS - busy))
                 continue
             for camera in sink.cameras:
                 frame = sink.take(camera.detector)
-                if isinstance(frame, I420Frame):
+                if isinstance(frame, RgbaFrame):
                     # Scaled and converted by the camera's driver already: sent as it is.
                     started = time.perf_counter()
-                    await published[camera.key].send(frame)
-                    plane = frame.data[: frame.width * frame.height].reshape(frame.height, frame.width)
-                    stats.add(camera.key, plane, 0.0, time.perf_counter() - started)
+                    await published[camera.key].send(frame.rgba)
+                    stats.add(
+                        camera.key,
+                        frame.rgba.shape,
+                        partial(_stretched, frame.value_range),
+                        frame.convert_s,
+                        time.perf_counter() - started,
+                    )
                     sent_any = True
                 elif frame is not None:
                     # Binned and converted off the event loop, which also runs the agent's
@@ -239,7 +241,8 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
                     await published[camera.key].send(rgba)
                     stats.add(
                         camera.key,
-                        frame,
+                        frame.shape,
+                        partial(_levels, frame),
                         converted - started,
                         time.perf_counter() - converted,
                     )
@@ -251,14 +254,21 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
             await asyncio.sleep(max(0.0, 1.0 / MAX_FPS - busy) if sent_any else POLL_INTERVAL_S)
 
 
-def _levels(frame: Optional[np.ndarray]) -> str:
-    """How bright the last frame sent was: its 1st and 99.9th percentile and its brightest pixel,
+def _levels(frame: np.ndarray) -> str:
+    """How bright a raw frame sent was: its 1st and 99.9th percentile and its brightest pixel,
     in its own units (so a black frame shows as one, and a dark one with a bright spot too)."""
-    if frame is None:
-        return "-"
     sample = np.asarray(frame)[::STRETCH_SAMPLE, ::STRETCH_SAMPLE]
-    low, high = np.percentile(sample, (1.0, 99.9))
+    low, high = np.percentile(sample, STRETCH_PERCENTILES)
     return f"p1 {low:.0f} / p99.9 {high:.0f} / max {np.asarray(frame).max():.0f}"
+
+
+def _stretched(value_range: tuple[float, float] | None) -> str:
+    """How a frame its driver converted was stretched: the levels shown as black and as white, in
+    the camera's units, or its pixel format's whole range (a color frame)."""
+    if value_range is None:
+        return "full range"
+    low, high = value_range
+    return f"stretch {low:.0f} - {high:.0f}"
 
 
 class _Stats:
@@ -272,7 +282,7 @@ class _Stats:
         self.send: dict[str, float] = {}
         self.shape: dict[str, tuple[int, ...]] = {}
         self.offered_before: dict[str, int] = {}
-        self.last: dict[str, np.ndarray] = {}
+        self.levels: dict[str, Callable[[], str]] = {}
         self.totals: dict[str, int] = {}
 
     def total(self, key: str) -> int:
@@ -280,11 +290,17 @@ class _Stats:
         return self.totals.get(key, 0)
 
     def add(
-        self, key: str, frame: np.ndarray, convert: float, send: float
+        self,
+        key: str,
+        shape: tuple[int, ...],
+        levels: Callable[[], str],
+        convert: float,
+        send: float,
     ) -> None:
-        self.last[key] = frame
+        """A frame of `shape` was sent on `key`, converted in `convert` and sent in `send` seconds.
+        `levels` says how bright it was: called only when the stats are said, for the last one."""
+        self.levels[key] = levels
         self.totals[key] = self.totals.get(key, 0) + 1
-        shape = frame.shape
         self.sent[key] = self.sent.get(key, 0) + 1
         self.convert[key] = self.convert.get(key, 0.0) + convert
         self.send[key] = self.send.get(key, 0.0) + send
@@ -303,15 +319,15 @@ class _Stats:
             if not new and not sent:
                 continue
             logger.info(
-                "stream %s: camera offered %.1f fps, sent %.1f fps, frame %s, convert %.0f ms, "
-                "send %.0f ms, levels %s",
+                "stream %s: camera offered %.1f fps, sent %.1f fps, frame %s, convert %.1f ms, "
+                "send %.1f ms, levels %s",
                 key,
                 new / elapsed,
                 sent / elapsed,
                 "x".join(str(n) for n in self.shape.get(key, ())),
                 1000 * self.convert.get(key, 0.0) / max(sent, 1),
                 1000 * self.send.get(key, 0.0) / max(sent, 1),
-                _levels(self.last.get(key)),
+                self.levels[key]() if key in self.levels else "-",
             )
         self.since = time.monotonic()
         self.sent.clear()

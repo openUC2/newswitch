@@ -50,8 +50,9 @@ uc2 = [
     "esptool>=4.8",
     "canopen>=2.3",
 ]
-# Cameras through uc2_cam_py (newswitch.drivers.uc2.uc2_detector), pinned to a commit (2.2.2,
-# tag v2.2.2; Python 3.12 to 3.15); to update, enter the new SHA and run `uv lock`. It is a C++
+# Cameras through uc2_cam_py (newswitch.drivers.uc2.uc2_detector), pinned to a commit (2.2.2 and
+# `ImgData.to_rgba` from c649027, untagged; Python 3.12 to 3.15): the live stream to lovekit is
+# converted with it. To update, enter the new SHA and run `uv lock`. It is a C++
 # extension built from source on Linux - hence the markers, and CI leaves this extra out. With the
 # MVS SDK (MVS_ROOT, see [tool.uv] below) it supports HikRobot cameras, without it only its
 # simulated camera.
@@ -70,7 +71,7 @@ mikro = [
     "mikro==15.1.0",
 ]
 camera = [
-    "uc2-cam-py @ git+https://github.com/openUC2/UC2_cam_py.git@390c8604227d4478d3285ed84881807d2f18445f ; sys_platform == 'linux' and python_version >= '3.12'",
+    "uc2-cam-py @ git+https://github.com/openUC2/UC2_cam_py.git@ad5cf47a0bf6fedc4f9d71fdbe9a58d0faa70167 ; sys_platform == 'linux' and python_version >= '3.12'",
 ]
 # newswitch's native parts (backend/native, Rust): acquisitions streamed into mikro exposure by
 # exposure, straight from the camera's ring slot (newswitch.infra.mikro.stream). Building it needs a

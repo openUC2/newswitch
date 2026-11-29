@@ -26,9 +26,14 @@ from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager, _pixels  # no
 from newswitch.infra.streaming import FrameBroadcaster  # noqa: E402
 from newswitch.instrument import parts as instrument_parts  # noqa: E402
 from newswitch.instrument import spec  # noqa: E402
-from newswitch.models.devices import AxisWindow, Detector  # noqa: E402
+from newswitch.models.devices import AxisWindow, Detector, DetectorAxis  # noqa: E402
 from newswitch.protocols import DetectorManager  # noqa: E402
-from newswitch.protocols.frame_sink import FrameSink, I420Sink, NewestOnlySink  # noqa: E402
+from newswitch.protocols.frame_sink import (  # noqa: E402
+    FrameSink,
+    NewestOnlySink,
+    RgbaFrame,
+    RgbaSink,
+)
 from newswitch.states.detector import DetectorState  # noqa: E402
 from tests.conftest import CAM_TEST  # noqa: E402
 
@@ -82,25 +87,25 @@ class RecordingBroadcaster(FrameBroadcaster):
 
 
 class LovekitLikeSink(RecordingBroadcaster):
-    """A sink like lovekit's: it says whether it wants a frame, and takes I420 too."""
+    """A sink like lovekit's: it says whether it wants a frame, and takes RGBA ready to send."""
 
-    i420_width = 320
+    rgba_width = 320
 
     def __init__(self, wanted: bool = True) -> None:
         """Wanting every frame, or none."""
         super().__init__()
         self.wanted = wanted
         self.asked = 0
-        self.i420: list[tuple[str, int, int, np.ndarray]] = []
+        self.rgba: list[tuple[str, RgbaFrame]] = []
 
     def wants(self, detector: str) -> bool:
         """Whether it wants a frame: as constructed."""
         self.asked += 1
         return self.wanted
 
-    def broadcast_i420(self, detector: str, width: int, height: int, data: np.ndarray) -> None:
-        """Keep the I420 frame."""
-        self.i420.append((detector, width, height, data))
+    def broadcast_rgba(self, detector: str, frame: RgbaFrame) -> None:
+        """Keep the converted frame."""
+        self.rgba.append((detector, frame))
 
 
 class Handle:
@@ -497,25 +502,65 @@ def test_live_goes_on_across_a_restart(make_manager: ManagerFactory) -> None:
 def test_a_sink_that_wants_no_frame_gets_none(make_manager: ManagerFactory) -> None:
     """A sink that keeps only the newest frame is asked first; wanting none, it gets none."""
     sink = LovekitLikeSink(wanted=False)
-    assert isinstance(sink, NewestOnlySink) and isinstance(sink, I420Sink)
+    assert isinstance(sink, NewestOnlySink) and isinstance(sink, RgbaSink)
     manager = make_manager()
     start_live(manager, sink)
     wait_until(lambda: sink.asked >= 3)
-    assert sink.sent == [] and sink.i420 == []
+    assert sink.sent == [] and sink.rgba == []
 
 
-def test_without_a_native_conversion_an_i420_sink_gets_copies(
-    make_manager: ManagerFactory,
+@pytest.mark.parametrize("pixel_format", ["Mono16", "Mono8"])
+def test_an_rgba_sink_gets_frames_converted_by_the_camera(
+    make_manager: ManagerFactory, pixel_format: str
 ) -> None:
-    """uc2_cam_py 2.2.2 converts no image to I420 itself: a sink that takes I420 gets copies of
-    a Mono8 camera's images, as every other sink."""
-    assert not uc2_detector._NATIVE_I420
+    """A sink that takes RGBA gets each image scaled to its width and converted by uc2_cam_py, no
+    copy: gray, stretched between the levels sampled from the slot, of even size."""
     sink = LovekitLikeSink()
-    manager = make_manager(vendor_options={**VENDOR_OPTIONS, "pixel_format": "Mono8"})
+    manager = make_manager(vendor_options={**VENDOR_OPTIONS, "pixel_format": pixel_format})
     start_live(manager, sink)
-    wait_until(lambda: len(sink.sent) >= 3)
-    assert sink.i420 == []
-    assert all(frame.shape == PLANE and frame.dtype == np.uint8 for _, frame in sink.sent)
+    wait_until(lambda: len(sink.rgba) >= 3)
+    assert sink.sent == []
+    for name, frame in sink.rgba:
+        assert name == NAME
+        assert frame.rgba.shape == (240, 320, 4) and frame.rgba.dtype == np.uint8
+        assert frame.value_range is not None and frame.value_range[0] < frame.value_range[1]
+        rgba = frame.rgba
+        assert (rgba[..., 0] == rgba[..., 1]).all() and (rgba[..., 0] == rgba[..., 2]).all()
+        assert (rgba[..., 3] == 255).all() and rgba[..., 0].max() >= 250  # the spot, stretched
+        assert frame.convert_s >= 0
+
+
+def test_a_color_image_goes_to_an_rgba_sink_in_its_colors(manager: UC2DetectorManager) -> None:
+    """A color camera's image, its detector described in color, is converted in its colors and
+    not stretched (the whole 8 bits); an odd size is cut to even."""
+    cam = manager._cameras[NAME]
+    colors = DetectorAxis("c", "spectrum", size=3, delivered_by=f"{NAME}.colors")
+    colored = dataclasses.replace(
+        cam, detector=dataclasses.replace(cam.detector, axes=[*cam.detector.axes, colors])
+    )
+    data = np.zeros((5, 7, 3), dtype=np.uint8)
+    data[..., 0], data[..., 2] = 200, 90
+    sink = LovekitLikeSink()
+    image = uc2_cam_py.ImgData(data, 0, 0, 0, 0, 0, _handle=Handle(valid=True))
+    UC2DetectorManager._send_live(sink, colored, image)
+    [(_, frame)] = sink.rgba
+    assert frame.value_range is None and frame.rgba.shape == (4, 6, 4)
+    assert tuple(frame.rgba[0, 0]) == (200, 0, 90, 255)
+
+
+def test_an_overwritten_image_is_not_sent_converted_either(manager: UC2DetectorManager) -> None:
+    """An image whose ring slot the camera reused while it was converted is not sent."""
+    sink = LovekitLikeSink()
+    cam = manager._cameras[NAME]
+
+    def image(valid: bool) -> Any:  # noqa: ANN401
+        data = np.arange(PLANE[0] * PLANE[1], dtype=np.uint16).reshape(*PLANE, 1)
+        return uc2_cam_py.ImgData(data, 0, 0, 0, 0, 0, _handle=Handle(valid))
+
+    UC2DetectorManager._send_live(sink, cam, image(valid=False))
+    assert sink.rgba == []
+    UC2DetectorManager._send_live(sink, cam, image(valid=True))
+    assert [(name, frame.rgba.shape) for name, frame in sink.rgba] == [(NAME, (240, 320, 4))]
 
 
 def test_an_overwritten_image_is_dropped(manager: UC2DetectorManager) -> None:

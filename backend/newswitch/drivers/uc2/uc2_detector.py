@@ -14,7 +14,9 @@ session (and a new file when recording).
 
 The live stream does not poll: a streaming camera calls back with each new image
 (uc2_cam_py's ``set_image_callback``, on a thread of its own per camera), at most
-`LIVE_MAX_RATE_HZ` a second; the live loop only looks after which camera streams.
+`LIVE_MAX_RATE_HZ` a second; the live loop only looks after which camera streams. A sink that
+takes RGBA (lovekit's) gets each image scaled and converted by uc2_cam_py (``ImgData.to_rgba``,
+in C++ without the GIL), straight from the ring slot; any other sink gets a copy.
 
 uc2_cam_py (2.0 and later) delivers every image as ``(H, W, C)``, a single channel (mono, raw
 Bayer) with C = 1; `_pixels` makes that ``(y, x)``, so only color comes as ``(y, x, 3)``.
@@ -41,17 +43,18 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import koil
 import numpy as np
 import uc2_cam_py
 
 from newswitch.drivers import readout as windows_of
+from newswitch.drivers.stretch import STRETCH_SAMPLE, stretch_range
 from newswitch.models.devices import AxisWindow, Detector
 from newswitch.protocols.dataset_store import FrameMemory
 from newswitch.protocols.detector import DetectorFrame, DetectorSessionInfo
-from newswitch.protocols.frame_sink import FrameSink, I420Sink, NewestOnlySink
+from newswitch.protocols.frame_sink import FrameSink, NewestOnlySink, RgbaFrame, RgbaSink
 from newswitch.states.detector import DetectorState
 
 logger = logging.getLogger(__name__)
@@ -147,29 +150,26 @@ def _mirror(detector: Detector, camera: uc2_cam_py.Camera) -> None:
     _mirror_recording(detector, camera)
 
 
-#: Pixel formats a frame is handed to a stream in natively (`ImgData.to_i420`), with whether
-#: they are BGR: 8 bits, which need no contrast stretch to be seen. Deeper mono formats keep the
-#: stretch of the stream's own conversion (`newswitch.infra.streaming.lovekit.stream_rgba`).
-_NATIVE_FORMATS = {"RGB8": False, "BGR8": True, "Mono8": False}
+def _stream_rgba(image: uc2_cam_py.ImgData, colored: bool, max_width: int) -> RgbaFrame:
+    """`image` as a stream sends it, converted by uc2_cam_py (``ImgData.to_rgba``: in C++, without
+    the GIL, straight from the ring slot, no copy of the whole frame): area-averaged down to at
+    most `max_width` pixels wide and cut to even size.
 
-#: Whether uc2_cam_py converts an image to I420 itself (`ImgData.to_i420`). No released version
-#: does (2.2.2 has no such method): until one does, every live frame is copied and the sink
-#: converts it. The driver's one feature check, made once, so the native path works as soon as
-#: uc2_cam_py brings it and cannot fail before.
-_NATIVE_I420 = hasattr(uc2_cam_py.ImgData, "to_i420")
-
-
-def _natively(sink: FrameSink, camera: uc2_cam_py.Camera, colored: bool) -> Optional[bool]:
-    """Whether a frame of `camera` goes to `sink` converted natively, and if so whether it is
-    BGR; None when it does not (uc2_cam_py cannot, the sink takes no I420, the format needs a
-    stretch, or a color camera whose detector is described without colors, which the stream
-    shows gray)."""
-    if not _NATIVE_I420 or not isinstance(sink, I420Sink):
-        return None
-    bgr = _NATIVE_FORMATS.get(camera.pixel_format)
-    if bgr is None or (camera.pixel_format != "Mono8" and not colored):
-        return None
-    return bgr
+    A gray image (mono, or raw Bayer, which uc2_cam_py demosaics) is stretched between the levels
+    of `stretch_range`, sampled from the slot; a color one shows its pixel format's whole range.
+    The caller checks ``image.is_valid()`` afterwards: the slot may have been reused meanwhile.
+    """
+    started = time.perf_counter()
+    data = image.data
+    width = data.shape[1]
+    value_range: tuple[float, float] | None = None
+    if not colored:
+        step = STRETCH_SAMPLE * max(1, width // max_width)
+        value_range = stretch_range(data[::step, ::step, 0], data[..., 0])
+    rgba = image.to_rgba(None if width <= max_width else max_width, value_range=value_range)
+    height, width = rgba.shape[:2]
+    even = rgba[: height // 2 * 2, : width // 2 * 2]
+    return RgbaFrame(even, value_range, time.perf_counter() - started)
 
 
 def _plane(data: np.ndarray) -> np.ndarray:
@@ -781,23 +781,24 @@ class UC2DetectorManager:
 
         Takes no lock of the manager's: `_leave_live` holds them while it waits for a running call.
         A sink that keeps only the newest frame says with ``wants`` when it wants none; the image is
-        then not copied at all. The image is a view onto its ring slot, which the camera may reuse
-        while it is read: it is sent only if `ImgData.is_valid` still holds afterwards, else dropped
-        (the next one comes with the next call). An exception here is logged by uc2_cam_py on the
-        camera's logger, and the calls go on.
+        then not converted or copied at all. A sink that takes RGBA (`RgbaSink`, lovekit's) gets it
+        converted to the stream's size by uc2_cam_py (`_stream_rgba`), other sinks a copy. The
+        image is a view onto its ring slot, which the camera may reuse while it is read: it is sent
+        only if `ImgData.is_valid` still holds afterwards, else dropped (the next one comes with the
+        next call). An exception here is logged by uc2_cam_py on the camera's logger, and the calls
+        go on.
         """
         name = cam.detector.name
         if isinstance(sink, NewestOnlySink) and not sink.wants(name):
             return
         data = _pixels(image.data)
         colored = data.ndim == 3 and cam.detector.has_axis("c")
-        native = _natively(sink, cam.camera, colored)
-        if native is not None and isinstance(sink, I420Sink):
-            # Scaled and converted to I420 natively, straight from the ring slot, without the
-            # GIL: no copy of the whole frame, no conversion in Python (`_NATIVE_I420`).
-            width, height, i420 = image.to_i420(sink.i420_width, bgr=native)  # type: ignore[attr-defined]
+        # A color camera whose detector is described without colors is shown gray, as the mean of
+        # its colors: that only the copy below makes.
+        if isinstance(sink, RgbaSink) and (colored or data.ndim == 2):
+            frame = _stream_rgba(image, colored, sink.rgba_width)
             if image.is_valid():
-                sink.broadcast_i420(name, width, height, i420)
+                sink.broadcast_rgba(name, frame)
             return
         copy = data.copy()
         if image.is_valid():
