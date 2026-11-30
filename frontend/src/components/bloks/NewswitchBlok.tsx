@@ -32,6 +32,7 @@ import {
   mapActionArguments,
   mergeLiveState,
   selfStateKeys,
+  statesByKey,
   taskUpdateOf,
   type NewswitchBlokDeclaration,
 } from "@/lib/blok/newswitch";
@@ -55,13 +56,13 @@ const ACTIONS_BY_NAME = new Map<string, ActionDefinition<unknown, unknown>>(
   ),
 );
 
-const STATE_DEFINITIONS: Record<
-  string,
-  StateDefinition<Record<string, unknown>, string> | undefined
-> = appDefinition.states as Record<
-  string,
-  StateDefinition<Record<string, unknown>, string>
->;
+/** By the key a blok demands a state by (`detector`), as `ACTIONS_BY_NAME` by name. */
+const STATE_DEFINITIONS = statesByKey(
+  appDefinition.states as Record<
+    string,
+    StateDefinition<Record<string, unknown>, string>
+  >,
+);
 
 const TERMINAL: ReadonlySet<Task["status"]> = new Set([
   "completed",
@@ -120,7 +121,7 @@ export function NewswitchBlok({ blok, ...rendererProps }: NewswitchBlokProps) {
   const stateContext = useStateContext();
   useEffect(() => {
     for (const key of stateKeys) {
-      const definition = STATE_DEFINITIONS[key];
+      const definition = STATE_DEFINITIONS.get(key);
       if (definition) void stateContext.ensureState(definition);
     }
   }, [stateContext, stateKeys]);
@@ -143,7 +144,7 @@ export function NewswitchBlok({ blok, ...rendererProps }: NewswitchBlokProps) {
       );
     }
     for (const key of stateKeys) {
-      if (!STATE_DEFINITIONS[key]) {
+      if (!STATE_DEFINITIONS.has(key)) {
         unavailable.set(
           SELF_DEPENDENCY,
           `This app has no state "${key}" (is the frontend out of date?)`,

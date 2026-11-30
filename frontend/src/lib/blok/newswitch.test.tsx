@@ -11,9 +11,11 @@ import {
   mapActionArguments,
   mergeLiveState,
   selfStateKeys,
+  statesByKey,
   taskUpdateOf,
   type NewswitchBlokDeclaration,
 } from "./newswitch";
+import { appDefinition } from "@/apps/default/app";
 import BlokRenderer from "@arkitektio/bsx/renderer/BlokRenderer";
 import { locksOf } from "./microscope/locks";
 import { newswitchBlokCatalog } from "./microscope/catalog";
@@ -229,5 +231,28 @@ describe("microscope panel locks", () => {
   it("are the locks the panel's actions take", () => {
     expect(locksOf(["move", "move_home"])).toContain("motion");
     expect(locksOf(["no_such_action"])).toEqual([]);
+  });
+});
+
+describe("the app's states, as bloks demand them", () => {
+  // The generated app, not a fixture: its states are named by symbol
+  // (`DetectorState`), a blok demands them by the backend's key (`detector`).
+  const states = statesByKey(appDefinition.states);
+
+  it("finds every generated state by its own key", () => {
+    for (const definition of Object.values(appDefinition.states)) {
+      expect(states.get(definition.key)).toBe(definition);
+    }
+  });
+
+  it("finds what the bench view reads", () => {
+    for (const key of ["detector", "move", "optics", "source", "tune"]) {
+      expect(states.get(key)?.key).toBe(key);
+    }
+  });
+
+  it("finds no state the app does not have", () => {
+    expect(states.get("DetectorState")).toBeUndefined();
+    expect(states.get("no_such_state")).toBeUndefined();
   });
 });

@@ -65,6 +65,21 @@ export const selfStateKeys = (blok: NewswitchBlokDeclaration): string[] => [
   ),
 ];
 
+/**
+ * The app's state definitions by the key the backend publishes them under,
+ * which is the key a blok demands (`detector`); the generated object names
+ * them by symbol (`DetectorState`).
+ */
+export const statesByKey = <T extends { readonly key: string }>(
+  states: Readonly<Record<string, T>>,
+): ReadonlyMap<string, T> =>
+  new Map(
+    Object.values(states).map((definition): [string, T] => [
+      definition.key,
+      definition,
+    ]),
+  );
+
 /** Dependencies other than `self`: nothing in newswitch can serve them. */
 export const foreignDependencyKeys = (
   blok: NewswitchBlokDeclaration,
