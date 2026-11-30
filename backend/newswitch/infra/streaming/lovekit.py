@@ -1,6 +1,6 @@
 """The detectors' frames as lovekit streams (arkitekt agent, ``app.py``).
 
-Every detector is a lovekit `VideoStream`, keyed by its cube in the instrument
+Every detector is a lovekit `VideoStreamInput`, keyed by its cube in the instrument
 (lovekit keeps a stream's id by its key over restarts; detectors change with
 the description's order), titled by its name. The detectors hand their frames to a `LovekitSink`
 from their own threads; it keeps the newest one per detector, and the background hook
@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from functools import partial
 
 import numpy as np
-from lovekit import VideoStream, to_rgba
+from lovekit import VideoStreamInput, to_rgba
 from lovekit.api.schema import Stream
 from lovekit.lovekit import Lovekit
 
@@ -181,9 +181,9 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
         raise TypeError(f"lovekit publishes a LovekitSink, not {type(sink).__name__}")
     if not sink.cameras:
         return  # no detector, no stream
-    declared = [
-        VideoStream(
-            camera.key,
+    declared = {
+        camera.key: VideoStreamInput(
+            key=camera.key,
             title=camera.title,
             max_framerate=MAX_FPS,
             max_bitrate=STREAM_BITRATE,
@@ -192,8 +192,8 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
             # (the Pi 5 encodes no video in hardware), but cannot be asked for (open point).
         )
         for camera in sink.cameras
-    ]
-    async with lovekit.publish(declared) as published:
+    }
+    async with lovekit.publish(declared.values()) as published:
         streams = list(published.streams)
         live.titles = [stream.title or stream.key for stream in streams]
         live.streams = streams
@@ -206,7 +206,7 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
                     started = time.perf_counter()
                     rgba = timestamp_rgba(*TEST_PATTERN_SIZE, frame=stats.total(camera.key) + 1)
                     drawn = time.perf_counter()
-                    await published[camera.key].send(rgba)
+                    await published[declared[camera.key]].send(rgba)
                     stats.add(
                         camera.key,
                         rgba.shape,
@@ -223,7 +223,7 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
                 if isinstance(frame, RgbaFrame):
                     # Scaled and converted by the camera's driver already: sent as it is.
                     started = time.perf_counter()
-                    await published[camera.key].send(frame.rgba)
+                    await published[declared[camera.key]].send(frame.rgba)
                     stats.add(
                         camera.key,
                         frame.rgba.shape,
@@ -238,7 +238,7 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
                     started = time.perf_counter()
                     rgba = await asyncio.to_thread(stream_rgba, frame)
                     converted = time.perf_counter()
-                    await published[camera.key].send(rgba)
+                    await published[declared[camera.key]].send(rgba)
                     stats.add(
                         camera.key,
                         frame.shape,

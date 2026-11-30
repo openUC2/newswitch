@@ -56,9 +56,9 @@ class FakePublished:
         self.tracks = {key: FakeTrack() for key in keys}
         self.stopped = asyncio.Event()
 
-    def __getitem__(self, key: str) -> FakeTrack:
-        """The track of `key`."""
-        return self.tracks[key]
+    def __getitem__(self, declaration: object) -> FakeTrack:
+        """The track of `declaration` (lovekit's ``live[declaration]``)."""
+        return self.tracks[declaration.key]  # type: ignore[attr-defined]
 
     async def __aenter__(self) -> "FakePublished":
         """Published."""

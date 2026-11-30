@@ -18,7 +18,7 @@ dependencies = [
     "pint>=0.25.2",
     "pydantic>=2.11.4",
     "pyserial-asyncio>=0.6",
-    "arkitekt==19.1.0",
+    "arkitekt==19.2.0",
     "arkitekt-fastapi==4.1.1",
     "arkitekt-runtime==11.0.0",
     "arkitekt-spec==14.2.0",
@@ -60,9 +60,9 @@ uc2 = [
 # server through rekuest, the cameras streamed through lovekit (newswitch.infra.streaming), its images
 # and their metadata in the mikro that server provides.
 agent = [
-    "arkitekt[rekuest,lovekit]==19.1.0",
+    "arkitekt[rekuest,lovekit]==19.2.0",
     # 7: Lovekit is a client an app names (App(clients=[Lovekit])).
-    "lovekit>=7",
+    "lovekit>=7.1",
     "mikro==15.1.0",
 ]
 # Talking to a mikro in FastAPI mode (`newswitch.infra.mikro.connection`), where nothing
