@@ -1,0 +1,83 @@
+# One real USB3 camera and nothing else: no board, no stage, no light of its own to control. Like
+# cam-test, but with a real camera instead of the simulated one: a MV-CA023-10UM (monochrome,
+# 1920 x 1200 pixels of 5.86 um, global shutter), serial 00DA7175291. Start the backend with
+#   NEWSWITCH_CONFIG=instruments/hik-test just dev
+# (needs the extra "camera": uv sync --extra camera, and the camera plugged in). Another camera:
+# enter its serial_number (uc2_cam_py.list_cameras() lists them) and its sensor's size, which
+# must be the camera's exactly.
+
+spec: newswitch/instrument/v0
+name: hik-test
+
+cubes:
+  sample:
+    element:
+      kind: sample
+      simulation: gfp-beads
+      simulations:   # what can be on it; simulation: says which is
+        gfp-beads:
+          fluorophore: egfp
+          absorbed: 1.0e-4
+          transmit: 0.9
+          reflect: 1.0e-6
+          pattern: {beads: 3600, radius: 10 um, depth: 4 um}
+
+  # Nothing can be imaged without lenses: two alike, so a pixel on the sample is a pixel on the sensor.
+  lens_a:
+    element: {kind: lens, f: 50 mm, na: 0.1, immersion: air}
+
+  lens_b:
+    element: {kind: lens, f: 50 mm}
+
+  hik_cam:
+    element:
+      kind: sensor
+      axes: {x: {size: 1920, pitch: 5.86 um}, y: {size: 1200, pitch: 5.86 um}}
+      readout: scmos
+    tunes:
+      # within what the camera reports: 0.5-163 Hz, 0.024 ms - 10 s, 0-23.98 dB
+      frame_rate: {initial: 30 Hz, min: 1 Hz, max: 160 Hz, step: 1 Hz}
+      exposure: {initial: 10 ms, step: 0.1 ms, min: 0.1 ms, max: 10 s}
+      gain: {initial: 0 dB, step: 1 dB, min: 0 dB, max: 23 dB}
+      binning: {initial: 1, min: 1, max: 2, step: 1}
+
+illumination: []
+
+detection:
+  - {from: sample, to: lens_a, distance: focus}
+  - {from: lens_a, to: lens_b, distance: 100 mm}
+  - {from: lens_b, to: hik_cam, distance: focus}
+
+settings:
+  simulate: unwired
+  db_path: arkitekt_agent.db
+  image_dir: /tmp/newswitch/images
+  cache_dir: /tmp/newswitch/cache
+  calibration_dir: data/calibration
+  camera_recording_dir: data/recordings
+
+hardware:
+  cameras:
+    hik_cam:
+      protocol: usb3-vision
+      vendor: HikRobot
+      serial_number: "00DA7175291"
+      buffer_size: 8
+      store_image_data: false  # true records every image to camera_recording_dir
+      # no vendor_options: uc2_cam_py's HikRobot camera takes none; its pixel format is the one
+      # the camera is set to, as uc2_cam_py reports it
+
+# What the frontend shows: bloks in blok language v2, checked against the catalog the frontend
+# publishes (newswitch/infra/ui/newswitch-catalog.json). `catalog` names the version they were written
+# against; the blok marked default is shown first. A blok naming an action this microscope does not
+# have is refused at startup.
+ui:
+  catalog: newswitch@10
+  bloks:
+    view-camera:
+      description: 'Camera: the live image of the camera, its sensor and its settings.'
+      default: true
+      file: view.bsx
+    view-minimal:
+      description: 'Minimal: the live image, nothing else.'
+      file: ../views/minimal.bsx
