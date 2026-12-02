@@ -1,0 +1,111 @@
+<Blok kind="agent" context="panel" catalog="https://arkitekt.live/catalogs/orkestrator/v1">
+<local name="live_opacity" kind="FLOAT" default={0.9} persist />
+<local name="show_live" kind="BOOL" default={true} persist />
+<local name="show_latest" kind="BOOL" default={true} persist />
+<Resizable direction="row" className="h-full w-full">
+    <ResizablePanel defaultSize={75}>
+        <!-- One space, the sample's micrometres: the stage plate, the latest acquisition and each
+             camera's stream where it looks, lined up by their output axes x, y, z. -->
+        <Scene camera="top" grid={false}>
+            <if when={list.len(value: self.stage_view.plate) == 4}>
+                <Transform matrix={self.stage_view.plate} gizmo={false}>
+                    <Model src={self.assets.stage_plate} />
+                </Transform>
+            </if>
+            <if when={show_latest && self.stage_view.latest != null}>
+                <MikroSceneMount value={self.stage_view.latest} />
+            </if>
+            <if when={show_live}>
+                <foreach items={list.range(start: 0, end: list.len(value: self.camera_streams.streams))} let="i" key={i}>
+                    <if when={list.len(value: list.at(value: self.camera_streams.placements, index: i) ?? []) > 0}>
+                        <LovekitVideo
+                            value={list.at(value: self.camera_streams.streams, index: i)}
+                            transform={list.at(value: self.camera_streams.placements, index: i)}
+                            output={[
+                                {name: "x", type: "SPACE", unit: "um"},
+                                {name: "y", type: "SPACE", unit: "um"},
+                                {name: "z", type: "SPACE", unit: "um"}
+                            ]}
+                            opacity={live_opacity} />
+                    </if>
+                </foreach>
+            </if>
+        </Scene>
+    </ResizablePanel>
+    <ResizableHandle withHandle={true} />
+    <ResizablePanel defaultSize={25} minSize={18} maxSize={40}>
+        <ScrollArea className="h-full">
+            <div className="flex flex-col gap-3 p-3">
+
+                <!-- live -->
+                <Card className="gap-2 py-3">
+                    <div className="flex items-center justify-between gap-2 px-3">
+                        <div className="flex items-center gap-2">
+                            <Icon name="video" size={16} className="text-primary" />
+                            <Text size="sm" weight="semibold">Live</Text>
+                            <if when={self.detector.is_acquiring}>
+                                <Badge variant="secondary" icon="activity">On</Badge>
+                            </if>
+                        </div>
+                        <Switch bind={show_live} />
+                    </div>
+                    <div className="flex gap-1 px-3">
+                        <Button size="sm" icon="play" onClick={self.start_live_view()}>Start</Button>
+                        <Button size="sm" variant="ghost" icon="pause" onClick={self.stop_live_view()}>Stop</Button>
+                    </div>
+                    <div className="flex items-center gap-2 px-3">
+                        <Text size="xs" tone="muted" className="w-14">Opacity</Text>
+                        <Slider className="flex-1" bind={live_opacity} min={0} max={1} step={0.05} />
+                    </div>
+                    <foreach items={list.range(start: 0, end: list.len(value: self.camera_streams.streams))} let="i" key={i}>
+                        <if when={list.len(value: list.at(value: self.camera_streams.placements, index: i) ?? []) == 0}>
+                            <Text size="xs" tone="muted" className="px-3">{str.concat(values: [list.at(value: self.camera_streams.titles, index: i), ": not placed yet (no frame, or not on the sample)"])}</Text>
+                        </if>
+                    </foreach>
+                </Card>
+
+                <!-- the latest acquisition -->
+                <Card className="gap-2 py-3">
+                    <div className="flex items-center justify-between gap-2 px-3">
+                        <div className="flex items-center gap-2">
+                            <Icon name="image" size={16} className="text-primary" />
+                            <Text size="sm" weight="semibold">Latest acquisition</Text>
+                        </div>
+                        <Switch bind={show_latest} />
+                    </div>
+                    <div className="px-3">
+                        <StructureDisplay value={self.stage_view.latest} variant="card" emptyText="Nothing acquired yet: acquire in the Acquire view." />
+                    </div>
+                </Card>
+
+                <!-- the stage -->
+                <Card className="gap-2 py-3">
+                    <div className="flex items-center gap-2 px-3">
+                        <Icon name="move" size={16} className="text-primary" />
+                        <Text size="sm" weight="semibold">Stage</Text>
+                    </div>
+                    <if when={self.move.moves.stage != null}>
+                        <div className="px-3">
+                            <Grid columns={3} gap="0.375rem">
+                                <foreach items={list.compact(value: [
+                                    {key: "x", label: "X", move: self.move.moves.stage.x},
+                                    {key: "y", label: "Y", move: self.move.moves.stage.y},
+                                    {key: "z", label: "Z", move: self.move.moves.stage.z}
+                                ])} let="axis" key={axis.key}>
+                                    <div className="flex items-baseline justify-between gap-1 rounded-md bg-muted/60 px-2 py-1">
+                                        <Text size="xs" tone="muted" weight="medium">{axis.label}</Text>
+                                        <Text size="sm" mono weight="semibold">{fmt.number(value: axis.move.current, digits: 0)}</Text>
+                                    </div>
+                                </foreach>
+                            </Grid>
+                        </div>
+                    </if>
+                    <if when={list.len(value: self.stage_view.plate) != 4}>
+                        <Text size="xs" tone="muted" className="px-3">The stage is not drawn: it has no limits along x and y, or no sample is mounted.</Text>
+                    </if>
+                </Card>
+            </div>
+        </ScrollArea>
+    </ResizablePanel>
+</Resizable>
+</Blok>

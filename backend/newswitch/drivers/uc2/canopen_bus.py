@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 
@@ -92,6 +93,19 @@ class UC2CanBusConfig:
     objective_sub: int = 0
     objective_slot_positions_steps: list[int] = field(default_factory=lambda: [0, 20000])
     objective_speed_steps: int = 20000
+
+
+def _arrived(motor: Any, steps: int, since: float) -> bool:  # noqa: ANN401 - uc2canopen's MotorState
+    """Whether a broadcast sent after `since` (wall clock) says the motor stands at `steps`: not 0,
+    which the firmware also broadcasts of a motor anywhere."""
+    return bool(
+        steps != 0
+        and motor is not None
+        and motor.seen
+        and not motor.running
+        and motor.last_update > since
+        and motor.position == steps
+    )
 
 
 #: How long a move has to say it runs before it is taken to be over: one to where the motor is,
@@ -387,11 +401,15 @@ class UC2CanBus:
 
         A node says it runs, and then that it stopped; a move to where it is, or one shorter than
         between two of its broadcasts, never says it runs. So: over once it was seen running and
-        is not, or once it was not seen running within `MOVE_START_S`. (uc2canopen's own wait
-        knows only the first, and waits out its timeout on the others.) Cancelled, the motor is
-        stopped.
+        is not; an absolute one also once a broadcast sent after it started says the motor stands
+        at its target (a focus sweep's steps of a few micrometres, each over in a broadcast or two,
+        not `MOVE_START_S`); else once it was not seen running within `MOVE_START_S`. A target of
+        0 is not taken from a broadcast: the firmware alternates its position with a 0, at rest too
+        (`_believed`). (uc2canopen's own wait knows only the first, and waits out its timeout on
+        the others.) Cancelled, the motor is stopped.
         """
         loop = asyncio.get_running_loop()
+        commanded = time.time()  # the clock of a broadcast's `last_update`
         await client.move(
             axis=sub,
             position=steps,
@@ -408,7 +426,11 @@ class UC2CanBus:
                 running = bool(motor is not None and motor.seen and motor.running)
                 if running:
                     seen_running = True
-                elif seen_running or loop.time() - started > MOVE_START_S:
+                elif (
+                    seen_running
+                    or loop.time() - started > MOVE_START_S
+                    or (is_absolute and _arrived(motor, steps, commanded))
+                ):
                     break
                 if loop.time() - started > self.config.move_timeout_s:
                     raise TimeoutError(f"node {node} still moving after {self.config.move_timeout_s:.0f} s")

@@ -39,13 +39,16 @@ from lovekit import Lovekit
 from mikro import Mikro
 
 from newswitch.infra.mikro.store import MikroDatasetStore
+from newswitch.infra.stage_view import StageView, follow_stage
 from newswitch.infra.streaming.lovekit import (
     CameraStream,
     CameraStreams,
     LovekitSink,
+    PlacementStep,
     publish_camera_streams,
 )
 from newswitch.infra.ui import declare_agent_ui
+from newswitch.infra.ui.plate import PLATE_FILE
 from newswitch.instrument.spec import Instrument
 from newswitch.logging_setup import setup_logging
 from newswitch.microscope import registry
@@ -53,7 +56,7 @@ from newswitch.microscope.registry import DESCRIPTION, IDENTIFIER, VERSION
 from newswitch.microscope.run import Run
 from newswitch.protocols.dataset_store import DatasetStore
 from newswitch.protocols.frame_sink import FrameSink
-from newswitch.settings import SIMULATE_ENV_VAR, load_settings
+from newswitch.settings import BACKEND_DIR, SIMULATE_ENV_VAR, load_settings
 
 
 def cameras_of(instrument: Instrument) -> list[CameraStream]:
@@ -70,9 +73,11 @@ async def provide_lovekit_sink(current: Run) -> Tuple[FrameSink, CameraStreams]:
     return sink, CameraStreams()
 
 
-async def provide_dataset_store(current: Run, client: Mikro) -> DatasetStore:
-    """Startup: acquisitions are stored in the mikro the server provides."""
-    return MikroDatasetStore(client, current.instrument, current.microscope)
+async def provide_dataset_store(current: Run, client: Mikro) -> tuple[DatasetStore, StageView]:
+    """Startup: acquisitions are stored in the mikro the server provides; the scene it makes of
+    the latest is the stage view's."""
+    view = StageView()
+    return MikroDatasetStore(client, current.instrument, current.microscope, view=view), view
 
 
 def load_run() -> Run:
@@ -99,10 +104,14 @@ app = App(
 app.include(registry.app)
 
 # --- the agent's own: the cameras as lovekit streams, mikro from the server, Orkestrator's bloks
+app.model(PlacementStep)
 app.register_state(CameraStreams, name="camera_streams")
+app.register_state(StageView, name="stage_view")
+app.register_asset("stage_plate", PLATE_FILE.relative_to(BACKEND_DIR))
 app.register_startup(provide_lovekit_sink)
 app.register_startup(provide_dataset_store)
 app.register_background(publish_camera_streams)
+app.register_background(follow_stage)
 declare_agent_ui(app)
 
 

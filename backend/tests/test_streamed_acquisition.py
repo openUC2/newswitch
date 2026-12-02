@@ -705,6 +705,21 @@ def test_a_run_gets_a_scene_of_its_datasets_with_their_contrast() -> None:
     assert mono["color"] is None and (mono["clim_min"], mono["clim_max"]) == (2.0, 253.0)
 
 
+def test_the_scene_of_a_run_is_the_stage_views_latest() -> None:
+    """The stage view overlays the latest acquisition: the scene the store made last."""
+    from newswitch.infra.mikro.store import MikroDatasetStore, _Shown
+    from newswitch.infra.stage_view import StageView
+    from newswitch.models.acquisition import AcquiredDataset
+
+    client = SceneClient()
+    view = StageView()
+    store = MikroDatasetStore(client, SimpleNamespace(name="frame"), SimpleNamespace(), view=view)  # type: ignore[arg-type]
+    assert view.latest is None
+    store._shown = {"mono": _Shown(space="sample-1", colors=(None,), histograms={})}
+    store.show("run", [AcquiredDataset(id="mono", name="run", position=0, detector="camera")])
+    assert view.latest is not None and view.latest.id == "scene-1"
+
+
 def test_the_acquisition_asks_for_a_scene_and_a_failing_one_loses_nothing(tmp_path: Path) -> None:
     m = built(tmp_path, "dual-camera")
 

@@ -546,15 +546,18 @@ def _position_hooks(
     values: Values,
     hook_manager: protocols.HookManager,
 ) -> None:
-    """Run the position hooks: once, as things are; or, where the channels set the switches so that
-    the samples are seen one after the other, once under each sample's first channel, so that a
-    refocus sees, and lights, what it refocuses."""
+    """Run the position hooks under each sample's first channel, so that a refocus sees, and
+    lights, what it refocuses: once for one sample; once per sample where the channels set the
+    switches so that the samples are seen one after the other; and as things are where several
+    are seen at once (whose light would it be?), or none by a camera."""
     hooks = plan.p_hooks or []
     if not hooks:
         return
     swaps = [v.name for v in values.instrument.variables.values() if v.verb == "swaps"]
     looks = [look for look in firsts.values() if look is not None]
     if len({tuple(look.under[name] for name in swaps) for look in looks}) <= 1:
+        if len(looks) == 1:
+            values.set(merge.lightings[looks[0].channel].targets)
         hook_manager.execute_all(hooks)
         return
     for look in looks:

@@ -6,7 +6,8 @@ a grid's columns and rows, a time-lapse) and `acquire_mda` makes the plan of the
 frontend does (``frontend/src/lib/microscope/plan.ts``): each channel at the brightness its source
 has now, or its preset, and the exposure its detectors have now; those of one source at one
 brightness under the same swaps one exposure of all their detectors; planes centred where the
-focus is; a grid's tiles a field of view apart, less the overlap, around where the view is.
+focus is; a grid's tiles a field of view apart, less the overlap, around where the view is; and,
+to refocus, a software autofocus at each position, each time, before its stack.
 """
 
 import math
@@ -23,6 +24,7 @@ from newswitch.models.acquisition import (
     AcquisitionPosition,
     AcquisitionStack,
 )
+from newswitch.models.hooks import SoftwareAutofocusHook
 from newswitch.models.optics import OpticalChannel
 from newswitch.models.space import Position
 from newswitch.models.values import LightSource
@@ -142,8 +144,12 @@ def mda_plan(
     times: int = 1,
     every_s: float = 0.0,
     name: str = "mda",
+    refocus: bool = False,
+    refocus_range_um: float = 0.0,
 ) -> AcquisitionPlan:
-    """The plan of `picked` channels, a stack, a grid around `looking` and a time-lapse.
+    """The plan of `picked` channels, a stack, a grid around `looking` and a time-lapse; with
+    `refocus`, a software autofocus at each position, each time (`refocus_range_um` deep; 0: as
+    deep as the objective sees sharply).
 
     Raises:
         ValueError: Nothing picked; channels of more than one sample; a grid where the view is not
@@ -174,6 +180,7 @@ def mda_plan(
         stack=AcquisitionStack(offsets=stack_offsets(z_range_um, z_step_um)),
         times=max(1, times),
         every_s=max(0.0, every_s),
+        p_hooks=[SoftwareAutofocusHook(z_range=refocus_range_um or None)] if refocus else [],
     )
 
 
@@ -196,12 +203,16 @@ def acquire_mda(
     times: int = 1,
     every_s: float = 0.0,
     name: str = "mda",
+    refocus: bool = False,
+    refocus_range_um: float = 0.0,
 ) -> Annotated[list[AcquiredDataset], Key("datasets")]:
     """Acquire the channels named, on a stack of planes, over a grid of tiles, some times.
 
     Each channel is taken at the brightness its source has now (its preset when it is off) and the
     exposure its detectors have now. The planes are centred where the focus is, and the tiles of a
-    grid around where the view is, a field of view apart less the overlap.
+    grid around where the view is, a field of view apart less the overlap. To refocus, a software
+    autofocus runs at each position, each time, under the first channel's light, before the
+    stack: the stack is centred where it focused.
 
     Args:
         channels: The channels to image, by the names the optics give them; all of one sample.
@@ -213,6 +224,9 @@ def acquire_mda(
         times: How many times to take all of it.
         every_s: Seconds from the start of one time to the next; 0: right after it.
         name: What to call the datasets; each tile's gets its tile's name too.
+        refocus: Autofocus at each position, each time, before its stack.
+        refocus_range_um: How deep the autofocus sweeps, in micrometres, around where the focus
+            is; 0: as deep as the objective sees sharply.
 
     Returns:
         The datasets created: for each tile, one per detector.
@@ -243,5 +257,7 @@ def acquire_mda(
         times=int(times),
         every_s=every_s,
         name=name,
+        refocus=refocus,
+        refocus_range_um=refocus_range_um,
     )
     return acquire(plan, store, optics_manager, detector_manager, values, space, hook_manager, task)

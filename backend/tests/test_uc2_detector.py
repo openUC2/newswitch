@@ -22,7 +22,7 @@ uc2_cam_py = pytest.importorskip("uc2_cam_py")
 
 from newswitch.drivers import readout  # noqa: E402
 from newswitch.drivers.uc2 import uc2_detector  # noqa: E402
-from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager, _pixels  # noqa: E402
+from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager, _pixels, _plane  # noqa: E402
 from newswitch.infra.streaming import FrameBroadcaster  # noqa: E402
 from newswitch.instrument import parts as instrument_parts  # noqa: E402
 from newswitch.instrument import spec  # noqa: E402
@@ -340,6 +340,18 @@ def test_pixels_drops_only_a_single_channel() -> None:
     assert _pixels(color) is color
     plane = np.zeros((4, 6))
     assert _pixels(plane) is plane
+
+
+def test_a_color_image_is_the_rounded_mean_of_its_colors() -> None:
+    """Summed in integers, for speed, it is what the float mean rounds to, 8 bits and 16; a
+    plane is left as it is."""
+    rng = np.random.default_rng(3)
+    for dtype, top in ((np.uint8, 256), (np.uint16, 65536)):
+        color = rng.integers(0, top, (64, 96, 3), dtype=dtype)
+        expected = np.rint(color.mean(axis=2)).astype(dtype)
+        assert _plane(color).dtype == dtype and np.array_equal(_plane(color), expected)
+    plane = np.zeros((4, 6), dtype=np.uint8)
+    assert _plane(plane) is plane
 
 
 def test_capture_image(make_manager: ManagerFactory) -> None:

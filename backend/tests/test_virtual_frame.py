@@ -172,13 +172,14 @@ def test_a_debug_stream_sends_the_time_it_sends_with_no_camera_behind_it() -> No
         LovekitSink,
         publish_camera_streams,
     )
+    from newswitch.states.space import SpaceState
     from tests.test_serving import FakeLovekit
 
     sink = LovekitSink([CameraStream("camera", "camera", "camera")], test_pattern=True)
     lovekit = FakeLovekit()
 
     async def run() -> None:
-        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams()))  # type: ignore[arg-type]
+        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState()))  # type: ignore[arg-type]
         await asyncio.sleep(0.5)
         assert lovekit.published is not None
         lovekit.published.stopped.set()

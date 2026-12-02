@@ -28,9 +28,16 @@ from newswitch.infra.streaming.lovekit import (  # noqa: E402
     STREAM_MAX_WIDTH,
     CameraStream,
     CameraStreams,
+    PLACEMENT_INTERVAL_S,
     LovekitSink,
+    PlacementStep,
+    _Placements,
+    placement_moved,
+    placement_steps,
     publish_camera_streams,
 )
+from newswitch.models.space import DetectorPlacement
+from newswitch.states.space import SpaceState
 
 CAM_TEST = Path(__file__).parent.parent / "instruments" / "cam-test"
 
@@ -52,7 +59,7 @@ class FakePublished:
 
     def __init__(self, keys: list[str]) -> None:
         """A stream and a track per key."""
-        self.streams = [f"stream:{key}" for key in keys]
+        self.streams = [SimpleNamespace(key=key, title=f"stream:{key}") for key in keys]
         self.tracks = {key: FakeTrack() for key in keys}
         self.stopped = asyncio.Event()
 
@@ -75,10 +82,12 @@ class FakeLovekit:
     def __init__(self) -> None:
         """Nothing published yet."""
         self.published: FakePublished | None = None
+        self.declared: list = []
 
     def publish(self, streams: list) -> FakePublished:
         """Publish `streams`."""
-        self.published = FakePublished([stream.key for stream in streams])
+        self.declared = list(streams)
+        self.published = FakePublished([stream.key for stream in self.declared])
         return self.published
 
 
@@ -102,7 +111,7 @@ def test_the_newest_frame_is_sent_per_stream_key() -> None:
         sink.broadcast_sync("side", np.zeros((3, 3), dtype=np.uint8))
 
     async def run() -> None:
-        task = asyncio.create_task(publish_camera_streams(lovekit, sink, live))  # type: ignore[arg-type]
+        task = asyncio.create_task(publish_camera_streams(lovekit, sink, live, SpaceState()))  # type: ignore[arg-type]
         while lovekit.published is None:
             await asyncio.sleep(0)
         thread = threading.Thread(target=detector)
@@ -114,7 +123,8 @@ def test_the_newest_frame_is_sent_per_stream_key() -> None:
 
     asyncio.run(run())
     assert lovekit.published is not None
-    assert live.streams == ["stream:bigcamera42", "stream:side-cam"]
+    assert [stream.key for stream in live.streams] == ["bigcamera42", "side-cam"]
+    assert live.titles == ["stream:bigcamera42", "stream:side-cam"]
     main = lovekit.published.tracks["bigcamera42"].frames
     side = lovekit.published.tracks["side-cam"].frames
     assert len(main) == 1 and main[0].shape == (4, 6, 4) and main[0].dtype == np.uint8
@@ -139,14 +149,14 @@ def test_without_detectors_the_agent_publishes_nothing() -> None:
     sink, streams = asyncio.run(provide_lovekit_sink(current))  # type: ignore[arg-type]
     assert isinstance(sink, LovekitSink) and sink.cameras == []
     lovekit = FakeLovekit()
-    asyncio.run(publish_camera_streams(lovekit, sink, streams))  # type: ignore[arg-type]
+    asyncio.run(publish_camera_streams(lovekit, sink, streams, SpaceState()))  # type: ignore[arg-type]
     assert lovekit.published is None and streams.streams == []
 
 
 def test_lovekit_publishes_only_its_own_sink() -> None:
     """The publisher refuses another FrameSink (a misprovided context fails loudly)."""
     with pytest.raises(TypeError, match="LovekitSink"):
-        asyncio.run(publish_camera_streams(FakeLovekit(), FrameBroadcaster(), CameraStreams()))  # type: ignore[arg-type]
+        asyncio.run(publish_camera_streams(FakeLovekit(), FrameBroadcaster(), CameraStreams(), SpaceState()))  # type: ignore[arg-type]
 
 
 def test_fastapi_serves_files_and_cache_of_its_agent(virtual_microscope_app: FastAPI) -> None:
@@ -295,7 +305,7 @@ def test_a_frame_its_driver_converted_is_sent_as_it_is() -> None:
     rgba = np.zeros((4, 8, 4), dtype=np.uint8)
 
     async def run() -> None:
-        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams()))  # type: ignore[arg-type]
+        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState()))  # type: ignore[arg-type]
         while lovekit.published is None:
             await asyncio.sleep(0)
         sink.broadcast_rgba("main", RgbaFrame(rgba, (10.0, 200.0), 0.002))
@@ -307,3 +317,118 @@ def test_a_frame_its_driver_converted_is_sent_as_it_is() -> None:
     assert lovekit.published is not None
     [frame] = lovekit.published.tracks["main"].frames
     assert frame is rgba
+
+
+# --- where a stream's frames are on the sample -------------------------------------------------
+
+#: A camera 2 um a pixel, its rows going down the sample's y, its pixel (0, 0) at (100, 50) um,
+#: focused on z = 7 um.
+TO_SAMPLE = [
+    [2.0, 0.0, 0.0, 100.0],
+    [0.0, -2.0, 0.0, 50.0],
+    [0.0, 0.0, 1.0, 7.0],
+    [0.0, 0.0, 0.0, 1.0],
+]
+
+
+def test_every_stream_declares_its_pixel_axes() -> None:
+    """Rows and columns as SPACE axes: what a viewer needs to place a stream's frames."""
+    sink = LovekitSink([CameraStream("main", "main", "Main")])
+    lovekit = FakeLovekit()
+
+    async def run() -> None:
+        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState()))  # type: ignore[arg-type]
+        while lovekit.published is None:
+            await asyncio.sleep(0)
+        lovekit.published.stopped.set()
+        await asyncio.wait_for(task, timeout=2)
+
+    asyncio.run(run())
+    [declared] = lovekit.declared
+    assert [(axis.name, axis.type.value) for axis in declared.format.axes] == [
+        ("y", "SPACE"),
+        ("x", "SPACE"),
+        ("c", "CHANNEL"),
+    ]
+
+
+def test_a_streamed_pixel_is_where_the_camera_pixels_it_spans_are() -> None:
+    """A streamed pixel's corner, as a viewer draws it, is the corner of the first camera pixel
+    it spans: half a camera pixel before that pixel's middle, which the placement says."""
+    [step] = placement_steps(TO_SAMPLE, (3.0, 3.0))
+    assert step.kind == "AFFINE" and len(step.affine) == 3
+    rows = np.array(step.affine)
+    for row, column in ((0, 0), (5, 2), (100, 341)):
+        streamed = rows @ np.array([row, column, 1.0])  # pixel axes y, then x
+        camera = np.array(TO_SAMPLE) @ np.array([3.0 * column - 0.5, 3.0 * row - 0.5, 0.0, 1.0])
+        assert streamed == pytest.approx(camera[:3])
+    # The first corner: half a camera pixel up and left of pixel (0, 0)'s middle.
+    assert rows @ np.array([0, 0, 1.0]) == pytest.approx([99.0, 51.0, 7.0])
+
+
+def test_a_placed_cameras_stream_says_where_its_frames_are() -> None:
+    """As a frame goes out, its stream's placement follows the camera's; a camera the space does
+    not place has none."""
+    sink = LovekitSink([CameraStream("main", "main", "Main"), CameraStream("side", "side", "Side")])
+    space = SpaceState(detectors={"main": DetectorPlacement(detector="main", to_sample=TO_SAMPLE, sample="sample")})
+    live = CameraStreams()
+    lovekit = FakeLovekit()
+    rgba = np.zeros((4, 8, 4), dtype=np.uint8)
+
+    async def run() -> None:
+        task = asyncio.create_task(publish_camera_streams(lovekit, sink, live, space))  # type: ignore[arg-type]
+        while lovekit.published is None:
+            await asyncio.sleep(0)
+        assert live.placements == [[], []]
+        sink.broadcast_rgba("main", RgbaFrame(rgba, None, 0.001, (3.0, 3.0)))
+        sink.broadcast_sync("side", np.zeros((4, 6), dtype=np.uint8))
+        await asyncio.sleep(0.3)
+        lovekit.published.stopped.set()
+        await asyncio.wait_for(task, timeout=2)
+
+    asyncio.run(run())
+    main, side = live.placements
+    assert main == placement_steps(TO_SAMPLE, (3.0, 3.0))
+    assert all(isinstance(step, PlacementStep) for step in main)
+    assert side == []
+
+
+def shifted(to_sample: list[list[float]], dx_um: float) -> list[list[float]]:
+    """`to_sample` with the camera looking `dx_um` further along the sample's x."""
+    moved = [list(row) for row in to_sample]
+    moved[0][3] += dx_um
+    return moved
+
+
+def test_a_stream_moved_by_less_than_half_a_pixel_has_not_moved() -> None:
+    """The stage's readings jitter: under half a streamed pixel (here 6 um) is no move; more is,
+    and so is being placed or no longer."""
+    steps = placement_steps(TO_SAMPLE, (3.0, 3.0))
+    assert not placement_moved(steps, placement_steps(shifted(TO_SAMPLE, 2.9), (3.0, 3.0)), 0.5)
+    assert placement_moved(steps, placement_steps(shifted(TO_SAMPLE, 3.1), (3.0, 3.0)), 0.5)
+    assert placement_moved(steps, placement_steps(TO_SAMPLE, (2.0, 2.0)), 0.5)
+    assert placement_moved([], steps, 0.5) and placement_moved(steps, [], 0.5)
+    assert not placement_moved([], [], 0.5)
+
+
+def test_a_moving_stream_is_placed_again_at_most_twice_a_second(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every frame of a moving stage would update the whole state: once per interval at most,
+    each camera on its own."""
+    clock = [1000.0]
+    monkeypatch.setattr("newswitch.infra.streaming.lovekit.time.monotonic", lambda: clock[0])
+    space = SpaceState(detectors={"main": DetectorPlacement(detector="main", to_sample=TO_SAMPLE, sample="sample")})
+    live = CameraStreams()
+    placements = _Placements(live, space, ["main"])
+    main = CameraStream("main", "main", "Main")
+    updates = []
+
+    for frame in range(30):  # two seconds at 15 frames a second, 100 um a frame
+        space.detectors["main"].to_sample = shifted(TO_SAMPLE, 100.0 * frame)
+        before = live.placements
+        placements.sent(main, (1.0, 1.0))
+        if live.placements is not before:
+            updates.append(clock[0])
+        clock[0] += 1 / 15
+
+    assert len(updates) == 4
+    assert all(b - a >= PLACEMENT_INTERVAL_S for a, b in zip(updates, updates[1:]))

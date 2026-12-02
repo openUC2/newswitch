@@ -192,7 +192,7 @@ def test_the_agent_declares_what_fastapi_declares() -> None:
         }
 
     assert actions(served) == actions(fastapi)
-    assert set(served.states) == set(fastapi.states) | {"camera_streams"}
+    assert set(served.states) == set(fastapi.states) | {"camera_streams", "stage_view"}
     assert {lock.key for lock in served.get_locks()} == {lock.key for lock in fastapi.get_locks()}
     hooks = set(agent.registry.hooks_registry.startup_hooks)
     assert {

@@ -6,7 +6,9 @@ the description's order), titled by its name. The detectors hand their frames to
 from their own threads; it keeps the newest one per detector, and the background hook
 `publish_camera_streams` sends what is new, at most `MAX_FPS` per stream, from the event
 loop. The declared streams are held in the state `CameraStreams`, which the agent's
-bloks show (``<StructureDisplay value="@stream" />``).
+bloks show (``<StructureDisplay value="@stream" />``). Each stream declares its pixel axes
+(`PIXEL_FORMAT`), and `CameraStreams.placements` says where its frames are on the sample as they go
+out (`placement_steps`), so a viewer can mount it in the sample's space (``LovekitVideo``).
 
 A stream is a view, not the data: a frame is scaled down to at most `STREAM_MAX_WIDTH` pixels
 wide before it is sent, and a gray one stretched to eight bits from a sparse sample of its pixels
@@ -32,13 +34,14 @@ from dataclasses import dataclass, field
 from functools import partial
 
 import numpy as np
-from lovekit import VideoStreamInput, to_rgba
+from lovekit import AxisInput, AxisType, VideoFormatInput, VideoStreamInput, to_rgba
 from lovekit.api.schema import Stream
 from lovekit.lovekit import Lovekit
 
 from newswitch.drivers.stretch import STRETCH_PERCENTILES, STRETCH_SAMPLE, stretch_range
 from newswitch.protocols.frame_sink import FrameSink, RgbaFrame
 from newswitch.simulation.test_pattern import timestamp_rgba
+from newswitch.states.space import SpaceState
 
 logger = logging.getLogger(__name__)
 
@@ -53,15 +56,26 @@ MAX_FPS = 15.0
 STREAM_MAX_WIDTH = 1024
 #: What a stream's encoder may spend, in bits per second: enough for a binned frame at MAX_FPS.
 STREAM_BITRATE = 2_500_000
+#: The least time between two updates of where the streams' frames are, in seconds: the stage's
+#: readings change many times a second, and each update sends the whole ``camera_streams`` state.
+PLACEMENT_INTERVAL_S = 0.5
+#: How far a stream's frames must move before it is updated, in streamed pixels: less is
+#: the stage's readings jittering, not a move anyone sees.
+PLACEMENT_TOLERANCE_PX = 0.5
 #: How large the test pattern is (``simulate: debug``): the size a stream sends at most, 3:2.
 TEST_PATTERN_SIZE = (STREAM_MAX_WIDTH, STREAM_MAX_WIDTH * 2 // 3)
+
+
+def bin_factor(width: int, max_width: int = STREAM_MAX_WIDTH) -> int:
+    """The whole factor `binned` averages a frame `width` pixels wide over."""
+    return max(1, -(-width // max_width))
 
 
 def binned(frame: np.ndarray, max_width: int = STREAM_MAX_WIDTH) -> np.ndarray:
     """`frame` averaged over squares of a whole factor, so it is at most `max_width` wide, and
     of even size (which video encoders want). A frame narrow enough is sent as it is."""
     height, width = frame.shape[:2]
-    factor = max(1, -(-width // max_width))
+    factor = bin_factor(width, max_width)
     if factor == 1:
         return frame
     rows, cols = height // factor // 2 * 2, width // factor // 2 * 2
@@ -102,6 +116,61 @@ def stream_rgba(frame: np.ndarray, max_width: int = STREAM_MAX_WIDTH) -> np.ndar
     rgba[..., :3] = eight[..., None]
     rgba[..., 3] = 255
     return rgba
+
+
+#: Where a streamed frame's pixels are, as its stream declares it: rows, columns and colors. With
+#: two SPACE axes a viewer can place the frames (Orkestrator's ``LovekitVideo``); they are left
+#: uncalibrated, one step a pixel, as each stream's `placement_steps` take them.
+PIXEL_FORMAT = VideoFormatInput(
+    axes=(
+        AxisInput(name="y", type=AxisType.SPACE),
+        AxisInput(name="x", type=AxisType.SPACE),
+        AxisInput(name="c", type=AxisType.CHANNEL),
+    )
+)
+
+
+@dataclass
+class PlacementStep:
+    """A mikro-style transformation step, as a viewer's mount takes it (``transform``)."""
+
+    kind: str
+    affine: list[list[float]]
+    """One row per output axis: a coefficient per input axis, then the offset."""
+
+
+def placement_steps(to_sample: Sequence[Sequence[float]], scale: tuple[float, float]) -> list[PlacementStep]:
+    """Where a streamed frame's pixels are on the sample: one AFFINE step from its pixel axes
+    (`PIXEL_FORMAT`: y, then x) onto the sample's x, y and z, in micrometres.
+
+    `to_sample` is the camera's placement (`DetectorPlacement.to_sample`: column, row and plane of
+    the camera's own pixels to sample micrometres, a pixel's index at its middle); `scale` is how
+    many camera pixels one streamed pixel spans, along x and y. A viewer draws streamed pixel
+    (row, column) from its corner, which is camera pixel (row·sy − ½, column·sx − ½) by index.
+    """
+    sx, sy = scale
+    rows = []
+    for row in to_sample[:3]:
+        along_x, along_y, offset = float(row[0]), float(row[1]), float(row[3])
+        rows.append([along_y * sy, along_x * sx, offset - (along_x + along_y) / 2])
+    return [PlacementStep(kind="AFFINE", affine=rows)]
+
+
+def placement_moved(
+    before: Sequence[PlacementStep], after: Sequence[PlacementStep], tolerance_px: float
+) -> bool:
+    """Whether `after` puts a stream's frames somewhere else than `before`: placed where it was
+    not (or the other way round), shifted by more than `tolerance_px` streamed pixels, or scaled
+    or turned at all."""
+    if len(before) != len(after) or not after:
+        return len(before) != len(after)
+    old, new = np.array(before[0].affine), np.array(after[0].affine)
+    if old.shape != new.shape:
+        return True
+    pixel_um = float(min(np.linalg.norm(new[:, 0]), np.linalg.norm(new[:, 1]))) or 1.0
+    return bool(np.abs(new[:, -1] - old[:, -1]).max() > tolerance_px * pixel_um) or bool(
+        np.abs(new[:, :-1] - old[:, :-1]).max() > 1e-6 * pixel_um
+    )
 
 
 @dataclass(frozen=True)
@@ -164,15 +233,47 @@ class LovekitSink:
 
 @dataclass
 class CameraStreams:
-    """The detectors' streams, as lovekit declared them, and what each is titled: the detector,
-    at the same place in ``titles`` as its stream in ``streams`` (a view's tab per camera)."""
+    """The detectors' streams, as lovekit declared them, what each is titled, and where its frames
+    are on the sample: at the same place in ``titles`` and ``placements`` as the stream in
+    ``streams`` (a view's tab per camera, a mount per stream)."""
 
     streams: list[Stream] = field(default_factory=list)
     titles: list[str] = field(default_factory=list)
+    placements: list[list[PlacementStep]] = field(default_factory=list)
+    """Each stream's `placement_steps` onto the sample's x, y, z in micrometres, as its last frame
+    sent was; none while it is not placed (no frame yet, or its camera is not on the sample)."""
 
 
-async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: CameraStreams) -> None:
-    """Background: declare a stream per detector and send each its newest frames.
+class _Placements:
+    """Where each stream's frames are, kept in `live` by the stream's key: at most every
+    `PLACEMENT_INTERVAL_S`, and only once they moved by more than `PLACEMENT_TOLERANCE_PX`."""
+
+    def __init__(self, live: CameraStreams, space: SpaceState, keys: Sequence[str]) -> None:
+        self.live = live
+        self.space = space
+        self.keys = list(keys)
+        self.steps: dict[str, list[PlacementStep]] = {key: [] for key in self.keys}
+        self.updated: dict[str, float] = {}
+        live.placements = [[] for _ in self.keys]
+
+    def sent(self, camera: "CameraStream", scale: tuple[float, float]) -> None:
+        """A frame of `camera` went out, `scale` camera pixels to a streamed one."""
+        now = time.monotonic()
+        if now - self.updated.get(camera.key, -PLACEMENT_INTERVAL_S) < PLACEMENT_INTERVAL_S:
+            return
+        placed = self.space.detectors.get(camera.detector)
+        steps = placement_steps(placed.to_sample, scale) if placed is not None else []
+        if placement_moved(self.steps[camera.key], steps, PLACEMENT_TOLERANCE_PX):
+            self.steps[camera.key] = steps
+            self.updated[camera.key] = now
+            self.live.placements = [self.steps[key] for key in self.keys]
+
+
+async def publish_camera_streams(
+    lovekit: Lovekit, sink: FrameSink, live: CameraStreams, space: SpaceState
+) -> None:
+    """Background: declare a stream per detector and send each its newest frames, keeping where
+    each one's frames are on the sample in `live` (from `space`, as each frame goes out).
 
     `sink` is the agent's `FrameSink` context, which ``app.py`` provides as a
     `LovekitSink`.
@@ -185,6 +286,7 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
         camera.key: VideoStreamInput(
             key=camera.key,
             title=camera.title,
+            format=PIXEL_FORMAT,
             max_framerate=MAX_FPS,
             max_bitrate=STREAM_BITRATE,
             # lovekit 7 publishes with LiveKit's default options and offers no choice of layers:
@@ -197,6 +299,7 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
         streams = list(published.streams)
         live.titles = [stream.title or stream.key for stream in streams]
         live.streams = streams
+        placements = _Placements(live, space, [stream.key for stream in streams])
         stats = _Stats()
         while not published.stopped.is_set():
             started_round = time.perf_counter()
@@ -224,6 +327,7 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
                     # Scaled and converted by the camera's driver already: sent as it is.
                     started = time.perf_counter()
                     await published[declared[camera.key]].send(frame.rgba)
+                    placements.sent(camera, frame.scale)
                     stats.add(
                         camera.key,
                         frame.rgba.shape,
@@ -239,6 +343,8 @@ async def publish_camera_streams(lovekit: Lovekit, sink: FrameSink, live: Camera
                     rgba = await asyncio.to_thread(stream_rgba, frame)
                     converted = time.perf_counter()
                     await published[declared[camera.key]].send(rgba)
+                    factor = float(bin_factor(frame.shape[1]))
+                    placements.sent(camera, (factor, factor))
                     stats.add(
                         camera.key,
                         frame.shape,

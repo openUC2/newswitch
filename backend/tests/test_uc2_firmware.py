@@ -775,6 +775,7 @@ def test_a_move_that_never_says_it_runs_is_over_soon() -> None:
     class Motor:
         seen = True
         position = 0
+        last_update = 0.0  # its last broadcast long before the move
 
         def __init__(self, runs_for: float) -> None:
             self.until = time.monotonic() + runs_for
@@ -801,6 +802,47 @@ def test_a_move_that_never_says_it_runs_is_over_soon() -> None:
         took = time.monotonic() - started
         assert at_least <= took <= at_most and where == pytest.approx(1000.0, abs=0.5)
     assert canopen_bus.MOVE_START_S < 1.0
+
+
+def test_a_short_absolute_move_is_over_once_a_broadcast_says_it_is_there() -> None:
+    """A focus step of a few micrometres never says it runs: a broadcast after it started, of the
+    motor at rest at its target, ends it, not MOVE_START_S. One of 0 does not, since the firmware
+    also broadcasts 0 of a motor anywhere."""
+    import time
+
+    from newswitch.drivers.uc2 import canopen_bus
+    from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+
+    class Motor:
+        seen = True
+        running = False
+
+        def __init__(self) -> None:
+            self.position, self.last_update = 0, 0.0
+
+    class Client:
+        def __init__(self) -> None:
+            self.motor = Motor()
+            listener = type("Listener", (), {"get_motor": lambda _, n, s: self.motor})()
+            self.sync = type("Sync", (), {"_listener": listener})()
+
+        async def move(self, position: int, **kwargs: int) -> None:
+            # it gets there at once, and says so in its next broadcast, 20 ms on
+            asyncio.get_running_loop().call_later(0.02, self.broadcast, position)
+
+        def broadcast(self, position: int) -> None:
+            self.motor.position, self.motor.last_update = position, time.time()
+
+    bus = UC2CanBus(UC2State(), UC2CanBusConfig(steps_per_um_z=3.2, move_timeout_s=5.0))
+    for target, at_most in ((5.0, 0.3), (0.0, 1.5)):
+        bus._client = Client()  # type: ignore[assignment]
+        bus._connected.set()
+        started = time.monotonic()
+        asyncio.run(bus.amove_axis("Z", target, is_absolute=True))
+        took = time.monotonic() - started
+        assert took <= at_most, (target, took)
+        if target == 0.0:
+            assert took >= canopen_bus.MOVE_START_S
 
 
 def test_a_zero_from_an_axis_at_rest_known_elsewhere_is_not_believed() -> None:

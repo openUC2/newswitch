@@ -47,6 +47,10 @@ class RgbaFrame:
     units; None: the whole range of its pixel format (a color frame)."""
     convert_s: float
     """How long the driver took to convert it, in seconds."""
+    scale: tuple[float, float] = (1.0, 1.0)
+    """How many of the camera's pixels one pixel of it spans, along x (columns) and y (rows): what
+    it was scaled down by. Its first pixel starts where the camera's first one does (the cut to
+    even size drops the last row or column only)."""
 
 
 @runtime_checkable

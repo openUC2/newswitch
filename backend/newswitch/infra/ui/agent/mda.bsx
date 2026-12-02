@@ -2,6 +2,8 @@
 <local name="picked" default={[]} />
 <local name="z_range" kind="STRING" default="0" persist />
 <local name="z_step" kind="STRING" default="2" persist />
+<local name="refocus" kind="BOOL" default={false} persist />
+<local name="refocus_range" kind="STRING" default="0" persist />
 <local name="columns" kind="STRING" default="1" persist />
 <local name="rows" kind="STRING" default="1" persist />
 <local name="overlap" default={0.1} persist />
@@ -51,6 +53,19 @@
                 <Field label="Step (µm)"><Input type="number" bind={z_step} /></Field>
             </Grid>
             <Text size="xs" tone="muted" className="px-4">Centred where the focus is; 0: one plane, there.</Text>
+            <div className="flex items-center gap-2 border-t px-4 pt-2">
+                <Icon name="circle-dot" size={14} className="text-muted-foreground" />
+                <Text size="sm" className="flex-1">Autofocus first</Text>
+                <Switch bind={refocus} />
+            </div>
+            <if when={refocus}>
+                <Grid columns={2} gap="0.5rem" padding="0 1rem">
+                    <Field label="Sweep (µm)"><Input type="number" bind={refocus_range} /></Field>
+                </Grid>
+            </if>
+            <Text size="xs" tone="muted" className="px-4">{refocus
+                ? "At each tile, each time, under the first channel's light; the stack is centred where it focuses. Sweep 0: as deep as the objective sees sharply."
+                : "The focus stays where it is."}</Text>
         </Card>
 
         <!-- tiles -->
@@ -100,7 +115,9 @@
                 overlap: overlap,
                 times: val.to_number(value: times),
                 every_s: val.to_number(value: every_s),
-                name: name
+                name: name,
+                refocus: refocus,
+                refocus_range_um: val.to_number(value: refocus_range)
             )}>Acquire</Button>
         </div>
 

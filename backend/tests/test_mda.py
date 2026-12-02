@@ -8,6 +8,7 @@ from arkitekt import Task
 from arkitekt_fastapi.testing import AsyncAgentTestClient
 from fastapi import FastAPI
 
+from newswitch.models.hooks import SoftwareAutofocusHook
 from newswitch.models.optics import ChannelSwap, OpticalChannel
 from newswitch.models.values import LightSource
 from newswitch.routines.mda import (
@@ -168,6 +169,18 @@ def test_a_grid_is_on_the_sample_of_its_channels_and_needs_the_view() -> None:
         mda_plan([channel()], {}, {}, {}, None, rows=2)
 
 
+def test_to_refocus_is_an_autofocus_at_each_position() -> None:
+    """As the frontend's planner: a software autofocus as each position's hook, as deep as the
+    objective sees sharply unless a sweep is given; none unless asked."""
+    assert mda_plan([channel()], {}, {}, {}, None).p_hooks == []
+    assert mda_plan([channel()], {}, {}, {}, None, refocus=True).p_hooks == [
+        SoftwareAutofocusHook(z_range=None)
+    ]
+    plan = mda_plan([channel()], {}, {}, {}, None, refocus=True, refocus_range_um=40.0)
+    assert plan.p_hooks == [SoftwareAutofocusHook(z_range=40.0)]
+    assert plan.m_hooks == plan.t_hooks == plan.z_hooks == []
+
+
 # --- the action, on a simulated microscope -----------------------------------------------------
 
 
@@ -209,6 +222,21 @@ def test_it_acquires_the_channels_named_over_a_grid_and_a_stack(tmp_path: Path) 
         ("run r1c2 camera_b", "camera_b"),
     ]
     assert {r.data.shape[2] for r in store.published} == {3}
+
+
+def test_it_refocuses_each_tile_before_its_stack(tmp_path: Path) -> None:
+    """With an autofocus at each position, every tile is still taken, each its stack."""
+    store = run_mda(
+        tmp_path,
+        ["GFP · 488/>500 · camera_a"],
+        z_range_um=2.0,
+        z_step_um=2.0,
+        columns=2,
+        refocus=True,
+        refocus_range_um=10.0,
+    )
+    assert [r.name for r in store.published] == ["mda r1c1 camera_a", "mda r1c2 camera_a"]
+    assert {r.data.shape[2] for r in store.published} == {2}
 
 
 def test_a_channel_it_does_not_have_is_refused_naming_those_it_has(tmp_path: Path) -> None:

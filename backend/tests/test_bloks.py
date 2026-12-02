@@ -181,6 +181,9 @@ def test_agent_mode_shows_its_own_bloks() -> None:
     # Written for the base catalog: it runs wherever bloks are drawn, Orkestrator among them.
     assert declared["view-microscope"].catalog is None and declared["view-microscope"].default
     assert declared["view-acquire"].catalog is None and not declared["view-acquire"].default
+    # The stage view mounts the streams and mikro's scene: Orkestrator's components.
+    assert declared["view-stage"].catalog == ORKESTRATOR_CATALOG_ID
+    assert not declared["view-stage"].default
     # Declared by their files, so arkitekt check and the editor point into the .bsx.
     files = {name: blok.file for name, blok in app.registry.registered_bloks.items()}
     assert files == {name: str(entry.path) for name, entry in agent_bloks().items()}

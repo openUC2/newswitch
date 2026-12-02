@@ -70,6 +70,14 @@ AGENT_BLOKS: dict[str, tuple[str, str, bool]] = {
         "Acquire: channels on a stack of planes, over a grid of tiles, some times, into mikro.",
         False,
     ),
+    "view-stage": (
+        "stage.bsx",
+        (
+            "Stage: the cameras' live images where they look on the stage, over the latest "
+            "acquisition, in the sample's micrometres."
+        ),
+        False,
+    ),
     "test-speed": (
         "test-speed.bsx",
         (
@@ -225,7 +233,8 @@ def _check_blok(
     Raises:
         ValueError: The blok's catalog or the language refuses it.
     """
-    probe = App(app.identifier, app_context=app.app_context)
+    # The app's own root: what it registered by a path (an asset) is found again from there.
+    probe = App(app.identifier, app_context=app.app_context, root=app.root)
     probe.include(app)
     probe.blok(name, _component(entry), description=entry.description, default=entry.default)
     with checking_catalogs(), warnings.catch_warnings():

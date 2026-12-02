@@ -91,6 +91,27 @@ def test_a_position_hook_refocuses_before_the_stack(
     assert abs(built.values["stage.z"]) <= 1.0
 
 
+def test_a_position_autofocus_sees_under_the_first_channels_light(
+    microscope: Microscope, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lights off, as they often are before an acquisition: the autofocus sweeps under what
+    the first channel sets, not in the dark."""
+    built = calibrated(microscope)
+    built.values.set({"laser_488.power": 0.0})
+    lit_while_focusing: list[float] = []
+    execute = built.hooks.execute
+
+    def spied(hook: object) -> None:
+        lit_while_focusing.append(built.values["laser_488.power"])
+        execute(hook)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(built.hooks, "execute", spied)
+
+    run(built, single_position(5.0, p_hooks=[SoftwareAutofocusHook(z_range=12.0, steps=13)]))
+
+    assert lit_while_focusing == [25.0]
+
+
 @pytest.mark.parametrize(
     "hooks",
     [

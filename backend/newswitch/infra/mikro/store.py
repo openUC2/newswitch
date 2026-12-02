@@ -45,6 +45,7 @@ from newswitch.infra.mikro.stream import (
     placeholder,
     pyramid_levels,
 )
+from newswitch.infra.stage_view import StageView
 from newswitch.instrument import spec
 from newswitch.instrument.spec import Instrument
 from newswitch.microscope.parts import Microscope
@@ -243,11 +244,19 @@ class MikroDatasetStore:
     written yet: a mount registered later is an edge of its own.
     """
 
-    def __init__(self, client: Mikro, instrument: Instrument, microscope: Microscope) -> None:
-        """A store through `client`, reading the states of `microscope`."""
+    def __init__(
+        self,
+        client: Mikro,
+        instrument: Instrument,
+        microscope: Microscope,
+        view: StageView | None = None,
+    ) -> None:
+        """A store through `client`, reading the states of `microscope`; the scene it makes of an
+        acquisition is `view`'s latest."""
         self.client = client
         self.instrument = instrument
         self.microscope = microscope
+        self.view = view
         self._mounted: set[tuple[str, tuple[tuple[float, ...], ...]]] = set()
         self._shown: dict[str, _Shown] = {}
         self._histograms: Mapping[tuple[int, int], Any] = {}  # of the dataset being written
@@ -260,7 +269,8 @@ class MikroDatasetStore:
         any other's a layer per channel, each with its contrast from its histograms. The ids of the
         scenes made.
 
-        A scene is a view: what cannot be drawn is logged and left out, the datasets stay.
+        A scene is a view: what cannot be drawn is logged and left out, the datasets stay. The last
+        scene made is the stage view's latest (`StageView.latest`).
         """
         by_space: dict[str, list[tuple[str, _Shown]]] = {}
         for dataset in datasets:
@@ -281,6 +291,8 @@ class MikroDatasetStore:
                 "scene %s (%s): %d of %d datasets drawn", scene.id, name, drawn, len(members)
             )
             scenes.append(str(scene.id))
+            if self.view is not None:
+                self.view.latest = scene
         return scenes
 
     def _layers(self, scene: str, dataset: str, shown: _Shown, order: int) -> None:
