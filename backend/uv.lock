@@ -189,7 +189,7 @@ wheels = [
 
 [[package]]
 name = "arkitekt"
-version = "19.2.0"
+version = "19.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -208,9 +208,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "watchfiles" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a5/3c/eed264f40679f9ddd1c3438fb40e366438f971d587b82790c7f49eb4b330/arkitekt-19.2.0.tar.gz", hash = "sha256:dac287bfa35486d4dd42c099ec5da615bec71260cfce2cee0cc9975c050eeb7a", size = 226210, upload-time = "2026-11-30T13:04:33.722Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c4/69/f3f18ae5320f96c0511cad50fc510e4dcd974e0804619baae0735c01a2f9/arkitekt-19.3.0.tar.gz", hash = "sha256:75cc5a3e026784c2062453785f31ee4f7cd0dcf7ce9356a46d5f734d8d2fe22d", size = 226386, upload-time = "2026-12-02T12:55:47.841Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/e8/8810ff1b91753236b747ce077ccbd307270395039732741f1e447c8c2c25/arkitekt-19.2.0-py3-none-any.whl", hash = "sha256:02008f4d8ea1a54d13a6ea2470ce231b782193032d21419a934373bbc6ccfbeb", size = 277634, upload-time = "2026-11-30T13:04:32.225Z" },
+    { url = "https://files.pythonhosted.org/packages/94/25/4580d05132b1aac6f2443862dd62b4818194d80ce6246dccbc78e4d6e1d0/arkitekt-19.3.0-py3-none-any.whl", hash = "sha256:2f82b4ed937bf868b8bd2ab575465e779ce25bfb2d92e954df9557d5afc4474d", size = 277841, upload-time = "2026-12-02T12:55:46.443Z" },
 ]
 
 [package.optional-dependencies]
@@ -243,7 +243,7 @@ wheels = [
 
 [[package]]
 name = "arkitekt-lsp"
-version = "3.4.0"
+version = "3.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "arkitekt" },
@@ -253,9 +253,9 @@ dependencies = [
     { name = "pygls" },
     { name = "rath" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cb/99/6fba25f1a550644987ce2f2e88c66a7d2ebb8f9b4f41ecf5e301def25a64/arkitekt_lsp-3.4.0.tar.gz", hash = "sha256:de05e95e3c25c9ce53e83c13bb3c2767fe03cd3577bc619737ce90f0871c40bc", size = 45420, upload-time = "2026-11-26T13:18:09.162Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/fd/a0e7d4114def3e8f3f7226dd873b3f27bd2b34edacb1c392b2d93f805af7/arkitekt_lsp-3.8.0.tar.gz", hash = "sha256:dbc527d61b6d1f92d473aa3fa867bf75701b41531c3c9528ef3dc29a4c61c42e", size = 56374, upload-time = "2026-12-02T13:36:19.651Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/96/78ca6581d8dd42f283791b6c52a0a3d06b2dfa3b6e8968742cae15ef8a95/arkitekt_lsp-3.4.0-py3-none-any.whl", hash = "sha256:69123648c7443e190a0c0963c6a562a7c70f78bb78d68216577cdc4bd2074e87", size = 51824, upload-time = "2026-11-26T13:18:08.35Z" },
+    { url = "https://files.pythonhosted.org/packages/48/3c/381f6487f5afddad77e8ee1562e376c3fcd7e20bbf5218f0c9f606d80cef/arkitekt_lsp-3.8.0-py3-none-any.whl", hash = "sha256:c207c6bb0368aa56ba760adf88d81a97883c1000d7e0906e7a53236e67f4187d", size = 63474, upload-time = "2026-12-02T13:36:18.897Z" },
 ]
 
 [[package]]
@@ -292,7 +292,7 @@ wheels = [
 
 [[package]]
 name = "arkitekt-spec"
-version = "14.2.0"
+version = "14.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -302,9 +302,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/59/8c/a2e2ee11e22f63bfc95594b5d55d7591b96ebeb1f379d9b44e3dbc6094c9/arkitekt_spec-14.2.0.tar.gz", hash = "sha256:bbf9ae636ce9e07c6e8c20028e2b01d41f27d6325a6f07ec27e05b5e2d3182f6", size = 408323, upload-time = "2026-11-26T13:02:29.889Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/45/3d/3fc74d576614b8d98e0bbd87071a65db951cd3a7716a894b9207f7982216/arkitekt_spec-14.4.0.tar.gz", hash = "sha256:3f509da36c776008934b35bfda5b03362302bc6b8a00dc788ad2ea81b172ac8e", size = 411821, upload-time = "2026-12-01T21:32:30.292Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ed/0a/d48cb29c02d6f1eb04724bd5e33d96a24bbe1b716fe3d3a2cac2a4b8ec56/arkitekt_spec-14.2.0-py3-none-any.whl", hash = "sha256:da1cd6d9495e7406eb91c2c6c6a16a4c2cac44ed10289491cc85f4a9bbc520b3", size = 468329, upload-time = "2026-11-26T13:02:28.798Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/45/c4f2afc04303c9ba83ecc80cd1608d039eb8f0e07132af41eb2206ef3613/arkitekt_spec-14.4.0-py3-none-any.whl", hash = "sha256:e5ad59d408caad65538dff8f57dbb11396de9b21d7aeaee60a23a7403ee87da9", size = 471902, upload-time = "2026-12-01T21:32:29.054Z" },
 ]
 
 [[package]]
@@ -1323,7 +1323,7 @@ wheels = [
 
 [[package]]
 name = "mikro"
-version = "15.1.0"
+version = "15.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "arkitekt-spec" },
@@ -1339,9 +1339,9 @@ dependencies = [
     { name = "zarr", version = "3.1.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "zarr", version = "3.4.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a8/6e/647fd4ea7d7544ce6f6d29128db8ec06a22ad3bbad593984f7c38d8b8f25/mikro-15.1.0.tar.gz", hash = "sha256:3ccba2f671c13720a495e1ef8c9f2bad565cdafbed85c603f02285b809e7c305", size = 542714, upload-time = "2026-11-26T12:37:13.01Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/40/37/7e94dba82651317ab7bee529f4685059ce9296d4c74627cdf933c7e3b252/mikro-15.5.0.tar.gz", hash = "sha256:3df455a2464130814e5b3650bbb1cc2a27e2afcb8d7777954503e66ac651549e", size = 561933, upload-time = "2026-12-01T17:24:03.988Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/46/4c/1b8efd580665ca429eeffe058a15016c3e46796abace61d620632f0e211d/mikro-15.1.0-py3-none-any.whl", hash = "sha256:bb60cdebe8b799c9f087c9e71fbed687d123ac2562b3cf782c9240fee8917b6e", size = 562673, upload-time = "2026-11-26T12:37:11.671Z" },
+    { url = "https://files.pythonhosted.org/packages/47/d0/13967746a128467a0b24fd5c2d3976b01b86d6ebd60b6e564ba32d86aa7e/mikro-15.5.0-py3-none-any.whl", hash = "sha256:d9dcfbbf0f4514e0bdbfc8e7f480245a2c1db27d21a254c491fb7d979a524dd8", size = 582407, upload-time = "2026-12-01T17:24:02.538Z" },
 ]
 
 [[package]]
@@ -1503,11 +1503,11 @@ requires-dist = [
     { name = "aiosqlite", specifier = ">=0.22.1" },
     { name = "annotated-types", marker = "extra == 'types'", specifier = ">=0.5.0" },
     { name = "argon2-cffi", specifier = ">=25.1.0" },
-    { name = "arkitekt", specifier = "==19.2.0" },
-    { name = "arkitekt", extras = ["rekuest", "lovekit"], marker = "extra == 'agent'", specifier = "==19.2.0" },
+    { name = "arkitekt", specifier = "==19.3.0" },
+    { name = "arkitekt", extras = ["rekuest", "lovekit"], marker = "extra == 'agent'", specifier = "==19.3.0" },
     { name = "arkitekt-fastapi", specifier = "==4.1.1" },
     { name = "arkitekt-runtime", specifier = "==11.0.0" },
-    { name = "arkitekt-spec", specifier = "==14.2.0" },
+    { name = "arkitekt-spec", specifier = "==14.4.0" },
     { name = "canopen", marker = "extra == 'uc2'", specifier = ">=2.3" },
     { name = "esptool", marker = "extra == 'uc2'", specifier = ">=4.8" },
     { name = "fastapi", specifier = ">=0.128.0" },
@@ -1515,8 +1515,8 @@ requires-dist = [
     { name = "koil", specifier = ">=3.4.1" },
     { name = "lovekit", marker = "extra == 'agent'", specifier = ">=7.1" },
     { name = "lz4", specifier = ">=4.4.5" },
-    { name = "mikro", marker = "extra == 'agent'", specifier = "==15.1.0" },
-    { name = "mikro", marker = "extra == 'mikro'", specifier = "==15.1.0" },
+    { name = "mikro", marker = "extra == 'agent'", specifier = "==15.5.0" },
+    { name = "mikro", marker = "extra == 'mikro'", specifier = "==15.5.0" },
     { name = "newswitch-native", marker = "python_full_version >= '3.12' and extra == 'native'", directory = "native" },
     { name = "numpy", specifier = ">=2.4.1" },
     { name = "optiland", specifier = ">=0.6.3,<0.7" },
@@ -1540,7 +1540,7 @@ provides-extras = ["types", "uc2", "agent", "mikro", "camera", "native"]
 [package.metadata.requires-dev]
 dev = [
     { name = "aiohttp", specifier = ">=3.8.3,<4" },
-    { name = "arkitekt-lsp", specifier = ">=3.4.0" },
+    { name = "arkitekt-lsp", specifier = ">=3.8.0" },
     { name = "autoflake", specifier = ">=1.7.7,<2" },
     { name = "fastapi", specifier = ">=0.128.0" },
     { name = "httpx", specifier = ">=0.28.1" },
