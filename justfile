@@ -28,7 +28,7 @@ install:
 
 # Backend only; uv ensures the Serial/CAN drivers are installed before startup.
 dev-backend:
-    cd backend && uv run --extra uc2 uvicorn main:app --host {{BACKEND_HOST}} --port {{BACKEND_PORT}} --reload --timeout-graceful-shutdown 5
+    cd backend && uv run --extra uc2 watchfiles --filter python --sigint-timeout 15 'python main.py --host {{BACKEND_HOST}} --port {{BACKEND_PORT}}' main.py profile_runner.py newswitch
 
 # Frontend only -> http://localhost:$FRONTEND_PORT (needs the backend up for fresh codegen)
 # Binding, port and allowedHosts live in vite.config.ts, so no flags needed here.
@@ -52,9 +52,9 @@ dev:
     #!/usr/bin/env bash
     set -euo pipefail
     # Fail before launching either service if the selected YAML is missing or invalid.
-    (cd backend && uv run --extra uc2 python -c 'from newswitch.app import load_app_config; load_app_config().validate_device_config()')
+    (cd backend && uv run --extra uc2 python -c 'from newswitch.app import validate_startup_profile; validate_startup_profile()')
     trap 'trap - EXIT; kill 0' EXIT INT TERM
-    (cd backend && exec uv run --extra uc2 uvicorn main:app --host {{BACKEND_HOST}} --port {{BACKEND_PORT}} --reload --timeout-graceful-shutdown 5) &
+    (cd backend && exec uv run --extra uc2 watchfiles --filter python --sigint-timeout 15 'python main.py --host {{BACKEND_HOST}} --port {{BACKEND_PORT}}' main.py profile_runner.py newswitch) &
     if ! just wait-backend; then
       echo "!! backend startup failed; frontend was not started" >&2
       exit 1
@@ -68,11 +68,23 @@ dev:
 dev-e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    trap 'trap - EXIT; kill 0' EXIT INT TERM
-    rm -f frontend/test-results/e2e-auth.db
-    (cd backend && NEWSWITCH_AUTH_DB=../frontend/test-results/e2e-auth.db exec uv run uvicorn main:app --host {{BACKEND_HOST}} --port {{BACKEND_PORT}}) &
-    just wait-backend
-    (cd frontend && exec yarn dev --mode test) &
+    backend_dir="$PWD/backend"
+    test_dir=$(mktemp -d)
+    if curl --silent --output /dev/null --max-time 1 "http://127.0.0.1:{{BACKEND_PORT}}/health"; then
+      echo "Backend test port {{BACKEND_PORT}} is already in use" >&2
+      exit 1
+    fi
+    trap 'trap "" TERM; kill -TERM 0; wait || true; rm -rf -- "$test_dir"' EXIT
+    trap 'exit 0' INT TERM
+    cp "$backend_dir/configs/camTest_config.yaml" "$test_dir/device.yaml"
+    (
+      cd "$test_dir"
+      export NEWSWITCH_PROFILES_DIR="$test_dir/profiles" NEWSWITCH_AUTH_DB="$test_dir/auth.db"
+      export NEWSWITCH_AUTH_FILE="$backend_dir/auth.example.yaml"
+      exec uv run --project "$backend_dir" python "$backend_dir/main.py" --config "$test_dir/device.yaml" --mode virtual --host 127.0.0.1 --port {{BACKEND_PORT}}
+    ) &
+    just wait-backend "http://127.0.0.1:{{BACKEND_PORT}}/health"
+    (cd frontend && VITE_BACKEND_URL="http://127.0.0.1:{{BACKEND_PORT}}" VITE_WEBSOCKET_URL="ws://127.0.0.1:{{BACKEND_PORT}}/ws" exec yarn dev --mode test --host 127.0.0.1 --strictPort) &
     wait
 
 # ---------- quality ----------

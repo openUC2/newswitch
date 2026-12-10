@@ -9,7 +9,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { LogOut, ScrollText, ShieldUser, KeyRound } from "lucide-react";
+import {
+  FolderOpen,
+  LogOut,
+  ScrollText,
+  ShieldUser,
+  KeyRound,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -55,6 +61,10 @@ export function AccountMenu({ className }: { className?: string }) {
           {role === "admin" && (
             <>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate("/admin/profiles")}>
+                <FolderOpen className="h-4 w-4" />
+                {t("profiles.title")}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate("/admin/users")}>
                 <ShieldUser className="h-4 w-4" />
                 {t("navigation.manageUsers")}

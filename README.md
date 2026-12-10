@@ -42,6 +42,34 @@ Adapt ports, addresses and calibration for other instruments. Paths in the YAML
 refer to the machine running the backend, not the browser's computer.
 See the [configuration examples](backend/configs/demos/README.md).
 
+### Local microscope profiles
+
+Sign in with a local administrator account and open **Account menu → Microscope
+profiles**. Upload a device YAML (up to 1 MiB). Newswitch checks the device schema
+and references before adding it. Give the profile a descriptive name. The selected
+configuration continues to run until you choose **Activate**.
+
+Finish experiments and stop the live view first. Activation restarts the backend,
+rebuilds its device managers and reconnects the browser. The **Active** badge moves
+once the new microscope agent is running. An invalid startup or a candidate that
+takes more than 90 seconds to initialize causes a restart with the last confirmed
+profile. Drivers that reconnect to absent hardware in the background still require
+a physical connection check.
+
+**Startup configuration** selects the site's normal device YAML again. The launcher
+takes that YAML from `--config`, `NEWSWITCH_CONFIG` or the base settings. An uploaded
+profile stays selected across service restarts. Administrators can rename a profile
+and delete inactive uploads. Each microscope keeps its own library and selection.
+
+The standard launchers (`just dev`, `just dev-backend`, Docker Compose and
+`python main.py`) manage the restart. The default library is `data/profiles/`
+relative to the backend's working directory, normally `backend/data/profiles/` on
+the host. Set `NEWSWITCH_PROFILES_DIR` to choose another persistent directory.
+Back up this directory and the site's startup YAML. The library stores original
+uploads in SQLite and writes separate per-profile YAML files for runtime values.
+For a virtual test, run `NEWSWITCH_MODE=virtual just dev` and upload one of
+the files in [the example configurations](backend/configs/demos).
+
 ### Start the backend separately
 
 From `backend/`:

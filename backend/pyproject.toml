@@ -25,6 +25,7 @@ dependencies = [
     "tifffile>=2026.1.28",
     "useq-schema>=0.8.1",
     "uvicorn>=0.40.0",
+    "watchfiles>=1.2",
     "zarrs>=0.2.2",
     "zstandard>=0.25.0",
     "argon2-cffi>=25.1.0",

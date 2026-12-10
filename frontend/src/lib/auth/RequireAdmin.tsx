@@ -6,14 +6,20 @@
  */
 
 import { Navigate, Outlet } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "./context";
 
 export function RequireAdmin() {
   const { role } = useAuth();
+  const { t } = useTranslation();
 
   // `role` is also null while /auth/me is still loading; wait rather than bounce.
   if (role === null) {
-    return null;
+    return (
+      <p role="status" className="p-6">
+        {t("common.loading")}
+      </p>
+    );
   }
 
   if (role !== "admin") {

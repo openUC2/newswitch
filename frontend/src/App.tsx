@@ -14,6 +14,7 @@ import {
   ReplayPage,
   UsersPage,
 } from "./pages";
+import { ProfilesPage } from "./pages/ProfilesPage";
 import { appsDefinition } from "./apps";
 import { LocalStoreProvider } from "./store";
 
@@ -82,6 +83,7 @@ function App() {
           {/* Admin-only, and deliberately outside ScopedRoute: managing accounts
               should not depend on the microscope backend connection at all. */}
           <Route element={<RequireAdmin />}>
+            <Route path="/admin/profiles" element={<ProfilesPage />} />
             <Route path="/admin/users" element={<UsersPage />} />
             <Route path="/admin/audit" element={<AuditLogPage />} />
           </Route>

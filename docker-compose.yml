@@ -19,6 +19,9 @@ services:
       PYTHONUNBUFFERED: "1"
       # Compose's .env is interpolation-only - it does NOT reach the container, so the
       # port uvicorn actually binds has to be handed over explicitly.
+      NEWSWITCH_PROFILES_DIR: "${NEWSWITCH_PROFILES_DIR:-/app/data/profiles}"
+      NEWSWITCH_MODE: "${NEWSWITCH_MODE:-}"
+      NEWSWITCH_CONFIG: "${NEWSWITCH_CONFIG:-}"
       BACKEND_HOST: "0.0.0.0"
       BACKEND_PORT: "${BACKEND_PORT:-8099}"
     healthcheck:

@@ -34,21 +34,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // role, which RequireAdmin and the account menu need but the token alone can't say.
   useEffect(() => {
     if (!token) return;
-    let cancelled = false;
-    fetch(`${BACKEND_API}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((response) =>
-        response.ok ? (response.json() as Promise<Identity>) : null,
-      )
-      .then((data) => {
-        if (!cancelled) setResolvedIdentity({ token, value: data });
-      })
-      .catch(() => {
-        if (!cancelled) setResolvedIdentity({ token, value: null });
-      });
+    const controller = new AbortController();
+    let retry: ReturnType<typeof setTimeout>;
+    async function resolveIdentity(activeToken: string) {
+      try {
+        const response = await fetch(`${BACKEND_API}/auth/me`, {
+          headers: { Authorization: `Bearer ${activeToken}` },
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          clearToken();
+          return;
+        }
+        if (!response.ok) throw new Error("Identity unavailable");
+        const identity: Identity = await response.json();
+        if (!controller.signal.aborted)
+          setResolvedIdentity({ token: activeToken, value: identity });
+      } catch {
+        // A page opened during a microscope restart still has a valid local session.
+        if (!controller.signal.aborted)
+          retry = setTimeout(() => void resolveIdentity(activeToken), 2000);
+      }
+    }
+    void resolveIdentity(token);
     return () => {
-      cancelled = true;
+      controller.abort();
+      clearTimeout(retry);
     };
   }, [token]);
 

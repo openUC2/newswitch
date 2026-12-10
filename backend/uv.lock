@@ -986,6 +986,7 @@ dependencies = [
     { name = "tifffile", version = "2026.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "useq-schema" },
     { name = "uvicorn" },
+    { name = "watchfiles" },
     { name = "zarrs" },
     { name = "zstandard" },
 ]
@@ -1051,6 +1052,7 @@ requires-dist = [
     { name = "uc2canopen", marker = "extra == 'uc2'", specifier = ">=0.2.0" },
     { name = "useq-schema", specifier = ">=0.8.1" },
     { name = "uvicorn", specifier = ">=0.40.0" },
+    { name = "watchfiles", specifier = ">=1.2" },
     { name = "zarrs", specifier = ">=0.2.2" },
     { name = "zstandard", specifier = ">=0.25.0" },
 ]

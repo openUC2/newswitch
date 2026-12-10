@@ -1,14 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
-import { readFileSync } from "node:fs";
-
-const rootEnv = readFileSync(new URL("../.env", import.meta.url), "utf8");
-const frontendPort =
-  process.env.FRONTEND_PORT ?? rootEnv.match(/^FRONTEND_PORT=(\d+)$/m)?.[1];
-
-if (!frontendPort) {
-  throw new Error("FRONTEND_PORT is missing from the root .env file");
-}
-
+// These tests restart the backend. Always own an isolated virtual stack.
+const frontendPort = process.env.FRONTEND_PORT ?? "15473";
+const backendPort = process.env.BACKEND_PORT ?? "18069";
 const baseURL = `http://127.0.0.1:${frontendPort}`;
 
 export default defineConfig({
@@ -35,7 +28,9 @@ export default defineConfig({
     command: "cd .. && just dev-e2e",
     url: baseURL,
     timeout: 120_000,
-    reuseExistingServer: !process.env.CI,
+    env: { FRONTEND_PORT: frontendPort, BACKEND_PORT: backendPort },
+    reuseExistingServer: false,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 20_000 },
   },
   projects: [
     {

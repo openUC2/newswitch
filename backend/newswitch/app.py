@@ -108,6 +108,8 @@ from newswitch.routes.ws.liveview import router as liveview_router
 from newswitch.routes.http.files import router as files_router
 from newswitch.routes.http.cache import router as cache_router
 from newswitch.routes.http.users import router as users_router
+from newswitch.routes.http.profiles import router as profiles_router
+from newswitch.profiles import ProfileStore
 
 from newswitch.managers.python_hook_manager import PythonHookManager
 
@@ -319,6 +321,14 @@ def load_app_config(
             raise ValueError("NEWSWITCH_MODE must be hardware or virtual")
         overrides["use_virtual_microscope"] = mode == "virtual"
     return ImswitchConfig(**overrides)
+
+
+def validate_startup_profile() -> None:
+    """Preflight the selected profile without changing pending switches or runtime files."""
+    root = Path(os.environ.get("NEWSWITCH_PROFILES_DIR", "data/profiles"))
+    if (root / "profiles.db").is_file() and ProfileStore(root).validate_active():
+        return
+    load_app_config().validate_device_config()
 
 
 # ====================
@@ -757,6 +767,7 @@ def create_app(
 
     # Mount account/role/audit management routes (admin-only except /auth/me)
     app.include_router(users_router)
+    app.include_router(profiles_router)
 
     # Mount WebSocket routes for live video streaming
     app.include_router(liveview_router, prefix="/stream")
@@ -799,6 +810,20 @@ class _AnnouncingServer(uvicorn.Server):
         if self.started:
             announce(self._ready)
 
+    async def on_tick(self, counter: int) -> bool:
+        """Confirm the profile once device managers and reactive states exist."""
+        app = self.config.app
+        profiles = getattr(app.state, "profiles", None)
+        if profiles and os.getppid() != app.state.profile_supervisor:
+            # Release hardware and the inherited instance lock if the launcher disappears.
+            self.should_exit = True
+        elif profiles and not app.state.profile_ready and app.state.agent.running:
+            profiles.confirm()
+            app.state.profile_ready = True
+            with os.fdopen(int(os.environ["_NEWSWITCH_READY_FD"]), "wb") as pipe:
+                pipe.write(b"1")
+        return await super().on_tick(counter)
+
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
         """Shut down, then say whether the shutdown hooks had their turn.
 
@@ -831,7 +856,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--port", type=int, default=os.environ.get("BACKEND_PORT", "8099"))
     args = parser.parse_args(argv)
     try:
-        config = load_app_config(config_file=args.config, mode=args.mode)
+        profiles = None
+        selected = args.config
+        if mode := os.environ.get("_NEWSWITCH_PROFILE_BOOT"):
+            profiles = ProfileStore(Path(os.environ["NEWSWITCH_PROFILES_DIR"]))
+            selected = profiles.boot(mode) or selected
+        config = load_app_config(config_file=selected, mode=args.mode)
         config.validate_device_config()
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
@@ -841,7 +871,7 @@ def main(argv: list[str] | None = None) -> None:
     ready = ready_message(
         args.host,
         args.port,
-        os.getpid(),
+        int(os.environ.get("_NEWSWITCH_SUPERVISOR_PID", os.getpid())),
         frontend_port=os.environ.get("FRONTEND_PORT", "5173"),
         repo_root=BASE_CONFIG_FILE.parent.parent,
         graceful_shutdown_s=GRACEFUL_SHUTDOWN_S,
@@ -857,10 +887,26 @@ def main(argv: list[str] | None = None) -> None:
         ),
         ready,
     )
+    restart = False
+    if profiles is not None:
+
+        def restart_for_profile() -> None:
+            nonlocal restart
+            restart = True
+            server.should_exit = True
+
+        app.state.profile_supervisor = int(os.environ["_NEWSWITCH_SUPERVISOR_PID"])
+        app.state.profiles = profiles
+        app.state.profile_ready = False
+        app.state.restart_for_profile = restart_for_profile
     try:
         server.run()
     except KeyboardInterrupt:
         pass
+    if restart:
+        from profile_runner import SWITCH_PROFILE
+
+        sys.exit(SWITCH_PROFILE)
     if not server.started:
         sys.exit(STARTUP_FAILURE)
 
