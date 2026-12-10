@@ -22,4 +22,19 @@ export const profiles = {
   deleteTitle: "Delete “{{name}}”?",
   deleteDescription:
     "The stored YAML and its runtime files will be removed from this microscope.",
+  onlineTitle: "Online profiles",
+  onlineUpload: "Upload YAML to account",
+  onlineConnect: "Connect to online profiles",
+  onlineLinkFirst:
+    "Link your openUC2 account in the account menu to access its profiles.",
+  onlineDisabled: "Online profiles are disabled on this instrument.",
+  onlineUnavailable: "Online profiles are unavailable.",
+  onlineConnectFailed:
+    "Could not authorize the linked openUC2 account for profiles.",
+  onlineEmpty: "Your account has no saved profiles yet.",
+  saveLocal: "Save on this microscope",
+  saveActivate: "Save and activate",
+  savedLocally: "“{{name}}” is saved on this microscope.",
+  onlineDeleteHint:
+    "Delete this profile from your openUC2 account? Downloaded copies remain on each microscope.",
 } as const;

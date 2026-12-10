@@ -1,0 +1,10 @@
+{
+  "name": "openuc2-profiles audience",
+  "protocol": "openid-connect",
+  "protocolMapper": "oidc-audience-mapper",
+  "config": {
+    "included.custom.audience": "openuc2-profiles",
+    "access.token.claim": "true",
+    "id.token.claim": "false"
+  }
+}

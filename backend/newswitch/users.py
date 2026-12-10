@@ -65,6 +65,10 @@ def _migrate_sessions_table(connection: sqlite3.Connection) -> None:
 
 def _migrate_oidc_logins_table(connection: sqlite3.Connection) -> None:
     columns = {row[1] for row in connection.execute("PRAGMA table_info(oidc_logins)")}
+    if "purpose" not in columns:
+        connection.execute(
+            "ALTER TABLE oidc_logins ADD COLUMN purpose TEXT NOT NULL DEFAULT 'authentication'"
+        )
     if "link_session_token" not in columns:
         connection.execute(
             "ALTER TABLE oidc_logins ADD COLUMN link_session_token TEXT "
@@ -97,7 +101,13 @@ CREATE TABLE IF NOT EXISTS oidc_identities (
     UNIQUE (user_id, issuer)
 );
 
+CREATE TABLE IF NOT EXISTS profile_grants (
+    session_token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE,
+    issuer TEXT NOT NULL, subject TEXT NOT NULL, access_token TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS oidc_logins (
+    purpose TEXT NOT NULL DEFAULT 'authentication',
     state TEXT PRIMARY KEY,
     proof TEXT NOT NULL,
     verifier TEXT NOT NULL,
@@ -409,6 +419,7 @@ class UserStore:
         verifier: str,
         nonce: str,
         link_session_token: str | None = None,
+        purpose: str = "authentication",
     ) -> bool:
         """Store a short-lived OIDC attempt, optionally scoped to a local linking session."""
         now = int(time.time())
@@ -416,8 +427,8 @@ class UserStore:
             connection.execute("DELETE FROM oidc_logins WHERE expires_at <= ?", (now,))
             result = connection.execute(
                 """
-                INSERT INTO oidc_logins (state, proof, verifier, nonce, expires_at, link_session_token)
-                SELECT ?, ?, ?, ?, ?, ?
+                INSERT INTO oidc_logins (state, proof, verifier, nonce, expires_at, link_session_token, purpose)
+                SELECT ?, ?, ?, ?, ?, ?, ?
                 WHERE ? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE token = ?)
                 """,
                 (
@@ -427,6 +438,7 @@ class UserStore:
                     nonce,
                     now + 600,
                     link_session_token,
+                    purpose,
                     link_session_token,
                     link_session_token,
                 ),
@@ -434,17 +446,21 @@ class UserStore:
         return result.rowcount == 1
 
     def consume_oidc_login(
-        self, state: str, proof: str, link_session_token: str | None = None
+        self,
+        state: str,
+        proof: str,
+        link_session_token: str | None = None,
+        purpose: str = "authentication",
     ) -> tuple[str, str] | None:
         """Consume an attempt only for the original purpose and local session."""
         with self._connect() as connection:
             row = connection.execute(
                 """
                 DELETE FROM oidc_logins WHERE state = ? AND proof = ? AND expires_at > ?
-                    AND link_session_token IS ?
+                    AND link_session_token IS ? AND purpose = ?
                 RETURNING verifier, nonce
                 """,
-                (state, proof, int(time.time()), link_session_token),
+                (state, proof, int(time.time()), link_session_token, purpose),
             ).fetchone()
         return (row["verifier"], row["nonce"]) if row else None
 
@@ -516,6 +532,33 @@ class UserStore:
                 (row["user_id"],),
             )
         return token
+
+    def save_profile_grant(
+        self, session: str, issuer: str, subject: str, access: str, expires: int
+    ) -> bool:
+        """Attach a short-lived access token only to its owner's linked local session."""
+        with self._connect() as db:
+            db.execute("DELETE FROM profile_grants WHERE expires_at <= ?", (int(time.time()),))
+            saved = db.execute(
+                """INSERT OR REPLACE INTO profile_grants
+                   SELECT token, issuer, subject, ?, ? FROM sessions
+                   JOIN oidc_identities USING (user_id)
+                   WHERE token=? AND issuer=? AND subject=?""",
+                (access, expires, session, issuer, subject),
+            )
+            return saved.rowcount == 1
+
+    def profile_grant(self, session: str, issuer: str) -> tuple[str, str] | None:
+        """Read a live grant, rechecking that the session still owns this identity."""
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT g.subject, g.access_token FROM profile_grants g
+                   JOIN sessions s ON s.token=g.session_token
+                   JOIN oidc_identities i ON i.user_id=s.user_id AND i.issuer=g.issuer AND i.subject=g.subject
+                   WHERE s.token=? AND g.issuer=? AND g.expires_at>?""",
+                (session, issuer, int(time.time())),
+            ).fetchone()
+        return (row[0], row[1]) if row else None
 
     def resolve_session(self, token: str | None) -> User | None:
         """Return the account a session token belongs to, or `None` if it is invalid.

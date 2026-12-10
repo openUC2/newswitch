@@ -1,0 +1,23 @@
+name: openuc2-profile-service
+services:
+  profiles:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.profiles
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PROFILE_PORT:-8195}:8080"
+    environment:
+      PROFILE_OIDC_ISSUER: "${PROFILE_OIDC_ISSUER:?Set the public Keycloak realm URL}"
+      PROFILE_JWKS_URL: "${PROFILE_JWKS_URL:-}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - profiles:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+volumes:
+  profiles:

@@ -24,6 +24,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+import { OnlineProfiles } from "./OnlineProfiles";
+
 type Profile = { id: string; name: string };
 type Library = {
   profiles: Profile[];
@@ -238,6 +240,17 @@ export function ProfilesPage() {
             )}
           </CardContent>
         </Card>
+        <OnlineProfiles
+          deviceBusy={disabled}
+          onStored={(profile, activate) => {
+            setRefresh((n) => n + 1);
+            if (activate && profile.id !== library?.active)
+              choose(
+                "activate",
+                items.find((item) => item.id === profile.id) ?? profile,
+              );
+          }}
+        />
       </div>
       <Dialog
         open={Boolean(action)}

@@ -10,12 +10,31 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["${NEWSWITCH_E2E_ORIGIN}/login/keycloak/callback"],
-      "webOrigins": ["${NEWSWITCH_E2E_ORIGIN}"],
-      "defaultClientScopes": ["profile"],
+      "redirectUris": [
+        "${NEWSWITCH_E2E_ORIGIN}/login/keycloak/callback"
+      ],
+      "webOrigins": [
+        "${NEWSWITCH_E2E_ORIGIN}"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "openuc2-profiles audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "openuc2-profiles",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -24,6 +43,21 @@
       "firstName": "OpenUC2",
       "lastName": "Browser Test",
       "email": "openuc2-browser-user@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak-browser-test-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "profile-owner",
+      "firstName": "OpenUC2",
+      "lastName": "Browser Test",
+      "email": "profile-owner@example.invalid",
       "emailVerified": true,
       "enabled": true,
       "credentials": [

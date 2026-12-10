@@ -55,6 +55,9 @@ export default defineConfig({
         FRONTEND_PORT: frontendPort,
         BACKEND_PORT: backendPort,
         NEWSWITCH_OIDC_ISSUER: useKeycloak ? issuer : "",
+        NEWSWITCH_PROFILE_SERVICE_URL: useKeycloak
+          ? "http://127.0.0.1:18195"
+          : "",
         NEWSWITCH_OIDC_CLIENT_ID: "newswitch-e2e",
         NEWSWITCH_OIDC_REDIRECT_URI: useKeycloak
           ? `${baseURL}/login/keycloak/callback`

@@ -109,6 +109,7 @@ from newswitch.routes.http.files import router as files_router
 from newswitch.routes.http.cache import router as cache_router
 from newswitch.routes.http.users import router as users_router
 from newswitch.routes.http.profiles import router as profiles_router
+from newswitch.routes.http.online_profiles import router as online_profiles_router, service_url
 from newswitch.profiles import ProfileStore
 from newswitch.routes.http.oidc import OIDCConfig, router as oidc_router
 
@@ -729,6 +730,7 @@ def create_app(
     authenticator = authenticator or default_authenticator()
     app.state.authenticator = authenticator
     app.state.oidc_config = OIDCConfig.from_env()
+    app.state.profile_service_url = service_url()
 
     # Middleware order is load-bearing. `add_middleware` PREPENDS, so the LAST call
     # here ends up OUTERMOST: auth is added first and CORS wraps it. Reversed, a 401
@@ -771,6 +773,7 @@ def create_app(
     # Mount account/role/audit management routes (admin-only except /auth/me)
     app.include_router(users_router)
     app.include_router(profiles_router)
+    app.include_router(online_profiles_router)
 
     # Mount WebSocket routes for live video streaming
     app.include_router(liveview_router, prefix="/stream")

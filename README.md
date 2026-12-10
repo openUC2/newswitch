@@ -70,6 +70,21 @@ uploads in SQLite and writes separate per-profile YAML files for runtime values.
 For a virtual test, run `NEWSWITCH_MODE=virtual just dev` and upload one of
 the files in [the example configurations](backend/configs/demos).
 
+### Personal online profiles
+
+With an openUC2 account linked to the microscope, open **Account menu →
+Microscope profiles** as an administrator, or **Account menu → Online profiles**
+as an operator. Choose **Connect to online profiles** if prompted. Upload a
+device YAML to your account, rename it or delete it from the online list.
+
+Administrators can choose **Save on this microscope** for offline use, or
+**Save and activate** to save the file and open the usual microscope restart
+confirmation. Downloading the same profile again reuses its local copy. A
+local copy belongs to the microscope and keeps its name and contents when
+someone renames or deletes the original online.
+
+See the [profile service setup](deploy/profiles/README.md) to enable this feature.
+
 ### Start the backend separately
 
 From `backend/`:

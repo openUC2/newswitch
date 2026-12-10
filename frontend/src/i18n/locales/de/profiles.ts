@@ -22,4 +22,19 @@ export const profiles = {
   deleteTitle: "„{{name}}“ löschen?",
   deleteDescription:
     "Die gespeicherte YAML-Datei und ihre Laufzeitdaten werden von diesem Mikroskop gelöscht.",
+  onlineTitle: "Online-Profile",
+  onlineUpload: "YAML ins Konto hochladen",
+  onlineConnect: "Online-Profile verbinden",
+  onlineLinkFirst:
+    "Verknüpfe dein openUC2-Konto im Kontomenü, um auf deine Profile zuzugreifen.",
+  onlineDisabled: "Online-Profile sind auf diesem Mikroskop deaktiviert.",
+  onlineUnavailable: "Online-Profile sind nicht erreichbar.",
+  onlineConnectFailed:
+    "Der Zugriff auf die Profile des verknüpften openUC2-Kontos ist fehlgeschlagen.",
+  onlineEmpty: "In deinem Konto sind noch keine Profile gespeichert.",
+  saveLocal: "Auf diesem Mikroskop speichern",
+  saveActivate: "Speichern und aktivieren",
+  savedLocally: "„{{name}}“ ist auf diesem Mikroskop gespeichert.",
+  onlineDeleteHint:
+    "Dieses Profil aus deinem openUC2-Konto löschen? Heruntergeladene Kopien bleiben auf den Mikroskopen verfügbar.",
 } as const;

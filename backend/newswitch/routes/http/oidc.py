@@ -7,7 +7,7 @@ import hashlib
 import logging
 import os
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from newswitch.auth import bearer_token
 from newswitch.routes.http.users import get_current_user, get_user_store
+from newswitch.profile_tokens import profile_claims
 from newswitch.users import OIDCIdentityConflictError, User, UserStore
 
 router = APIRouter(prefix="/auth/oidc", tags=["Authentication"])
@@ -108,6 +109,8 @@ class VerifiedIdentity:
 
     subject: str
     account_name: str
+    access_token: str | None = field(default=None, repr=False)
+    expires: int = 0
 
 
 def _config(request: Request) -> OIDCConfig:
@@ -162,6 +165,7 @@ async def _start_oidc_flow(
     response: Response,
     store: UserStore,
     link_session_token: str | None = None,
+    purpose: str = "authentication",
 ) -> LoginStart:
     if not await _provider_is_reachable(config):
         raise HTTPException(503, "Keycloak is unavailable")
@@ -170,7 +174,7 @@ async def _start_oidc_flow(
     challenge = (
         base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     )
-    if not store.save_oidc_login(state, proof, verifier, nonce, link_session_token):
+    if not store.save_oidc_login(state, proof, verifier, nonce, link_session_token, purpose):
         raise HTTPException(401, "The local session has ended")
     params = {
         "response_type": "code",
@@ -215,7 +219,8 @@ async def _redeem_code(
     kid = jwt.get_unverified_header(id_token).get("kid")
     if not isinstance(kid, str) or not kid:
         raise ValueError("Missing key ID")
-    key = jwt.PyJWKSet.from_dict(keys.json())[kid]
+    keyset = jwt.PyJWKSet.from_dict(keys.json())
+    key = keyset[kid]
     claims = jwt.decode(
         id_token,
         key,
@@ -235,9 +240,18 @@ async def _redeem_code(
     ):
         raise ValueError("Unexpected OIDC claims")
     name = claims.get("preferred_username")
-    return VerifiedIdentity(
-        claims["sub"], name if isinstance(name, str) and name else claims["sub"]
-    )
+    label = name if isinstance(name, str) and name else claims["sub"]
+    access = response.json().get("access_token")
+    if access:
+        try:
+            access_key = keyset[jwt.get_unverified_header(access)["kid"]]
+            grant = profile_claims(access, access_key, config.issuer)
+            if grant["sub"] == claims["sub"]:
+                return VerifiedIdentity(claims["sub"], label, access, int(grant["exp"]))
+        except (jwt.PyJWTError, KeyError, ValueError, TypeError):
+            # Realms without the profile audience still support ordinary SSO.
+            pass
+    return VerifiedIdentity(claims["sub"], label)
 
 
 @router.post("/complete")
@@ -254,6 +268,10 @@ async def complete_oidc_login(
     if token is None:
         raise HTTPException(403, "Keycloak identity has no active account on this instrument")
     response.headers["Cache-Control"] = "no-store"
+    if getattr(request.app.state, "profile_service_url", None) and identity.access_token:
+        store.save_profile_grant(
+            token, config.issuer, identity.subject, identity.access_token, identity.expires
+        )
     return {"token": token, "token_type": "bearer"}
 
 
@@ -262,9 +280,10 @@ async def _complete_oidc_flow(
     body: LoginCompletion,
     store: UserStore,
     link_session_token: str | None = None,
+    purpose: str = "authentication",
 ) -> VerifiedIdentity:
     status = 400 if link_session_token is not None else 401
-    attempt = store.consume_oidc_login(body.state, body.proof, link_session_token)
+    attempt = store.consume_oidc_login(body.state, body.proof, link_session_token, purpose)
     if attempt is None:
         raise HTTPException(status, "Keycloak sign-in has expired or is invalid")
 
@@ -344,3 +363,38 @@ async def confirm_oidc_link(
             raise HTTPException(400, "The link confirmation has expired or is invalid")
     except OIDCIdentityConflictError as error:
         raise HTTPException(409, "This account is already linked") from error
+
+
+@router.post("/profiles/start")
+async def start_profile_access(
+    request: Request,
+    response: Response,
+    user: User = Depends(get_current_user),
+    token: str = Depends(_link_session_token),
+    store: UserStore = Depends(get_user_store),
+) -> LoginStart:
+    """Authorize the already linked account while keeping the current instrument session."""
+    config = _config(request)
+    if not getattr(request.app.state, "profile_service_url", None):
+        raise HTTPException(404, "Online profiles are disabled")
+    if user.id not in store.oidc_linked_user_ids(config.issuer):
+        raise HTTPException(403, "Link your openUC2 account first")
+    return await _start_oidc_flow(config, response, store, token, purpose="profiles")
+
+
+@router.post("/profiles/complete", status_code=204)
+async def complete_profile_access(
+    body: LoginCompletion,
+    request: Request,
+    token: str = Depends(_link_session_token),
+    store: UserStore = Depends(get_user_store),
+) -> None:
+    """Keep only the short-lived profile grant for this exact linked user and session."""
+    config = _config(request)
+    identity = await _complete_oidc_flow(config, body, store, token, purpose="profiles")
+    if not identity.access_token:
+        raise HTTPException(403, "Keycloak did not grant access to online profiles")
+    if not store.save_profile_grant(
+        token, config.issuer, identity.subject, identity.access_token, identity.expires
+    ):
+        raise HTTPException(403, "Sign in with the openUC2 account linked to this local account")

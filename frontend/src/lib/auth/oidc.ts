@@ -4,7 +4,13 @@ import { setToken } from "./token";
 
 const LOGIN_KEY = "newswitch-oidc-login";
 
-type LoginAttempt = { state: string; proof: string; from: string; link?: true };
+type LoginAttempt = {
+  state: string;
+  proof: string;
+  from: string;
+  link?: true;
+  profiles?: true;
+};
 export type OIDCLinkPreview = {
   ticket: string;
   local_username: string;
@@ -103,13 +109,21 @@ export async function startOIDCLink(
   if (response.status === 409) throw new OIDCLinkError("conflict");
   if (response.status === 503) throw new OIDCLinkError("unavailable");
   if (!response.ok) throw new OIDCLinkError("failed");
-  await followOIDCRedirect(response, from, true);
+  await followOIDCRedirect(response, from, "link");
+}
+
+export async function connectProfileAccount(from: string): Promise<void> {
+  const response = await authFetch(`${BACKEND_API}/auth/oidc/profiles/start`, {
+    method: "POST",
+  });
+  if (!response.ok) throw new OIDCSignInError("unavailable");
+  await followOIDCRedirect(response, from, "profiles");
 }
 
 async function followOIDCRedirect(
   response: Response,
   from: string,
-  link?: true,
+  purpose?: "link" | "profiles",
 ): Promise<void> {
   const { authorization_url, state, proof } = (await response.json()) as {
     authorization_url: string;
@@ -118,7 +132,13 @@ async function followOIDCRedirect(
   };
   sessionStorage.setItem(
     LOGIN_KEY,
-    JSON.stringify({ state, proof, from, link }),
+    JSON.stringify({
+      state,
+      proof,
+      from,
+      link: purpose === "link",
+      profiles: purpose === "profiles",
+    }),
   );
   window.location.assign(authorization_url);
 }
@@ -149,6 +169,14 @@ export async function completeOIDCFlow(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, state, proof: attempt.proof }),
   };
+  if (attempt.profiles) {
+    const response = await authFetch(
+      `${BACKEND_API}/auth/oidc/profiles/complete`,
+      init,
+    );
+    if (!response.ok) throw new OIDCSignInError("failed");
+    return null;
+  }
   if (attempt.link) {
     const response = await authFetch(
       `${BACKEND_API}/auth/oidc/link/preview`,

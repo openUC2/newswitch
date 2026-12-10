@@ -48,6 +48,11 @@ export function OIDCCallbackPage() {
         else navigate(from, { replace: true });
       })
       .catch((error: unknown) => {
+        if (attempt?.profiles) {
+          toast.error(t("profiles.onlineConnectFailed"));
+          navigate(from, { replace: true });
+          return;
+        }
         if (attempt?.link) {
           setLink({ from, preview: null });
           setLinkError(
@@ -63,7 +68,7 @@ export function OIDCCallbackPage() {
           },
         });
       });
-  }, [search, pathname, navigate]);
+  }, [search, pathname, navigate, t]);
 
   const confirm = async () => {
     if (!link?.preview) return;

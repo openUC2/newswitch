@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth/context";
 import { getOIDCIssuer } from "@/lib/auth/oidc";
+import { authFetch } from "@/lib/auth/authFetch";
+import { BACKEND_API } from "@/constants";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
 import { LanguageMenu } from "./LanguageMenu";
@@ -40,13 +42,23 @@ export function AccountMenu({ className }: { className?: string }) {
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [oidcConfigured, setOIDCConfigured] = useState(false);
 
+  const [onlineEnabled, setOnlineEnabled] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    if (role && role !== "admin") {
+      void authFetch(`${BACKEND_API}/online-profiles/status`, {
+        signal: controller.signal,
+      })
+        .then(async (r) => {
+          if (r.ok) setOnlineEnabled((await r.json()).enabled);
+        })
+        .catch(() => {});
+    }
     void getOIDCIssuer(controller.signal)
       .then((issuer) => setOIDCConfigured(issuer !== null))
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [role]);
 
   return (
     <>
@@ -70,6 +82,12 @@ export function AccountMenu({ className }: { className?: string }) {
             <div className="px-2 py-1.5 text-xs text-muted-foreground">
               {username} · {role ? t(`roles.${role}`) : ""}
             </div>
+          )}
+          {role !== "admin" && onlineEnabled && (
+            <DropdownMenuItem onClick={() => navigate("/profiles/online")}>
+              <FolderOpen />
+              {t("profiles.onlineTitle")}
+            </DropdownMenuItem>
           )}
           {role === "admin" && (
             <>

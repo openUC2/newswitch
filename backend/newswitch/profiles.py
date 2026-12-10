@@ -75,6 +75,9 @@ class ProfileStore:
                 "CREATE TABLE IF NOT EXISTS selection "
                 "(id INTEGER PRIMARY KEY, active TEXT NOT NULL, pending TEXT, failed TEXT)"
             )
+            db.execute("""CREATE TABLE IF NOT EXISTS downloads (
+                source TEXT NOT NULL, remote_id TEXT NOT NULL, local_id TEXT NOT NULL
+                REFERENCES profiles(id) ON DELETE CASCADE, PRIMARY KEY (source, remote_id))""")
             db.execute("INSERT OR IGNORE INTO selection VALUES (1, ?, NULL, NULL)", (DEFAULT,))
 
     @contextmanager
@@ -82,6 +85,7 @@ class ProfileStore:
         """Serialize checks and updates, including concurrent HTTP requests."""
         with closing(sqlite3.connect(self.root / "profiles.db")) as db, db:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE")
             yield db
 
@@ -104,6 +108,20 @@ class ProfileStore:
         with self.transaction() as db:
             db.execute("INSERT INTO profiles VALUES (?, ?, ?)", (profile, name, raw))
         return profile
+
+    def import_online(self, source: str, remote_id: str, name: str, raw: bytes) -> str:
+        """Save an immutable remote original once, retaining later local name changes."""
+        validate_yaml(raw)
+        with self.transaction() as db:
+            existing = db.execute(
+                "SELECT local_id FROM downloads WHERE source=? AND remote_id=?", (source, remote_id)
+            ).fetchone()
+            if existing:
+                return existing["local_id"]
+            profile = uuid4().hex
+            db.execute("INSERT INTO profiles VALUES (?, ?, ?)", (profile, name, raw))
+            db.execute("INSERT INTO downloads VALUES (?, ?, ?)", (source, remote_id, profile))
+            return profile
 
     def rename(self, profile: str, name: str) -> None:
         """Change a display name without changing the boot configuration."""

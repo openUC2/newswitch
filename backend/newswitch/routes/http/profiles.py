@@ -1,25 +1,15 @@
 """Admin endpoints for this microscope's offline profile library."""
 
-from typing import Annotated
-from pathlib import Path
-
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, StringConstraints
+from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from newswitch.profiles import MAX_BYTES, ProfileConflict, ProfileStore
+from newswitch.profile_upload import RenameProfile, uploaded_yaml
+from newswitch.profiles import ProfileConflict, ProfileStore
 from newswitch.routes.http.users import require_admin
 
 router = APIRouter(
     prefix="/profiles", tags=["Microscope profiles"], dependencies=[Depends(require_admin)]
 )
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-
-
-class RenameProfile(BaseModel):
-    """New display name for an existing profile."""
-
-    name: Name
 
 
 def store(request: Request) -> ProfileStore:
@@ -38,26 +28,12 @@ def list_profiles(request: Request, library: ProfileStore = Depends(store)) -> d
 
 @router.post("", status_code=201)
 async def upload_profile(
-    request: Request,
-    filename: Annotated[str, Query(max_length=125)],
+    upload: tuple[str, bytes] = Depends(uploaded_yaml),
     library: ProfileStore = Depends(store),
 ) -> dict:
     """Stream a single bounded YAML file. Upload never schedules a restart."""
-    path = Path(filename)
-    if (
-        path.name != filename
-        or path.suffix.lower() not in (".yaml", ".yml")
-        or len(path.stem) > 120
-        or not path.stem.strip()
-    ):
-        raise HTTPException(422, "Choose a .yaml or .yml file with a name")
-    raw = bytearray()
-    async for chunk in request.stream():
-        if len(raw) + len(chunk) > MAX_BYTES:
-            raise HTTPException(413, "Maximum profile size is 1 MiB")
-        raw.extend(chunk)
     try:
-        profile = await run_in_threadpool(library.add, path.stem.strip(), bytes(raw))
+        profile = await run_in_threadpool(library.add, *upload)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"id": profile}
