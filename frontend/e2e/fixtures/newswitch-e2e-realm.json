@@ -1,0 +1,38 @@
+{
+  "realm": "newswitch-e2e",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "newswitch-e2e",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["${NEWSWITCH_E2E_ORIGIN}/login/keycloak/callback"],
+      "webOrigins": ["${NEWSWITCH_E2E_ORIGIN}"],
+      "defaultClientScopes": ["profile"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "openuc2-browser-user",
+      "firstName": "OpenUC2",
+      "lastName": "Browser Test",
+      "email": "openuc2-browser-user@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak-browser-test-password",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -68,11 +68,24 @@ dev:
 dev-e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    trap 'trap - EXIT; kill 0' EXIT INT TERM
-    rm -f frontend/test-results/e2e-auth.db
-    (cd backend && NEWSWITCH_AUTH_DB=../frontend/test-results/e2e-auth.db exec uv run uvicorn main:app --host {{BACKEND_HOST}} --port {{BACKEND_PORT}}) &
-    just wait-backend
-    (cd frontend && exec yarn dev --mode test) &
+    backend_url="http://127.0.0.1:{{BACKEND_PORT}}"
+    if curl --silent --output /dev/null --max-time 1 "$backend_url/health"; then
+      echo "The E2E backend port {{BACKEND_PORT}} is already in use." >&2
+      exit 1
+    fi
+    backend_dir="$PWD/backend"
+    test_dir=$(mktemp -d)
+    trap 'trap "" TERM; kill -TERM 0; wait || true; rm -rf -- "$test_dir"' EXIT
+    trap 'exit 0' INT TERM
+    cp "$backend_dir/configs/camTest_config.yaml" "$test_dir/device.yaml"
+    (
+      cd "$test_dir"
+      export NEWSWITCH_MODE=virtual NEWSWITCH_CONFIG="$test_dir/device.yaml"
+      export NEWSWITCH_AUTH_DB="$test_dir/auth.db" NEWSWITCH_AUTH_FILE="$backend_dir/auth.example.yaml"
+      exec uv run --project "$backend_dir" uvicorn main:app --app-dir "$backend_dir" --host 127.0.0.1 --port {{BACKEND_PORT}}
+    ) &
+    just wait-backend "$backend_url/health"
+    (cd frontend && VITE_BACKEND_URL="$backend_url" VITE_WEBSOCKET_URL="ws://127.0.0.1:{{BACKEND_PORT}}/ws" exec yarn dev --mode test --host 127.0.0.1 --strictPort) &
     wait
 
 # ---------- quality ----------

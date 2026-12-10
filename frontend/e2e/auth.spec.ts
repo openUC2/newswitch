@@ -11,5 +11,7 @@ test("admin can sign in and sign out", async ({ page }) => {
   await expect(page.getByText("admin · admin")).toBeVisible();
   await page.keyboard.press("Escape");
   await logout(page);
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
 });

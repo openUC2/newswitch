@@ -1,40 +1,16 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type TestInfo } from "@playwright/test";
 import { expectLoginRejected, login, logout } from "./fixtures/authentication";
+import {
+  createOperator,
+  deleteUser,
+  openUserManagement,
+} from "./fixtures/userManagement";
 
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "admin";
 
 function uniqueUsername(prefix: string, testInfo: TestInfo) {
   return `${prefix}-${testInfo.workerIndex}-${testInfo.retry}-${Date.now()}`;
-}
-
-async function openUserManagement(page: Page) {
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Manage users" }).click();
-  await expect(page).toHaveURL("/admin/users");
-  await expect(page.getByText("Manage accounts and roles.")).toBeVisible();
-}
-
-async function createOperator(page: Page, username: string, password: string) {
-  await page.getByRole("button", { name: "Add user" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add user" });
-  await dialog.getByLabel("Username").fill(username);
-  await dialog.getByLabel("Password").fill(password);
-  await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(
-    page.getByRole("row").filter({ hasText: username }),
-  ).toBeVisible();
-}
-
-async function deleteUser(page: Page, username: string) {
-  await page.getByRole("button", { name: `Delete ${username}` }).click();
-  const dialog = page.getByRole("alertdialog", {
-    name: `Delete '${username}'?`,
-  });
-  await dialog.getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByRole("row").filter({ hasText: username })).toHaveCount(
-    0,
-  );
 }
 
 test("admin can create and delete an operator", async ({ page }, testInfo) => {
@@ -95,13 +71,13 @@ test("the last admin cannot be demoted, disabled, or deleted", async ({
   const roleSelect = adminRow.getByRole("combobox");
   const enabledSwitch = adminRow.getByRole("switch");
 
-  await expect(roleSelect).toHaveText("admin");
+  await expect(roleSelect).toHaveText("Administrator");
   await roleSelect.click();
-  await page.getByRole("option", { name: "operator" }).click();
+  await page.getByRole("option", { name: "Operator", exact: true }).click();
   await expect(
     page.getByText("Cannot remove the last admin").last(),
   ).toBeVisible();
-  await expect(roleSelect).toHaveText("admin");
+  await expect(roleSelect).toHaveText("Administrator");
 
   await expect(enabledSwitch).toBeChecked();
   await enabledSwitch.click();

@@ -129,9 +129,8 @@ and commit the regenerated output.
 
 ### End-to-end tests with Playwright
 
-The browser-based end-to-end tests cover authentication and user-management workflows. They run
-against an isolated local backend/frontend stack and a disposable authentication database; no
-manually started development server is required.
+The browser-based end-to-end tests cover authentication and user-management workflows. Playwright
+starts a local backend and frontend with a disposable authentication database.
 
 Install the Chromium browser once after installing the project dependencies:
 
@@ -149,6 +148,12 @@ yarn e2e:headed   # run with a visible browser
 yarn e2e:debug    # step through tests with the Playwright Inspector
 yarn e2e:report   # open the HTML report from the latest run
 ```
+
+To test openUC2 linking and sign-in, start Docker and run
+`NEWSWITCH_E2E_KEYCLOAK=1 yarn e2e`. Playwright starts a temporary Keycloak
+container on loopback port 8189 with a test realm and removes the container
+when the run ends. The CI job enables this test. To run alongside a development
+server, choose unused Newswitch ports with `BACKEND_PORT` and `FRONTEND_PORT`.
 
 Tests live in `frontend/e2e/`, with shared helpers in `frontend/e2e/fixtures/`. Failed tests retain
 screenshots, traces, and videos in `frontend/test-results/`; the HTML report is written to
