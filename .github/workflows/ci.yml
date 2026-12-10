@@ -136,6 +136,8 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn playwright install --with-deps chromium
       - run: yarn e2e
+        env:
+          NEWSWITCH_E2E_KEYCLOAK: "1"
 
       - name: Upload Playwright diagnostics
         if: failure()

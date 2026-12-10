@@ -157,9 +157,8 @@ and commit the regenerated output.
 
 ### End-to-end tests with Playwright
 
-The browser-based end-to-end tests cover authentication and user-management workflows. They run
-against an isolated local backend/frontend stack and a disposable authentication database; no
-manually started development server is required.
+The browser-based end-to-end tests cover authentication and user-management workflows. Playwright
+starts a local backend and frontend with a disposable authentication database.
 
 Install the Chromium browser once after installing the project dependencies:
 
@@ -177,6 +176,12 @@ yarn e2e:headed   # run with a visible browser
 yarn e2e:debug    # step through tests with the Playwright Inspector
 yarn e2e:report   # open the HTML report from the latest run
 ```
+
+To test openUC2 linking and sign-in, start Docker and run
+`NEWSWITCH_E2E_KEYCLOAK=1 yarn e2e`. Playwright starts a temporary Keycloak
+container on loopback port 8189 with a test realm and removes the container
+when the run ends. The CI job enables this test. To run alongside a development
+server, choose unused Newswitch ports with `BACKEND_PORT` and `FRONTEND_PORT`.
 
 Tests live in `frontend/e2e/`, with shared helpers in `frontend/e2e/fixtures/`. Failed tests retain
 screenshots, traces, and videos in `frontend/test-results/`; the HTML report is written to
@@ -361,6 +366,45 @@ just list-users                       # every account and its role
 just reset-password alice new-pass    # forgotten password: set a new one, revokes its sessions
 just create-admin rescue rescue-pass  # every admin locked out: create a fresh one
 ```
+
+### Optional Keycloak sign-in
+
+Set these variables in the backend process environment to add **Sign in with
+openUC2**. The local password form is available offline. The sign-in page only
+enables online sign-in when the browser and the instrument backend can both
+reach the provider. It rechecks while the sign-in page is open.
+
+```env
+NEWSWITCH_OIDC_ISSUER=http://localhost:8180/realms/openuc2
+NEWSWITCH_OIDC_CLIENT_ID=newswitch
+NEWSWITCH_OIDC_REDIRECT_URI=http://localhost:5173/login/keycloak/callback
+```
+
+For the local Keycloak stack, see [openUC2/auth-infrastructure](https://github.com/openUC2/auth-infrastructure).
+Start Newswitch with `just dev` and open the frontend at the origin configured
+in the callback URI. In deployment, use HTTPS and register the exact callback
+URL in Keycloak. The backend needs to reach the issuer from its own network.
+The web server needs to serve the frontend app at `/login/keycloak/callback`.
+
+The client uses Authorization Code with PKCE (S256). An instrument admin
+creates the local account and assigns its role in **Manage users**. The user
+signs in locally, opens the account menu, and chooses **Link an openUC2
+account**. After confirming their local password and signing in to openUC2,
+they confirm the two account names. The link belongs to this instrument.
+Admins can see and remove links in **Manage users**, including offline.
+
+For recovery from the instrument shell, use the same `NEWSWITCH_AUTH_DB` as the
+backend and the verified Keycloak user ID (the OIDC `sub`).
+
+```bash
+cd backend
+uv run python -m newswitch.cli link-oidc alice http://localhost:8180/realms/openuc2 KEYCLOAK_USER_ID
+uv run python -m newswitch.cli unlink-oidc alice http://localhost:8180/realms/openuc2
+```
+
+Both sign-in methods use the local user's role and session rules. Removing the
+link revokes that account's active Newswitch sessions. Newswitch sign-out ends
+the local session. The browser's Keycloak SSO session has its own lifetime.
 
 ### How it works
 

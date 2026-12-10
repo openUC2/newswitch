@@ -3,6 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 const frontendPort = process.env.FRONTEND_PORT ?? "15473";
 const backendPort = process.env.BACKEND_PORT ?? "18069";
 const baseURL = `http://127.0.0.1:${frontendPort}`;
+const useKeycloak = process.env.NEWSWITCH_E2E_KEYCLOAK === "1";
+const keycloakOrigin = "http://127.0.0.1:8189";
+const issuer = `${keycloakOrigin}/realms/newswitch-e2e`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -18,20 +21,51 @@ export default defineConfig({
   ],
   use: {
     baseURL,
+    locale: "en-US",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     video: "retain-on-failure",
   },
-  webServer: {
-    // The dedicated recipe starts the backend first, uses a disposable account DB,
-    // and skips schema codegen so E2E runs cannot dirty committed generated files.
-    command: "cd .. && just dev-e2e",
-    url: baseURL,
-    timeout: 120_000,
-    env: { FRONTEND_PORT: frontendPort, BACKEND_PORT: backendPort },
-    reuseExistingServer: false,
-    gracefulShutdown: { signal: "SIGTERM", timeout: 20_000 },
-  },
+  webServer: [
+    ...(useKeycloak
+      ? [
+          {
+            name: "Keycloak",
+            command: [
+              "exec docker run --rm --publish 127.0.0.1:8189:8080",
+              "--env KC_HOSTNAME --env NEWSWITCH_E2E_ORIGIN",
+              '--mount "type=bind,source=$PWD/e2e/fixtures/newswitch-e2e-realm.json,target=/opt/keycloak/data/import/newswitch-e2e-realm.json,readonly"',
+              "quay.io/keycloak/keycloak:26.8.2 start-dev --import-realm",
+            ].join(" "),
+            env: {
+              KC_HOSTNAME: keycloakOrigin,
+              NEWSWITCH_E2E_ORIGIN: baseURL,
+            },
+            url: `${issuer}/.well-known/openid-configuration`,
+            timeout: 180_000,
+            reuseExistingServer: false,
+            gracefulShutdown: { signal: "SIGTERM" as const, timeout: 15_000 },
+          },
+        ]
+      : []),
+    {
+      name: "Newswitch",
+      command: "cd .. && just dev-e2e",
+      env: {
+        FRONTEND_PORT: frontendPort,
+        BACKEND_PORT: backendPort,
+        NEWSWITCH_OIDC_ISSUER: useKeycloak ? issuer : "",
+        NEWSWITCH_OIDC_CLIENT_ID: "newswitch-e2e",
+        NEWSWITCH_OIDC_REDIRECT_URI: useKeycloak
+          ? `${baseURL}/login/keycloak/callback`
+          : "",
+      },
+      url: baseURL,
+      timeout: 120_000,
+      reuseExistingServer: false,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 20_000 },
+    },
+  ],
   projects: [
     {
       name: "chromium",
