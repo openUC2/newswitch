@@ -28,8 +28,7 @@ configs:        # can also be called light paths
         # mount positions
         ## for mounts that have discrete positions, list which positions are allowed to be used in this config (int, list[int] or dict[int, str] for preset names or "all"). If not listed, than "all", or only has one position
         my_objective_axis: 0    # which axis is the objective axis (for optikit)
-        my_dicroic_axes: 0    # which axis is the dichroic axis (for optikit)
-        my_filter_wheel_axes: "all"    # which axis is the filter wheel axis (for optikit)
+        my_filter_wheel_axes: "all"    # which axis is the filter wheel axis (for optikit) --> this is not required, since its set to "all"
 
         # stages
         just-some-boring-stage:   # has x,y, z definitions (c.f. HW-Part)  - what is not given is considered to be 0
