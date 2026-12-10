@@ -93,6 +93,11 @@ test("download, activate and use a personal profile after the account service go
     const online = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: "Save and activate" }) });
+    await online.getByRole("button", { name: "View YAML" }).click();
+    await expect(page.getByRole("dialog").locator("code")).toContainText(
+      "name: Online bench lens",
+    );
+    await page.keyboard.press("Escape");
     await online.getByRole("button", { name: "Rename" }).click();
     await page.getByLabel("Profile name").fill("Account optics");
     await page
@@ -131,9 +136,19 @@ test("download, activate and use a personal profile after the account service go
     await expect(
       page.getByText("Online profiles are unavailable."),
     ).toBeVisible();
+    await local.getByRole("button", { name: "View YAML" }).click();
+    await expect(page.getByRole("dialog").locator("code")).toContainText(
+      "name: Online bench lens",
+    );
+    await page.keyboard.press("Escape");
     const startup = page
       .getByRole("listitem")
       .filter({ hasText: "Startup configuration" });
+    await startup.getByRole("button", { name: "View YAML" }).click();
+    const startupYaml = page.getByRole("dialog").locator("code");
+    await expect(startupYaml).toContainText("devices:");
+    await expect(startupYaml).not.toContainText("Online bench lens");
+    await page.keyboard.press("Escape");
     async function activate(row: typeof local) {
       await row.getByRole("button", { name: "Activate", exact: true }).click();
       await page

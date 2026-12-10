@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from newswitch.profile_upload import RenameProfile, uploaded_yaml
-from newswitch.profiles import ProfileConflict, ProfileStore
+from newswitch.profiles import DEFAULT, ProfileConflict, ProfileStore
 from newswitch.routes.http.users import require_admin
 
 router = APIRouter(
@@ -37,6 +37,23 @@ async def upload_profile(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"id": profile}
+
+
+@router.get("/{profile}/yaml")
+def preview_yaml(profile: str, request: Request, library: ProfileStore = Depends(store)) -> dict:
+    """Return the original profile or configured startup YAML to a local administrator."""
+    if profile == DEFAULT:
+        source = request.app.state.startup_config.device_config_source()
+        if source is None:
+            raise HTTPException(404, "The built-in configuration has no YAML file")
+        try:
+            return {"yaml": source.read_text(encoding="utf-8")}
+        except (OSError, UnicodeError) as exc:
+            raise HTTPException(503, "Startup YAML is unavailable") from exc
+    try:
+        return {"yaml": library.read_yaml(profile)}
+    except KeyError as exc:
+        raise HTTPException(404, "Profile not found") from exc
 
 
 @router.patch("/{profile}", status_code=204)

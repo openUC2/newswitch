@@ -22,6 +22,9 @@ export const profiles = {
   deleteTitle: "„{{name}}“ löschen?",
   deleteDescription:
     "Die gespeicherte YAML-Datei und ihre Laufzeitdaten werden von diesem Mikroskop gelöscht.",
+  viewYaml: "YAML ansehen",
+  yamlDescription: "Gespeicherte YAML-Konfiguration",
+  yamlError: "YAML konnte nicht geladen werden.",
   onlineTitle: "Online-Profile",
   onlineUpload: "YAML ins Konto hochladen",
   onlineConnect: "Online-Profile verbinden",

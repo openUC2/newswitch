@@ -231,18 +231,23 @@ class ImswitchConfig(BaseSettings):
         static, persistent, from_static = files
         return config_io.open_config(static, persistent, from_static=from_static)
 
-    def validate_device_config(self) -> None:
-        """Reject missing/invalid YAML before serving HTTP, without writing runtime files."""
-        if self.config_file is None:
-            return
+    def device_config_source(self) -> Path | None:
+        """Resolve the YAML that would be read at startup."""
         source = self.config_file
+        if source is None:
+            return None
         if (
             not self.load_from_static_config_path
             and source.resolve() == self.persistent_config_path.resolve()
             and not source.exists()
         ):
             source = self.static_config_path
-        config_io.load_config(source)
+        return source
+
+    def validate_device_config(self) -> None:
+        """Reject missing/invalid YAML before serving HTTP, without writing runtime files."""
+        if (source := self.device_config_source()) is not None:
+            config_io.load_config(source)
 
     def __init__(self, **values: Any) -> None:  # noqa: ANN401 - passed on to pydantic
         """Read `BASE_CONFIG_FILE`; keyword arguments override single values.
@@ -902,6 +907,7 @@ def main(argv: list[str] | None = None) -> None:
             server.should_exit = True
 
         app.state.profile_supervisor = int(os.environ["_NEWSWITCH_SUPERVISOR_PID"])
+        app.state.startup_config = load_app_config(args.config, args.mode)
         app.state.profiles = profiles
         app.state.profile_ready = False
         app.state.restart_for_profile = restart_for_profile

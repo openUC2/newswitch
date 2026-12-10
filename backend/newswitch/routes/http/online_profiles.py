@@ -128,6 +128,12 @@ async def upload_profile(
     return (await service.call("POST", params={"filename": name + ".yaml"}, content=raw)).json()
 
 
+@router.get("/{profile}/yaml")
+async def preview_yaml(profile: UUID, service: AccountService = Depends(account_service)) -> dict:
+    """Read the account's original YAML without importing it."""
+    return {"yaml": (await service.call("GET", f"/{profile}")).json()["yaml"]}
+
+
 @router.patch("/{profile}", status_code=204)
 async def rename_profile(
     profile: UUID, body: RenameProfile, service: AccountService = Depends(account_service)

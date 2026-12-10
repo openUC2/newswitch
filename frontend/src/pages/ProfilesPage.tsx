@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Upload } from "lucide-react";
+import { Pencil, Play, Trash2, ArrowLeft, Upload } from "lucide-react";
 import { BACKEND_API } from "@/constants";
 import { authFetch } from "@/lib/auth/authFetch";
 import { AccountMenu } from "@/components/navigation/AccountMenu";
@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/dialog";
 
 import { OnlineProfiles } from "./OnlineProfiles";
+
+import { ProfileYamlButton } from "./ProfileYamlButton";
 
 type Profile = { id: string; name: string };
 type Library = {
@@ -201,6 +203,22 @@ export function ProfilesPage() {
                       )}
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      {library.active !== profile.id && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={disabled}
+                          onClick={() => choose("activate", profile)}
+                        >
+                          <Play aria-hidden="true" />
+                          {t("profiles.activate")}
+                        </Button>
+                      )}
+                      <ProfileYamlButton
+                        name={profile.name}
+                        path={`/profiles/${profile.id}/yaml`}
+                        disabled={disabled}
+                      />
                       {profile.id !== "default" && (
                         <>
                           <Button
@@ -209,6 +227,7 @@ export function ProfilesPage() {
                             disabled={disabled}
                             onClick={() => choose("rename", profile)}
                           >
+                            <Pencil aria-hidden="true" />
                             {t("profiles.rename")}
                           </Button>
                           <Button
@@ -217,19 +236,10 @@ export function ProfilesPage() {
                             disabled={disabled || library.active === profile.id}
                             onClick={() => choose("delete", profile)}
                           >
+                            <Trash2 aria-hidden="true" />
                             {t("common.delete")}
                           </Button>
                         </>
-                      )}
-                      {library.active !== profile.id && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={disabled}
-                          onClick={() => choose("activate", profile)}
-                        >
-                          {t("profiles.activate")}
-                        </Button>
                       )}
                     </div>
                   </li>

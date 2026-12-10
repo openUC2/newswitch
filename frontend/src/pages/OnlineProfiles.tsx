@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Cloud, Upload } from "lucide-react";
+import {
+  Download,
+  DownloadCloud,
+  Pencil,
+  Trash2,
+  ArrowLeft,
+  Cloud,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 import { BACKEND_API } from "@/constants";
 import { authFetch } from "@/lib/auth/authFetch";
@@ -18,6 +26,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+
+import { ProfileYamlButton } from "./ProfileYamlButton";
 
 type Profile = { id: string; name: string };
 type Status = { enabled: boolean; linked: boolean; authorized: boolean };
@@ -187,6 +197,11 @@ export function OnlineProfiles({ onStored, deviceBusy }: Props) {
                 <li key={profile.id} className="flex flex-col gap-2 py-3">
                   <strong className="break-all">{profile.name}</strong>
                   <div className="flex flex-wrap gap-2">
+                    <ProfileYamlButton
+                      name={profile.name}
+                      path={`/online-profiles/${profile.id}/yaml`}
+                      disabled={disabled}
+                    />
                     {onStored && (
                       <>
                         <Button
@@ -195,6 +210,7 @@ export function OnlineProfiles({ onStored, deviceBusy }: Props) {
                           disabled={disabled || deviceBusy}
                           onClick={() => download(profile, false)}
                         >
+                          <Download aria-hidden="true" />
                           {t("profiles.saveLocal")}
                         </Button>
                         <Button
@@ -202,6 +218,7 @@ export function OnlineProfiles({ onStored, deviceBusy }: Props) {
                           disabled={disabled || deviceBusy}
                           onClick={() => download(profile, true)}
                         >
+                          <DownloadCloud aria-hidden="true" />
                           {t("profiles.saveActivate")}
                         </Button>
                       </>
@@ -215,6 +232,7 @@ export function OnlineProfiles({ onStored, deviceBusy }: Props) {
                         setEdit({ profile, kind: "rename" });
                       }}
                     >
+                      <Pencil aria-hidden="true" />
                       {t("profiles.rename")}
                     </Button>
                     <Button
@@ -223,6 +241,7 @@ export function OnlineProfiles({ onStored, deviceBusy }: Props) {
                       disabled={disabled}
                       onClick={() => setEdit({ profile, kind: "delete" })}
                     >
+                      <Trash2 aria-hidden="true" />
                       {t("common.delete")}
                     </Button>
                   </div>

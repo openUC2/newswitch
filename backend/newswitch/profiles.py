@@ -101,6 +101,14 @@ class ProfileStore:
             ]
             return state
 
+    def read_yaml(self, profile: str) -> str:
+        """Read the original upload without generating runtime files."""
+        with self.transaction() as db:
+            row = db.execute("SELECT yaml FROM profiles WHERE id=?", (profile,)).fetchone()
+        if row is None:
+            raise KeyError(profile)
+        return row[0].decode("utf-8")
+
     def add(self, name: str, raw: bytes) -> str:
         """Validate first, then save an immutable original under a server-generated ID."""
         validate_yaml(raw)
