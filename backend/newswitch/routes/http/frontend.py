@@ -1,8 +1,10 @@
 """Serve the built frontend (``frontend/dist``) from the backend.
 
 The container image runs one process on one port, as ImSwitch does: the backend serves the
-React bundle under `FRONTEND_PATH` next to its API. The browser then reaches the API on the
-same origin, so no backend URL has to be baked into the bundle (it is built with
+React bundle under `FRONTEND_PATH` and its API a second time under `API_PATH`. Everything the
+browser needs is then below one path, so the container can sit behind a reverse proxy that
+shares its host name with other services (openUC2 OS: Caddy, where ``/`` is the machine
+portal), and no backend URL has to be baked into the bundle (it is built with
 ``vite build --mode container``, see ``frontend/.env.container``).
 
 Only active when `FRONTEND_DIR_ENV_VAR` is set (the Dockerfile sets it). Without it nothing
@@ -18,7 +20,7 @@ from fastapi.responses import RedirectResponse
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
-from starlette.types import Scope
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +30,27 @@ FRONTEND_DIR_ENV_VAR = "NEWSWITCH_FRONTEND_DIR"
 #: URL prefix of the frontend. Must match ``base`` of ``vite build --mode container``, and is
 #: public in `newswitch.auth` (the bundle holds no data; the API behind it stays gated).
 FRONTEND_PATH = "/newswitch"
+
+#: URL prefix of the API for that frontend (``src/lib/backendUrls.ts`` builds the same one).
+API_PATH = f"{FRONTEND_PATH}/api"
+
+
+class ApiPrefixMiddleware:
+    """Answers ``/newswitch/api/<path>`` as ``/<path>``, for HTTP and websockets.
+
+    Must be the outermost middleware: `newswitch.auth` lets everything below
+    ``/newswitch/`` through as static files, so it has to see the path without the prefix.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        """Wrap `app`."""
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Strip the prefix, if the path has it."""
+        if scope["type"] in ("http", "websocket") and scope["path"].startswith(f"{API_PATH}/"):
+            scope = {**scope, "path": scope["path"].removeprefix(API_PATH)}
+        await self.app(scope, receive, send)
 
 
 class SinglePageApp(StaticFiles):
@@ -55,7 +78,9 @@ def frontend_dir_from_env() -> Path | None:
 
 
 def mount_frontend(app: FastAPI, dist_dir: Path) -> None:
-    """Serve `dist_dir` under `FRONTEND_PATH` and redirect ``/`` there.
+    """Serve `dist_dir` under `FRONTEND_PATH`, the API under `API_PATH`; redirect ``/`` there.
+
+    Call it after every other ``add_middleware``: the last one added is the outermost.
 
     Raises:
         FileNotFoundError: `dist_dir` holds no ``index.html``. A wrong path in a deployment
@@ -66,6 +91,7 @@ def mount_frontend(app: FastAPI, dist_dir: Path) -> None:
             f"{FRONTEND_DIR_ENV_VAR}={dist_dir} holds no index.html (not a built frontend)"
         )
     app.mount(FRONTEND_PATH, SinglePageApp(directory=dist_dir, html=True), name="frontend")
+    app.add_middleware(ApiPrefixMiddleware)
 
     @app.get("/", include_in_schema=False)
     async def _redirect_to_frontend() -> RedirectResponse:

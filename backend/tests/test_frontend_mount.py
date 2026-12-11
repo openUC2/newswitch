@@ -9,6 +9,7 @@ from typing import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from newswitch.app import ImswitchConfig, create_app
 from newswitch.auth import UserStoreAuthenticator
@@ -84,6 +85,28 @@ def test_api_stays_gated(client: TestClient) -> None:
     """Serving the frontend opens no API route."""
     assert client.get("/auth/me").status_code == 401
     assert client.get("/health").status_code == 200
+
+
+def test_api_answers_below_the_frontend_path(client: TestClient) -> None:
+    """The bundle reaches the API under /newswitch/api, also behind a reverse proxy."""
+    response = client.get("/newswitch/api/health")
+    assert response.json() == {"status": "ok"}
+
+
+def test_api_below_the_frontend_path_stays_gated(client: TestClient) -> None:
+    """/newswitch/* is public, /newswitch/api/* is not: same gate as without the prefix."""
+    for path in ("/auth/me", "/states", "/cache/x/y", "/files/x"):
+        assert client.get(path).status_code == 401, path
+        assert client.get(f"/newswitch/api{path}").status_code == 401, path
+
+
+def test_websockets_answer_below_the_frontend_path(client: TestClient) -> None:
+    """The live streams too: without a token they accept, then close as unauthorized."""
+    with client.websocket_connect("/newswitch/api/stream/h264/1") as socket:
+        socket.send_json({})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_bytes()
+    assert closed.value.code == 1008
 
 
 def test_no_frontend_without_a_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

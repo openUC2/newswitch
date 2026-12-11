@@ -1,7 +1,7 @@
 import { resolveBackendUrls } from "@/lib/backendUrls";
 
 // The backend URLs: injected into the global scope by the electron app, baked in from the
-// environment at build time, or - in the container image - the page's own origin.
+// environment at build time, or - in the container image - next to the page itself.
 const backendUrls = resolveBackendUrls(
   { api: window.__agent_url__, ws: window.__agent_ws_url__ },
   {
@@ -9,6 +9,7 @@ const backendUrls = resolveBackendUrls(
     ws: import.meta.env.VITE_WEBSOCKET_URL,
   },
   window.location,
+  import.meta.env.BASE_URL,
 );
 
 export const BACKEND_API = backendUrls.api;
