@@ -77,6 +77,10 @@ RUN yarn build --mode container
 
 # ---------- runtime ----------
 FROM drivers AS runtime
+# The live view is encoded by an ffmpeg subprocess (newswitch.broadcasters.encoders)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 # User pi (uid 1000) and the Raspberry Pi OS hardware groups, as in ImSwitch's image, so that
 # file ownership and device permissions match the host. docker-compose.yml adds the device
 # groups (tty, dialout, video, plugdev).
