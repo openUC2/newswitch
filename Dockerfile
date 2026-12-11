@@ -10,9 +10,9 @@
 # The development setup is separate: docker-compose.yml in the repository root
 # (backend/Dockerfile, frontend/Dockerfile, bind-mounted sources).
 
-# Same base image as backend/Dockerfile (and Python 3.13 as ImSwitch); update tag and digest
+# Python 3.12, as pyproject.toml and the pinned uc2_cam_py require; update tag and digest
 # together.
-ARG BASE_IMAGE=ghcr.io/astral-sh/uv:0.12.24-python3.13-trixie-slim@sha256:adb723cc75f8a5fa33fa1928af0e032d9199694599c77ffeea5527a76e37a512
+ARG BASE_IMAGE=ghcr.io/astral-sh/uv:0.12.24-python3.12-trixie-slim@sha256:c45e18882c3b26a1631ac8b64537a2213e301b752edaa2471d32226090ccaafe
 ARG NODE_IMAGE=node:22-slim
 
 # ---------- drivers: camera SDK where its installer puts it (base of builder and runtime) ----------
