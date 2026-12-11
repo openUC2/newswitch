@@ -1,12 +1,13 @@
-"""What `newswitch.app.main` prints to the terminal: the files in use, the URLs, how to stop.
+"""What `newswitch.app.main` prints to the terminal: files in use, URLs, how to start and stop.
 
 Printed to stdout whatever ``log_to_terminal`` says, so it shows even when the terminal gets
-no log records. Only `newswitch.app.main` (``uv run main.py``, the container) prints it;
-``uvicorn main:app`` (``just dev``) does not.
+no log records. Only `newswitch.app.main` (``uv run main.py``) prints it; ``uvicorn main:app``
+(``just dev``) does not.
 """
 
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -58,34 +59,58 @@ def starting_message(config: ImswitchConfig, base_config: Path, log_path: Path |
 
 
 def ready_message(
-    host: str, port: int, pid: int, frontend_served: bool, frontend_port: int | str
+    host: str,
+    port: int,
+    pid: int,
+    frontend_port: int | str,
+    repo_root: Path,
+    graceful_shutdown_s: int | None = None,
+    frontend_served: bool = False,
 ) -> str:
-    """Where to point the browser and how to stop, printed once the backend listens.
+    """The URLs, how to start the frontend and how to stop both, printed once the backend listens.
+
+    The frontend is the Vite dev server of ``just dev-frontend``: only `just` exports the root
+    .env, so a bare ``yarn dev`` would use other ports. It fetches the backend's schemas when it
+    starts, which is why it is started now, with the backend up.
 
     Args:
         host: The address uvicorn binds to.
         port: The port uvicorn listens on.
         pid: The process id, for stopping from another terminal.
-        frontend_served: The backend serves the built frontend (``NEWSWITCH_FRONTEND_DIR``).
-        frontend_port: Port of the Vite dev server (``FRONTEND_PORT``), used otherwise.
+        frontend_port: Port of the Vite dev server (``FRONTEND_PORT``).
+        repo_root: The repository, where ``just dev-frontend`` is run.
+        graceful_shutdown_s: How long a stop waits for open connections (live views) before
+            it cuts them; None: no limit, not mentioned.
+        frontend_served: The backend serves the built frontend itself (the container image).
     """
     backend = f"http://{_browser_host(host)}:{port}"
+    cut = (
+        ""
+        if graceful_shutdown_s is None
+        else f"\n          open live views are cut after {graceful_shutdown_s} s;"
+    )
     if frontend_served:
-        frontend = f"{backend}{FRONTEND_PATH}/"
-    else:
-        frontend = (
-            "not served by this process: start it with `just dev-frontend`,\n"
-            f"then open http://localhost:{frontend_port}"
+        return _block(
+            f"newswitch backend ready (pid {pid})",
+            [
+                ("backend", f"{backend}   (health: {backend}/health)"),
+                ("frontend", f"{backend}{FRONTEND_PATH}/"),
+            ],
         )
     rows = [
-        ("frontend", frontend),
         ("backend", f"{backend}   (health: {backend}/health)"),
         (
+            "frontend",
+            "start it now in a second terminal:\n"
+            f"  cd {shlex.quote(str(repo_root.resolve()))} && just dev-frontend\n"
+            f"then open http://localhost:{frontend_port} in the browser",
+        ),
+        (
             "stop",
-            f'press Ctrl+C once and wait for "{STOPPED_MESSAGE}"\n'
-            "(saves the device configuration, closes the cameras);\n"
-            "a second Ctrl+C aborts without saving. Same as Ctrl+C: "
-            f"kill {pid}",
+            "frontend: Ctrl+C in its terminal\n"
+            f'backend:  Ctrl+C here, once, and wait for "{STOPPED_MESSAGE}"\n'
+            f"          (saves the device configuration, closes the cameras);{cut}\n"
+            f"          a second Ctrl+C aborts without saving. Same as Ctrl+C: kill {pid}",
         ),
     ]
     return _block(f"newswitch backend ready (pid {pid})", rows)

@@ -68,24 +68,36 @@ def test_starting_message_without_device_file_or_log_file(tmp_path: Path) -> Non
     assert _row(text, "log file") == "none  (file: none, terminal: warn)"
 
 
-def test_ready_message_with_the_vite_dev_server() -> None:
-    """Natively the frontend runs separately; the hint names how to start it and its URL."""
-    text = ready_message("0.0.0.0", 8069, 4242, frontend_served=False, frontend_port=5473)
+def test_ready_message_says_how_to_start_and_stop(tmp_path: Path) -> None:
+    """The backend URL, the command starting the frontend, its URL, and how to stop both."""
+    repo = tmp_path / "repo"
+    text = ready_message("0.0.0.0", 8069, 4242, frontend_port=5473, repo_root=repo)
     assert text.splitlines()[0] == "newswitch backend ready (pid 4242)"
-    assert "just dev-frontend" in text
-    assert "http://localhost:5473" in text
-    assert "/newswitch/" not in text
-    assert "http://localhost:8069   (health: http://localhost:8069/health)" in text
-    assert "Ctrl+C once" in text
-    assert STOPPED_MESSAGE in text
-    assert "kill 4242" in text
+    assert _row(text, "backend") == "http://localhost:8069   (health: http://localhost:8069/health)"
+    assert _row(text, "frontend") == "start it now in a second terminal:"
+    assert f"cd {repo.resolve()} && just dev-frontend" in text
+    assert "then open http://localhost:5473 in the browser" in text
+    assert _row(text, "stop") == "frontend: Ctrl+C in its terminal"
+    assert f'backend:  Ctrl+C here, once, and wait for "{STOPPED_MESSAGE}"' in text
+    assert "a second Ctrl+C aborts without saving. Same as Ctrl+C: kill 4242" in text
+    assert "cut after" not in text  # no limit given
 
 
-def test_ready_message_with_the_served_frontend() -> None:
-    """In the container the backend serves the frontend under /newswitch/."""
-    text = ready_message("0.0.0.0", 8069, 1, frontend_served=True, frontend_port=5473)
-    assert _row(text, "frontend") == "http://localhost:8069/newswitch/"
-    assert "just dev-frontend" not in text
+def test_ready_message_names_the_shutdown_limit(tmp_path: Path) -> None:
+    """With a limit, the stop hint says that open live views are cut after it."""
+    text = ready_message(
+        "0.0.0.0", 8069, 1, frontend_port=5473, repo_root=tmp_path, graceful_shutdown_s=5
+    )
+    lines = [line.strip() for line in text.splitlines()]
+    at = lines.index("(saves the device configuration, closes the cameras);")
+    assert lines[at + 1] == "open live views are cut after 5 s;"
+
+
+def test_ready_message_quotes_the_repository_path(tmp_path: Path) -> None:
+    """A path with a space stays one argument of `cd`, so the line can be pasted as it is."""
+    repo = tmp_path / "my repo"
+    text = ready_message("0.0.0.0", 8069, 1, frontend_port=5473, repo_root=repo)
+    assert f"cd '{repo.resolve()}' && just dev-frontend" in text
 
 
 @pytest.mark.parametrize(
@@ -98,5 +110,14 @@ def test_ready_message_with_the_served_frontend() -> None:
 )
 def test_ready_message_url_of_the_bind_address(host: str, url: str) -> None:
     """Every-interface addresses become localhost; a concrete one is kept, IPv6 bracketed."""
-    text = ready_message(host, 8069, 1, frontend_served=False, frontend_port=5473)
+    text = ready_message(host, 8069, 1, frontend_port=5473, repo_root=Path("/repo"))
     assert _row(text, "backend").startswith(url + " ")
+
+
+def test_ready_message_with_the_served_frontend() -> None:
+    """In the container image the backend serves the frontend; nothing else is to be started."""
+    text = ready_message(
+        "0.0.0.0", 8069, 1, frontend_port=5473, repo_root=Path("/repo"), frontend_served=True
+    )
+    assert _row(text, "frontend") == "http://localhost:8069/newswitch/"
+    assert "just dev-frontend" not in text

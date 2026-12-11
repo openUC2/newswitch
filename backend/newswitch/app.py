@@ -160,7 +160,7 @@ class ImswitchConfig(BaseSettings):
     `config_io.open_config`). None keeps the built-in virtual devices."""
 
     camera_recording_dir: Optional[Path] = None
-    """Folder the cameras record into (see `managers.uc2.uc2_detector`). None: the default of
+    """Folder the cameras record into (see `managers.uc2.detector_manager`). None: the default of
     uc2_cam_py (``~/UC2_recordings``)."""
 
     camera_debug_window: bool = False
@@ -342,8 +342,10 @@ def build_detector_manager(
     Cameras are used on real hardware only (``use_virtual_microscope: false``) and when
     the device configuration maps a detector to a camera controller (see
     `adapters.cameras`). Without the extra "camera" (uc2_cam_py not importable) the
-    virtual detector stands in, with a warning. A camera that cannot be opened is an
-    error: startup fails. ``camera_debug_window`` opens uc2_cam_py's debug window per camera.
+    virtual detector stands in, with a warning. A camera that is not available (vendor not
+    in this uc2_cam_py build, not connected) is skipped with a warning; invalid camera
+    settings still make startup fail. ``camera_debug_window`` opens uc2_cam_py's debug
+    window per camera.
     """
     found = None
     if not config.use_virtual_microscope and devices is not None:
@@ -351,7 +353,7 @@ def build_detector_manager(
     if found:
         cameras, vendor_options = found
         try:
-            from newswitch.managers.uc2.uc2_detector import UC2DetectorManager
+            from newswitch.managers.uc2.detector_manager import UC2DetectorManager
         except ImportError as exc:
             logger.warning(
                 "%d camera(s) configured, but uc2_cam_py cannot be imported (%s); "
@@ -790,6 +792,11 @@ def create_app(
 #: `just` and docker compose use. Missing in the container image, which sets them itself.
 ROOT_ENV_FILE = BASE_CONFIG_FILE.parent.parent / ".env"
 
+#: On Ctrl+C uvicorn waits this long for open connections, then cuts them and runs the
+#: shutdown hooks. Without a limit it waits forever: a live-view stream handler only ends
+#: with its stream (OpenPoints #39), so an open browser tab kept the backend running.
+GRACEFUL_SHUTDOWN_S = 5
+
 
 class _AnnouncingServer(uvicorn.Server):
     """uvicorn's server, printing `ready` once it listens and a line once it has stopped."""
@@ -850,10 +857,19 @@ def main(argv: list[str] | None = None) -> None:
         os.getpid(),
         frontend_served=frontend_dir_from_env() is not None,
         frontend_port=os.environ.get("FRONTEND_PORT", "5173"),
+        repo_root=BASE_CONFIG_FILE.parent.parent,
+        graceful_shutdown_s=GRACEFUL_SHUTDOWN_S,
     )
     # What uvicorn.run does without reload and workers, with the announcing server
     server = _AnnouncingServer(
-        uvicorn.Config(app, host=args.host, port=args.port, log_config=None), ready
+        uvicorn.Config(
+            app,
+            host=args.host,
+            port=args.port,
+            log_config=None,
+            timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
+        ),
+        ready,
     )
     try:
         server.run()

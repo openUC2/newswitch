@@ -20,7 +20,7 @@ from rekuest_next.state.lock import acquired_locks
 uc2_cam_py = pytest.importorskip("uc2_cam_py")
 
 from newswitch.broadcasters import FrameBroadcaster  # noqa: E402
-from newswitch.managers.uc2.uc2_detector import UC2DetectorManager  # noqa: E402
+from newswitch.managers.uc2.detector_manager import UC2DetectorManager, _pixels  # noqa: E402
 from newswitch.protocols import CameraState, DetectorManager  # noqa: E402
 from newswitch.protocols.detector import FULL_SENSOR, Colormap, Detector  # noqa: E402
 
@@ -66,10 +66,14 @@ class RecordingBroadcaster(FrameBroadcaster):
         """Start with nothing sent."""
         super().__init__()
         self.sent: list[tuple[int, np.ndarray]] = []
+        self.auto_contrast: list[bool] = []
 
-    def broadcast_sync(self, detector_slot: int, frame: np.ndarray) -> None:
-        """Keep the frame."""
+    def broadcast_sync(
+        self, detector_slot: int, frame: np.ndarray, *, auto_contrast: bool = False
+    ) -> None:
+        """Keep the frame and whether the live view stretches its contrast."""
         self.sent.append((detector_slot, frame))
+        self.auto_contrast.append(auto_contrast)
 
 
 def wait_until(condition: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -177,6 +181,25 @@ def test_satisfies_the_protocol(manager: UC2DetectorManager) -> None:
     assert isinstance(manager, DetectorManager)
 
 
+@pytest.mark.parametrize(
+    ("shape", "expected"),
+    [
+        ((200, 400, 1), (200, 400)),  # mono from uc2_cam_py >= 2
+        ((1, 400, 1), (1, 400)),  # one-pixel-high region: the row axis stays
+        ((200, 400), (200, 400)),  # mono from uc2_cam_py 1.x
+        ((200, 400, 3), (200, 400, 3)),  # colour
+    ],
+)
+def test_pixels_drops_only_the_mono_channel_axis(
+    shape: tuple[int, ...], expected: tuple[int, ...]
+) -> None:
+    """Images keep their shape apart from a single channel, as a view into the same buffer."""
+    data = np.zeros(shape, dtype=np.uint16)
+    pixels = _pixels(data)
+    assert pixels.shape == expected
+    assert np.shares_memory(pixels, data)
+
+
 def test_detector_mirrors_the_camera(manager: UC2DetectorManager) -> None:
     """The detector takes over what the camera reports; exposure in s, ranges included."""
     (detector,) = manager.list_available_detectors()
@@ -235,10 +258,70 @@ def test_configured_detector_keeps_its_presets(make_manager: ManagerFactory) -> 
     assert (detector.width, detector.height) == (400, 200)
 
 
-def test_unknown_vendor_fails(make_manager: ManagerFactory) -> None:
-    """A manufacturer the camera library does not know is an error at startup."""
-    with pytest.raises(ValueError, match="unknown vendor"):
-        make_manager(camera(manufacturer="NoSuchVendor"))
+def test_unknown_vendor_is_skipped(
+    make_manager: ManagerFactory, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A vendor this uc2_cam_py build lacks is skipped with a warning; the rest keep running."""
+    with caplog.at_level(logging.WARNING, logger="newswitch.managers.uc2.detector_manager"):
+        manager = make_manager(
+            camera(slot=1, key="missing", manufacturer="NoSuchVendor"),
+            camera(slot=2, key="sim"),
+        )
+    assert "camera 'missing' skipped: vendor 'NoSuchVendor' is not available" in caplog.text
+    assert "Simulated" in caplog.text  # the warning names the vendors that are available
+    assert [detector.slot for detector in manager.state.detectors] == [2]
+    assert manager.get_detector_state(1) is None
+    assert manager.capture_image(slot=2).data.shape == (200, 400)
+
+
+def test_camera_not_found_is_skipped(
+    make_manager: ManagerFactory, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A camera that is not connected (index beyond the cameras) is skipped with a warning."""
+    with caplog.at_level(logging.WARNING, logger="newswitch.managers.uc2.detector_manager"):
+        manager = make_manager(
+            camera(slot=1, key="sim"), camera(slot=2, key="gone", device_index=7)
+        )
+    assert "camera 'gone' skipped" in caplog.text
+    assert "out of range" in caplog.text  # uc2_cam_py's reason is passed on
+    assert [detector.slot for detector in manager.state.detectors] == [1]
+    assert manager.capture_image(slot=1).data.shape == (200, 400)
+
+
+def test_camera_that_cannot_be_opened_is_skipped(
+    make_manager: ManagerFactory, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """uc2_cam_py's RuntimeError (no matching camera, cannot be opened) skips the camera."""
+    real_open = UC2DetectorManager._open
+
+    def open_or_fail(detector: Detector, *args: Any) -> Any:  # noqa: ANN401
+        if detector.key == "busy":
+            raise RuntimeError("camera is opened by another process")
+        return real_open(detector, *args)
+
+    monkeypatch.setattr(UC2DetectorManager, "_open", staticmethod(open_or_fail))
+    with caplog.at_level(logging.WARNING, logger="newswitch.managers.uc2.detector_manager"):
+        manager = make_manager(camera(slot=1, key="busy"), camera(slot=2, key="sim"))
+    assert "camera 'busy' skipped: camera is opened by another process" in caplog.text
+    assert [detector.slot for detector in manager.state.detectors] == [2]
+
+
+def test_no_camera_available_starts_without_detectors(
+    make_manager: ManagerFactory, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Without any available camera the manager still starts, with no detectors."""
+    with caplog.at_level(logging.WARNING, logger="newswitch.managers.uc2.detector_manager"):
+        manager = make_manager(camera(manufacturer="NoSuchVendor"))
+    assert "none of the 1 configured cameras could be opened" in caplog.text
+    assert manager.state.detectors == []
+    assert manager.list_available_detectors() == []
+    manager.close()
+
+
+def test_invalid_camera_settings_still_fail(make_manager: ManagerFactory) -> None:
+    """A configuration error (serial and index together) is not skipped: startup fails."""
+    with pytest.raises(ValueError, match="either serial or index"):
+        make_manager(camera(serial_number="X", device_index=0))
 
 
 def test_unknown_slot(manager: UC2DetectorManager) -> None:
@@ -380,6 +463,22 @@ def test_recording(make_manager: ManagerFactory, recording_dir: Path) -> None:
     assert recordings(recording_dir) == [recording]
     assert images_in(recording) >= 3
     assert recording.with_suffix(".json").is_file()
+
+
+def test_live_view_follows_auto_contrast(make_manager: ManagerFactory) -> None:
+    """The live stream passes the detector's auto_contrast (on by default); it can be switched."""
+    broadcaster = RecordingBroadcaster()
+    manager = make_manager(broadcaster=broadcaster)
+    assert manager.state.get_detector_for_slot(1).auto_contrast is True
+    start_live(manager)
+    wait_until(lambda: len(broadcaster.sent) >= 2)
+    assert broadcaster.auto_contrast[-1] is True
+    detector = manager.update_detector(1, auto_contrast=False)
+    assert detector.auto_contrast is False
+    sent = len(broadcaster.sent)
+    wait_until(lambda: len(broadcaster.sent) >= sent + 2)
+    assert broadcaster.auto_contrast[-1] is False
+    manager.stop_acquire_live()
 
 
 def test_live_without_saving_writes_nothing(

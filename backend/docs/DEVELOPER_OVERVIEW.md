@@ -24,7 +24,8 @@ Entry points: `main.py` (`uvicorn main:app`, with reload; or `python main.py`) a
 `base_config.yaml`, with device YAML selected by `NEWSWITCH_CONFIG`, and serve on
 `BACKEND_HOST`/`BACKEND_PORT` when run directly. `app.main()` loads them from the root `.env`
 (exported values win) and prints the overview of `newswitch/startup_info.py`: files in use
-before the start, URLs and how to stop once uvicorn listens (`_AnnouncingServer`).
+before the start; once uvicorn listens (`_AnnouncingServer`), the URLs, the command starting
+the frontend and how to stop frontend and backend.
 `python -m newswitch.cli` is the account-database tool, no server.
 
 ### Key pieces
@@ -101,7 +102,7 @@ Managers are protocol implementations that mutate state and provide behavior:
 - **VirtualDetectorManager** produces frames based on `CameraState`, `StageState`, `ObjectiveState`, and `IlluminationState`, and publishes them via `FrameBroadcaster`. It simulates
   the camera readout too: region of interest, binning (block means), frame rate (paces the
   live stream) and acquisition sessions.
-- **UC2DetectorManager** (`managers/uc2/uc2_detector.py`) drives real cameras through the
+- **UC2DetectorManager** (`managers/uc2/detector_manager.py`) drives real cameras through the
   camera library uc2_cam_py (extra `camera`, see below); acquisition sessions are recorded to
   `.uc2rb` files.
 
@@ -128,7 +129,7 @@ is the detector's `manufacturer`, passed on unchanged; vendor-specific options c
 mapping entry's `vendor_options`. Details: `backend/configs/README.md`, section "Cameras".
 
 - uc2_cam_py (https://github.com/openUC2/UC2_cam_py, pinned to a commit in the extra
-  `camera`) is a C++ extension built from source, for Python 3.13: `uv sync --extra camera`.
+  `camera`) is a C++ extension built from source, for Python 3.12: `uv sync --extra camera`.
   With the MVS SDK at `MVS_ROOT` (`[tool.uv] config-settings-package` in `pyproject.toml`,
   `/opt/MVS`) it supports HikRobot cameras; without it, only the simulated camera. CI leaves
   the extra out; the camera tests skip there.
@@ -143,7 +144,10 @@ mapping entry's `vendor_options`. Details: `backend/configs/README.md`, section 
 - `camera_debug_window` (`base_config.yaml`, shipped `true`) passes `debug_window=True` to
   every `create_camera`: uc2_cam_py shows each camera's newest image in an X11 window, and the
   manager holds the cameras from startup so the window always has an image.
-- `backend/configs/camTest_config.yaml` is a simulated camera for trying it out; boot with
+- A camera that is not available (its vendor not in this uc2_cam_py build, not connected) is
+  skipped with a warning; the others keep their slots, invalid settings still fail the start.
+- `backend/configs/camTest_config.yaml` has a simulated camera for trying it out and the first
+  HikRobot camera found; boot with
   `NEWSWITCH_MODE=hardware NEWSWITCH_CONFIG=configs/camTest_config.yaml` (real-hardware mode, own persistent file). The
   walkthrough is "End-to-end test for camera" in the root `README.md`.
 

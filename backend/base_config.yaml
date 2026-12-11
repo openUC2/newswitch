@@ -3,7 +3,7 @@
 #
 # Host and port are not set here. They come from BACKEND_HOST / BACKEND_PORT in the
 # repository's root .env: `just` exports it, `uv run main.py` loads it itself; a variable
-# exported in the shell wins. The container image sets them in the Dockerfile.
+# exported in the shell wins. In Docker, backend/Dockerfile and docker-compose.yml set them.
 
 use_virtual_microscope: false
 # SQLite file of the rekuest agent (state history); relative to the working directory
