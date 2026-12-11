@@ -84,6 +84,11 @@ configurable paths: `NEWSWITCH_AUTH_DB` exists; `db_path`, `log_file_path`,
 (an image-specific base config, or environment overrides). Also a `volume-setup` service as
 in ImSwitch (`chown 1000:1000`).
 
+2026-12-11: the Forklift package (#13) keeps all of it without a change here, by running the
+backend in a mounted folder: `/home/pi/NewSwitchConfig` (accounts, history, device YAML, log)
+and `/home/pi/Datasets/newswitch` (images, recordings). Still open for
+`docker/docker-compose.yml`.
+
 ## 6 · 2026-11-17 · Images with a version tag are not built automatically
 
 `build-container.yml` tags `vX.Y.Z` images when a `v*` tag is pushed. semantic-release
@@ -94,7 +99,7 @@ GitHub App / PAT token. Besides, the release workflow is red at the moment (back
 
 ## 7 · 2026-11-17 · Keep the pinned base images up to date
 
-The `Dockerfile` and `backend/Dockerfile` pin `ghcr.io/astral-sh/uv:0.12.24-python3.13-trixie-slim`
+The `Dockerfile` pins `ghcr.io/astral-sh/uv:0.12.24-python3.12-trixie-slim`
 by digest (reproducible builds). Nothing updates it: add Dependabot (`docker` ecosystem) or
 updatecli. `node:22-slim` (frontend stage) is a floating tag; pin it too.
 
@@ -105,7 +110,9 @@ USB serial, groups tty/dialout/video/plugdev) and adds `a 189:* rwm` for raw USB
 HikRobot USB3 Vision cameras need. Verified on an amd64 host (2026-11-17, MV-CA023-10UM): the
 container finds and opens the camera and grabs frames. On the Pi 5 (arm64, image `pr-11`,
 2026-11-18) the container finds the camera too (`list_cameras()`), but no images reach the
-frontend (to debug natively first: `.claude/OpenPoints.md` #43). Not covered yet:
+frontend. 2026-12-11: that image has no `ffmpeg`, which encodes the live view; without it the
+stream sends nothing (reproduced natively). The image installs it now; still to be checked on
+the Pi (see also `.claude/OpenPoints.md` #43). Not covered yet:
 - GigE cameras: discovery by broadcast needs `network_mode: host` (or macvlan), plus the
   sysctl settings of `docker/host/80-hikrobot-cameras.conf`;
 - CAN over socketcan (`can0` of a CAN HAT lives in the host's network namespace): needs
@@ -134,7 +141,7 @@ can be added (see `backend/configs/camTest_hik_config.yaml` for the camera entri
 
 ## 12 · 2026-11-17 · CI is red independently of the install chain
 
-`ci.yml` and `release.yml` now run Python 3.13 only. `build-container.yml` does not depend on
+`build-container.yml` does not depend on
 them and is green (PR #11: amd64 272 s, arm64 189 s). The red `CI` jobs of PR #11 (run
 44193921885, 2026-11-17) all have known causes (job logs need a login; the first, third and
 fourth were reproduced locally):
@@ -149,6 +156,9 @@ Also: `actions/checkout@v4`, `setup-uv@v6`, `setup-node@v4` and `upload-artifact
 `ci.yml` / `release.yml` run on the deprecated Node.js 20 (GitHub warns); bump them.
 
 ## 13 · 2026-11-17 · [OTHER REPO: os-rpi] Forklift package for newswitch
+
+2026-12-11: on the branch `newswitch` of os-rpi, with ImSwitch disabled there; the API answers
+below `/newswitch/api` for it. Delete this entry once that branch is merged.
 
 openUC2 OS deploys ImSwitch as `deployments/imswitch.pkg`; newswitch has no package yet. Add
 `deployments/newswitch.pkg` modelled on it:
