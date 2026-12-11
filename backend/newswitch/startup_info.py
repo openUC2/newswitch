@@ -11,6 +11,8 @@ import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from newswitch.routes.http.frontend import FRONTEND_PATH
+
 if TYPE_CHECKING:
     from newswitch.app import ImswitchConfig
 
@@ -63,6 +65,7 @@ def ready_message(
     frontend_port: int | str,
     repo_root: Path,
     graceful_shutdown_s: int | None = None,
+    frontend_served: bool = False,
 ) -> str:
     """The URLs, how to start the frontend and how to stop both, printed once the backend listens.
 
@@ -78,6 +81,7 @@ def ready_message(
         repo_root: The repository, where ``just dev-frontend`` is run.
         graceful_shutdown_s: How long a stop waits for open connections (live views) before
             it cuts them; None: no limit, not mentioned.
+        frontend_served: The backend serves the built frontend itself (the container image).
     """
     backend = f"http://{_browser_host(host)}:{port}"
     cut = (
@@ -85,6 +89,14 @@ def ready_message(
         if graceful_shutdown_s is None
         else f"\n          open live views are cut after {graceful_shutdown_s} s;"
     )
+    if frontend_served:
+        return _block(
+            f"newswitch backend ready (pid {pid})",
+            [
+                ("backend", f"{backend}   (health: {backend}/health)"),
+                ("frontend", f"{backend}{FRONTEND_PATH}/"),
+            ],
+        )
     rows = [
         ("backend", f"{backend}   (health: {backend}/health)"),
         (

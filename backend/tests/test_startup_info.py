@@ -112,3 +112,12 @@ def test_ready_message_url_of_the_bind_address(host: str, url: str) -> None:
     """Every-interface addresses become localhost; a concrete one is kept, IPv6 bracketed."""
     text = ready_message(host, 8069, 1, frontend_port=5473, repo_root=Path("/repo"))
     assert _row(text, "backend").startswith(url + " ")
+
+
+def test_ready_message_with_the_served_frontend() -> None:
+    """In the container image the backend serves the frontend; nothing else is to be started."""
+    text = ready_message(
+        "0.0.0.0", 8069, 1, frontend_port=5473, repo_root=Path("/repo"), frontend_served=True
+    )
+    assert _row(text, "frontend") == "http://localhost:8069/newswitch/"
+    assert "just dev-frontend" not in text
