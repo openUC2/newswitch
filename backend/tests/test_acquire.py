@@ -28,7 +28,7 @@ from newswitch.routines.acquire import acquire as run_plan
 from tests.conftest import acquisition as plan
 from tests.conftest import run_settings
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = Path(__file__).parents[2] / "configs"
 LASER = {"laser_488.power": 40.0}
 LED = {"led_625.power": 2.5e-5}
 

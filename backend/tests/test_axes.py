@@ -12,7 +12,7 @@ from newswitch.microscope.parts import Microscope
 from newswitch.models.devices import AxisWindow
 from tests.conftest import run_settings
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = Path(__file__).parents[2] / "configs"
 
 
 def built(tmp_path: Path, name: str) -> Microscope:

@@ -1,6 +1,6 @@
 """newswitch as an arkitekt app: the agent Orkestrator shows. The standard way to run newswitch.
 
-    NEWSWITCH_CONFIG=instruments/fake-microscope/microscope.yml just agent --url <server>
+    NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent --url <server>
     NEWSWITCH_CONFIG=... uv run --extra agent python app.py --url <server>
     NEWSWITCH_CONFIG=... uv run --extra agent arkitekt run prod app --context app:load_run --url <server>
     uv run --extra agent arkitekt inspect all app        # what it declares, without an instrument

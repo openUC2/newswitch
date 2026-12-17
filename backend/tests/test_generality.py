@@ -29,7 +29,7 @@ from newswitch.services.stage import stage_of
 from tests.conftest import run_settings
 from tests.test_acquire import StateStore, acquire
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = Path(__file__).parents[2] / "configs"
 
 
 def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> Microscope:

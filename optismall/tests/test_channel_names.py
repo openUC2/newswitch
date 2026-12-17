@@ -11,20 +11,28 @@ from typing import Any
 import pytest
 import yaml
 from newswitch.instrument import spec
-from newswitch.settings import BACKEND_DIR
+from newswitch.instrument.naming import APART_BY
+from newswitch.settings import CONFIGS_DIR
 
 from optismall.compiler import compile_instrument
 from optismall.naming import NAMES, channel_names, naming_from
 
-INSTRUMENTS = BACKEND_DIR / "instruments"
+INSTRUMENTS = CONFIGS_DIR
 
 
-def names(instrument_name: str, naming: Any = None, **state: Any) -> dict[tuple, str]:  # noqa: ANN401
+def names(
+    instrument_name: str,
+    naming: Any = None,  # noqa: ANN401
+    apart_by: tuple[str, ...] = APART_BY,
+    **state: Any,  # noqa: ANN401
+) -> dict[tuple, str]:
     """Each channel's name, by its source, detector and sample."""
     instrument = spec.load(INSTRUMENTS / instrument_name)
     current = {**instrument.initial_state(), **state}
     found = compile_instrument(instrument).channels(current)
-    named = channel_names(instrument, found, current, lambda name, slot: f"{name}={slot}", naming)
+    named = channel_names(
+        instrument, found, current, lambda name, slot: f"{name}={slot}", naming, apart_by
+    )
     return {(c.source, c.detector, c.sample): name for c, (name, _) in zip(found, named)}
 
 
@@ -112,12 +120,8 @@ def test_what_fits_no_dye_is_said_otherwise() -> None:
     )
 
 
-def test_names_alike_are_made_apart_in_the_order_the_file_says() -> None:
+def test_names_alike_are_made_apart_in_the_order_given() -> None:
     """By the sample first: the two GFP channels of the switch microscope are on one sample, so
     the sample does not tell them apart, and then the camera does."""
-
-    def sample_first(data: dict) -> None:
-        data["apart_by"] = ["sample", "detector"]
-
-    found = names("switch-microscope", custom(sample_first))
+    found = names("switch-microscope", apart_by=("sample", "detector"))
     assert found[("laser_488", "cam_mono", "stage_a")] == "GFP · 488/525 · stage_a · cam_mono"

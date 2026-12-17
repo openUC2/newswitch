@@ -1,0 +1,90 @@
+# What the optics of dual-camera do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, comments included, and never edited: run `just predict dual-camera` at the
+# repository's root after changing microscope.yml, and commit both.
+#
+# This is the design, not this copy of it: where calibrate_light_path has measured a detector's
+# pixels, newswitch uses what it measured instead of pixel_to_stage.
+spec: newswitch/predictions/v1
+design: 2e052e2ccbe0e4f2b9265162e9d46ef659d887b54fb7bf6f771a2d60e42744b2  # of microscope.yml as it was traced: newswitch refuses this file for another
+generator: optismall 0.1.0
+detectors:  # each with every light path that ends on it
+  camera_green:
+    matrix_depends_on: [camera_green.binning]  # a calibration of its pixels holds for one setting of these
+    changes:  # what changing each variable changes in its image
+      # position: where it looks
+      # scale: how large a pixel is on the sample, or how the image is turned
+      # blur: how sharp it is
+      # colour: the mean wavelength arriving
+      # light: how much light arrives
+      # pixels: how many pixels the image has
+      # sample: which sample it sees, or whether it sees any
+      stage:  # while it looks at the sample on stage
+        laser_488.power: [colour, light]
+        stage.x: [position]
+        stage.y: [position]
+        stage.z: [blur]
+        camera_green.binning: [blur, pixels]
+    configurations:  # one per light and setting of the slots, traced at its band_nm
+      # laser_488 -> dichroic -> objective -> stage -> objective -> dichroic -> splitter -> filter_green -> tube_green -> camera_green
+      # 10x, 0.65 um per pixel, 332.8 x 332.8 um in view, sharp over 8.42 um; the image is turned by 180° against the stage
+      - channel: GFP · 488/525
+        light: laser_488
+        description: laser_488 488 nm · epi · 500–550 nm · camera_green · stage
+        slots: {}  # nothing here swaps
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: emitted  # a dye emits it
+        dyes: [GFP]
+        band_nm: 526.0362509  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.65, 0.0, 166.075]
+          y: [0.0, -0.65, 166.075]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 8.416580014, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: a dye that emits all it takes up
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 9403736946.0}}
+  camera_red:
+    matrix_depends_on: [camera_red.binning]  # a calibration of its pixels holds for one setting of these
+    changes:  # what changing each variable changes in its image
+      # position: where it looks
+      # scale: how large a pixel is on the sample, or how the image is turned
+      # blur: how sharp it is
+      # colour: the mean wavelength arriving
+      # light: how much light arrives
+      # pixels: how many pixels the image has
+      # sample: which sample it sees, or whether it sees any
+      stage:  # while it looks at the sample on stage
+        led_625.power: [colour, light]
+        stage.x: [position]
+        stage.y: [position]
+        stage.z: [blur]
+        camera_red.binning: [blur, pixels]
+    configurations:  # one per light and setting of the slots, traced at its band_nm
+      # led_625 -> stage -> objective -> dichroic -> splitter -> filter_red -> tube_red -> camera_red
+      # 10x, 0.65 um per pixel, 332.8 x 332.8 um in view, sharp over 10 um; the image is mirrored along y against the stage
+      - channel: Brightfield 625
+        light: led_625
+        description: led_625 625 nm · transmitted · 600–650 nm · camera_red · stage
+        slots: {}  # nothing here swaps
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: direct  # the light itself, through the sample or sent back by it
+        dyes: []
+        band_nm: 625.0  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [0.65, 0.0, -166.075]
+          y: [0.0, -0.65, 166.075]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 10.0, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: one that takes nothing of the light
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 1045232011000.0}}

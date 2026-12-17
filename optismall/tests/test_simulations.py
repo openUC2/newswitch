@@ -8,13 +8,13 @@ import pytest
 import yaml
 from newswitch.instrument import spec
 from newswitch.instrument.predict import Compiled
-from newswitch.settings import BACKEND_DIR
+from newswitch.settings import CONFIGS_DIR
 
 from optismall.compiler import compile_instrument, impacts
 from optismall.twin import light
 from optismall.twin.simulator import SimulatedMicroscope
 
-INSTRUMENT = BACKEND_DIR / "instruments" / "dual-camera"
+INSTRUMENT = CONFIGS_DIR / "dual-camera"
 
 
 @pytest.fixture(scope="module")

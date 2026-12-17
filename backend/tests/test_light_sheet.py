@@ -31,7 +31,7 @@ from newswitch.states.autofocus import AutofocusState
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import RecordingStore, sample_of
 
-INSTRUMENT = Path(__file__).parent.parent / "instruments" / "light-sheet"
+INSTRUMENT = Path(__file__).parents[2] / "configs" / "light-sheet"
 
 
 @pytest.fixture(scope="module")
@@ -370,7 +370,7 @@ def test_autofocus_brings_the_sheet_to_the_focus_of_the_objective(tmp_path: Path
         detector_name="camera",
     )
     assert abs(found) <= 5.0
-    assert m.values["sheet_lens.z"] == found
+    assert m.values["sheet_lens.z"] == pytest.approx(found)
     assert m.values["stage.z"] == 0.0
 
 

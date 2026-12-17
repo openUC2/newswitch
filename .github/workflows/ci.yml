@@ -28,6 +28,7 @@ jobs:
             backend:
               - 'backend/**'
               - 'optismall/**'
+              - 'configs/**'
               - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'

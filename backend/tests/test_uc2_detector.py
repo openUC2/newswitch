@@ -1,6 +1,6 @@
 """Tests for the UC2DetectorManager with uc2_cam_py's simulated camera.
 
-The camera is cam-test's (``instruments/cam-test``, 640 x 480), made fast: a Gaussian spot walks
+The camera is cam-test's (``configs/cam-test``, 640 x 480), made fast: a Gaussian spot walks
 over the sensor, through the same ring-buffer path as a real camera; ``spot_position(sequence)``
 gives its centre per image. Skipped without the extra "camera" (uc2_cam_py).
 """

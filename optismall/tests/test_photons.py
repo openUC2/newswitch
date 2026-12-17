@@ -10,14 +10,14 @@ import numpy as np
 import pytest
 import yaml
 from newswitch.instrument import spec
-from newswitch.settings import BACKEND_DIR
+from newswitch.settings import CONFIGS_DIR
 
 from optismall import tracing
 from optismall.compiler import compile_instrument
 from optismall.twin import light
 from optismall.twin.simulator import SimulatedMicroscope
 
-INSTRUMENTS = BACKEND_DIR / "instruments"
+INSTRUMENTS = CONFIGS_DIR
 BASE = yaml.safe_load((INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text())
 
 

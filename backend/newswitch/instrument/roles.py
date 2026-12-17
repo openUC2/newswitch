@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from newswitch.instrument.predict import Compiled
 from newswitch.instrument.spec import Instrument, Move
 
 
@@ -29,7 +30,10 @@ class Roles:
 
     instrument: Instrument
     found: Mapping[tuple[str, str], Mapping[str, frozenset[str]]]
-    """By detector and sample, then by variable: what changing it changes (the predictions')."""
+    """By detector and sample, then by variable: what changing it changes (the predictions'). One
+    left out changes nothing."""
+    table: Compiled | None = None
+    """What was predicted, which says how far each move takes what a detector sees."""
 
     def start_seeing(self, detector: str, sample: str) -> dict[str, Any]:
         """The state nearest where the instrument starts in which `detector` sees `sample`: as it
@@ -38,7 +42,7 @@ class Roles:
 
     def does(self, variable: str) -> list[str]:
         """What changing `variable` changes on any detector."""
-        return sorted({change for rows in self.found.values() for change in rows[variable]})
+        return sorted({c for rows in self.found.values() for c in rows.get(variable, ())})
 
     def _moves(self) -> list[Move]:
         return [v for v in self.instrument.variables.values() if v.verb == "moves"]
@@ -60,7 +64,9 @@ class Roles:
         """What moves where `detector` looks along x or y, on `sample`."""
         row = self._row(detector, sample)
         return [
-            move for move in self._moves() if move.along == along and "position" in row[move.name]
+            move
+            for move in self._moves()
+            if move.along == along and "position" in row.get(move.name, ())
         ]
 
     def focuses(self, detector: str, sample: str | None = None) -> list[Move]:
@@ -69,24 +75,24 @@ class Roles:
         return [
             move
             for move in self._moves()
-            if "blur" in row[move.name] and "scale" not in row[move.name]
+            if "blur" in row.get(move.name, ()) and "scale" not in row[move.name]
         ]
 
-    def plane_um(self, detector: str, values: Mapping[str, Any]) -> float:
-        """Where along the axis what `detector` sees is, in the sample.
+    def looks_at(self, detector: str, values: Mapping[str, Any]) -> tuple[float, float, float]:
+        """Where `detector` looks under `values`, in its stage's micrometres, along x, y and the
+        optical axis: whatever took it there (`Compiled.looks_at`)."""
+        assert self.table is not None, "where a detector looks takes the predictions"
+        return self.table.looks_at(detector, values)
 
-        What moves the sample and what focuses it, less what moves a light sheet: moving the light
-        is moving the sample the other way, so a plane has one z whichever went there.
-        """
-        sample = self.instrument.seen_sample(detector, values)
-        sheets = {move.name for move in self.instrument.sheet_moves(sample)}
-        along = {
-            move.name
-            for move in (*self.instrument.sample_moves(sample), *self.focuses(detector, sample))
-        }
-        return sum(float(values[name]) for name in along - sheets) - sum(
-            float(values[name]) for name in sheets
-        )
+    def plane_um(self, detector: str, values: Mapping[str, Any]) -> float:
+        """Where along the axis what `detector` sees is, in the sample."""
+        return self.looks_at(detector, values)[2]
+
+    def per_um(self, detector: str, move: Move, values: Mapping[str, Any]) -> float:
+        """How far `move` takes what `detector` sees along its own way, per micrometre."""
+        assert self.table is not None, "how far a move goes takes the predictions"
+        rates = self.table.configuration(detector, values).axes[move.name]
+        return rates[("x", "y", "axis").index(move.along)]
 
     def one(self, what: str, candidates: list[Move], named: str | None = None) -> Move:
         """The one of `candidates`, or the one `named`.

@@ -12,13 +12,13 @@ import numpy as np
 import pytest
 import yaml
 from newswitch.instrument import spec
-from newswitch.settings import BACKEND_DIR
+from newswitch.settings import CONFIGS_DIR
 
 from optismall.compiler import compile_instrument, traced_answer
 from optismall.roles import roles_of
 from optismall.twin.simulator import Simulator
 
-INSTRUMENTS = BACKEND_DIR / "instruments"
+INSTRUMENTS = CONFIGS_DIR
 
 #: dual-camera: a 20 mm objective and 200 mm tube lenses, so 10 times; 6.5 um pixels.
 MAGNIFICATION = 10.0
@@ -113,6 +113,25 @@ def test_what_a_move_is_for_is_found(instrument: spec.Instrument) -> None:
     with pytest.raises(ValueError, match="Several things"):
         roles.x("camera_green")
     assert "blur" in roles.found["camera_green", "stage"]["camera_green.dz"]
+
+
+def test_the_axes_say_how_far_each_move_takes_the_view(instrument: spec.Instrument) -> None:
+    """The stage one for one, the camera's slide through the magnification, and along the axis
+    through its square; what another camera's lens does is not among them."""
+    table = compile_instrument(instrument)
+    start = instrument.initial_state()
+    axes = table.configuration("camera_green", start).axes
+    assert axes["stage.x"] == (1.0, 0.0, 0.0)
+    assert axes["stage.z"] == (0.0, 0.0, 1.0)
+    assert np.abs(axes["camera_green.x"]) == pytest.approx((1 / MAGNIFICATION, 0.0, 0.0), abs=1e-6)
+    assert axes["tube_green.x"][0] == pytest.approx(-axes["camera_green.x"][0])
+    assert axes["camera_green.dz"] == pytest.approx((0.0, 0.0, 1 / MAGNIFICATION**2), rel=1e-2)
+    assert set(table.configuration("camera_red", start).axes) == {"stage.x", "stage.y", "stage.z"}
+
+    moved = {**start, "stage.x": 5.0, "camera_green.x": 100.0, "camera_green.dz": 100.0}
+    x, y, plane = table.looks_at("camera_green", moved)
+    assert (x, y) == table.answer("camera_green", moved).centre
+    assert plane == pytest.approx(100.0 / MAGNIFICATION**2, rel=1e-2)
 
 
 def test_the_rendered_image_moves_with_the_camera(instrument: spec.Instrument) -> None:

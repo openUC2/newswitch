@@ -195,20 +195,20 @@ def collected(lens: Lens) -> float:
     return (1.0 - math.cos(math.asin(lens.na / lens.index))) / 2.0
 
 
-def depth_of_field_um(instrument: Instrument, detector: str, state: Mapping[str, Any]) -> float:
-    """How deep what a detector sees sharply is: wavelength x index / NA^2."""
+def depth_of_field_um(
+    instrument: Instrument, detector: str, state: Mapping[str, Any], wavelength_nm: float
+) -> float:
+    """How deep what a detector sees sharply is, in light of `wavelength_nm`: wavelength x index /
+    NA^2."""
     routes = instrument.detection_routes(detector, state)
     lens = _objective(instrument, routes, state)
-    wavelength_um = design_wavelength(instrument, detector, state) / 1000.0
-    return wavelength_um * lens.index / lens.na**2
+    return wavelength_nm / 1000.0 * lens.index / lens.na**2
 
 
 def design_wavelength(instrument: Instrument, detector: str, state: Mapping[str, Any]) -> float:
-    """The wavelength a route is traced at: what its filters pass, whatever is on the sample.
-
-    So that what the optics predict for an instrument does not depend on a simulated sample. With
-    no filter to say, it is what the first source lighting its sample emits; with none, the middle
-    of the spectrum.
+    """The wavelength a route is traced at where no light makes a channel of it: what its filters
+    pass. With no filter to say, it is what the first source lighting its sample emits; with none,
+    the middle of the spectrum.
     """
     grid = wavelengths(instrument)
     stage = instrument.seen_sample(detector, state)

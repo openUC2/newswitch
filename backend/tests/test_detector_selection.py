@@ -29,7 +29,7 @@ from newswitch.states.detector import DetectorState
 from tests.conftest import run_settings
 
 #: One simulated uc2_cam_py camera and nothing else.
-CAM_TEST = Path(__file__).parent.parent / "instruments" / "cam-test"
+CAM_TEST = Path(__file__).parents[2] / "configs" / "cam-test"
 
 #: Modules that import uc2_cam_py; removed so a test can make the import fail.
 CAMERA_MODULES = (

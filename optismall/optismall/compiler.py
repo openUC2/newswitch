@@ -1,8 +1,9 @@
 """Work out what the microscope does, from what it is made of.
 
-Traces every combination of what the swaps can put in place, for each detector: what newswitch
-answers from (`optismall.predictions` writes it into ``predictions.yml``), and what the twin
-renders from (`Traced`, with what each source's light goes through, for any sample). Nudging every
+Traces every light path to each detector, one per light that makes a channel there and combination
+of what the swaps can put in place, at the wavelength that light arrives at: what newswitch answers
+from (`optismall.predictions` writes it into ``predictions.yml``), and what the twin renders from
+(`Traced`, with what each source's light goes through, for any sample). Nudging every
 variable to see what changes (`impacts`) says what impacts what, with a size, and nothing declares
 it; only `optismall.check` asks that.
 """
@@ -11,11 +12,23 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
-from newswitch.instrument.predict import Answer, Channel, Compiled, assemble, state_key
+from newswitch.instrument.predict import (
+    Answer,
+    Channel,
+    Compiled,
+    Configuration,
+    Focus,
+    Image,
+    Linear,
+    assemble,
+    live_light,
+    state_key,
+)
+from newswitch.instrument.predictions import NOTHING
 from newswitch.instrument.spec import Instrument, Source, Variable
 
 from optismall import tracing
@@ -33,28 +46,120 @@ TOLERANCES = {
 }
 
 
-def traced_answer(instrument: Instrument, detector: str, state: Mapping[str, Any]) -> Answer:
-    """What `detector` sees under `state`, tracing it.
+def _mounted(element: Any, pixel_x: float, pixel_y: float) -> Linear:  # noqa: ANN401
+    """A pixel on the sample, as the way a detector's `element` is mounted turns and mirrors it."""
+    pixel_x *= -1.0 if getattr(element, "flip", None) == "x" else 1.0
+    pixel_y *= -1.0 if getattr(element, "flip", None) == "y" else 1.0
+    rotation = getattr(element, "rotation", None)
+    if not rotation:
+        return ((pixel_x, 0.0), (0.0, pixel_y))
+    cos, sin = math.cos(math.radians(rotation)), math.sin(math.radians(rotation))
+    return ((cos * pixel_x, -sin * pixel_y), (sin * pixel_x, cos * pixel_y))
+
+
+def _on_the_stage(
+    instrument: Instrument, detector: str, found: tracing.Imaging
+) -> tuple[Linear, tuple[float, float]]:
+    """A pixel of `detector` on the stage, unbinned, and how far beside the stage's position the
+    middle of its sensor looks, in micrometres."""
+    *_, axis_y, axis_x = instrument.detector_axes(detector)
+    flip = -1.0 if found.reflections % 2 else 1.0
+    linear = _mounted(
+        instrument.cubes[detector].element,
+        axis_x.step / (found.magnification * flip),
+        axis_y.step / found.magnification,
+    )
+    # Where the optics send the image on the sensor: the pixel in its middle looks that far aside.
+    aside = found.shift_x_um / axis_x.step, found.shift_y_um / axis_y.step
+    beside_x, beside_y = (-(row[0] * aside[0] + row[1] * aside[1]) for row in linear)
+    return linear, (beside_x, beside_y)
+
+
+def _sample_at(instrument: Instrument, sample: str, state: Mapping[str, Any]) -> list[float]:
+    """Where `sample`'s stage is along x and y under `state`, in micrometres."""
+    at = [0.0, 0.0]
+    for variable in instrument.cubes[sample].variables.values():
+        if variable.verb == "moves" and variable.along in ("x", "y"):
+            at["xy".index(variable.along)] += float(state[variable.name])
+    return at
+
+
+def _lights(
+    instrument: Instrument,
+    detector: str,
+    state: Mapping[str, Any],
+    grid: np.ndarray,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """The channels the sources make at `detector` under `state` (`reach`), and what each source
+    makes arrive there on the reference sample."""
+    found, reached = _through(instrument, detector, state, grid)
+    return reached, {
+        source: tracing.reference_coupling(transfer, reached.get(source), grid)
+        for source, transfer in found.items()
+    }
+
+
+def _light_on(
+    instrument: Instrument,
+    detector: str,
+    state: Mapping[str, Any],
+    reached: Mapping[str, dict[str, Any]],
+    coupling: Mapping[str, dict[str, Any]],
+) -> str | None:
+    """Which of the lights that make a channel `detector`'s image is of (`predict.live_light`)."""
+    if len(reached) < 2:
+        return next(iter(reached), None)
+    first = next(iter(reached.values()))["band_nm"]
+    linear, _ = _on_the_stage(
+        instrument, detector, tracing.imaging(instrument, detector, state, first)
+    )
+    making = {light: coupling[light] for light in reached}
+    return live_light(instrument, detector, state, making, linear)
+
+
+def traced_light(instrument: Instrument, detector: str, state: Mapping[str, Any]) -> str | None:
+    """The light `detector`'s image is of under `state`: none, where no light makes a channel."""
+    if instrument.sample_of(detector, state) is None:
+        return None
+    reached, coupling = _lights(instrument, detector, state, tracing.wavelengths(instrument))
+    return _light_on(instrument, detector, state, reached, coupling)
+
+
+def traced_answer(
+    instrument: Instrument, detector: str, state: Mapping[str, Any], light: str | None = None
+) -> Answer:
+    """What `detector` sees under `state`, tracing it: at the wavelength of `light`, or of what is
+    on.
 
     Raises:
         Dark: The switches send no light to it under `state`.
     """
-    grid = tracing.wavelengths(instrument)
-    imaging, found, reach = _trace(instrument, detector, state, grid)
-    coupling = {
-        source: tracing.reference_coupling(found[source], reach.get(source), grid)
-        for source in found
-    }
-    return assemble(instrument, detector, state, imaging, coupling)
+    reached, coupling = _lights(instrument, detector, state, tracing.wavelengths(instrument))
+    if light not in reached:
+        light = _light_on(instrument, detector, state, reached, coupling)
+    wavelength = _wavelength(instrument, detector, state, reached, light)
+    found = tracing.imaging(instrument, detector, state, wavelength)
+    linear, beside = _on_the_stage(instrument, detector, found)
+    x, y = _sample_at(instrument, instrument.seen_sample(detector, state), state)
+    image = Image(
+        linear=linear,
+        centre=(x + beside[0], y + beside[1]),
+        na_on_sensor=found.numerical_aperture,
+        spot_um=found.spot_center_um,
+        in_focus_um=found.spot_center_um,
+        corner_light=found.relative_illumination,
+        distortion_percent=found.distortion_percent,
+    )
+    return assemble(instrument, detector, state, image, coupling)
 
 
 def traced_or_dark(
-    instrument: Instrument, detector: str, state: Mapping[str, Any]
+    instrument: Instrument, detector: str, state: Mapping[str, Any], light: str | None = None
 ) -> Answer | None:
     """What `detector` sees under `state`, or None where the switches send no light to it."""
     if instrument.sample_of(detector, state) is None:
         return None
-    return traced_answer(instrument, detector, state)
+    return traced_answer(instrument, detector, state, light)
 
 
 def changes_between(
@@ -67,9 +172,12 @@ def changes_between(
     """What going from `state`, where `detector` saw `before`, to `after_state` changes for it.
 
     Besides what `difference` measures, ``sample``: a switch that makes it see another sample, or
-    none, or one where it saw none.
+    none, or one where it saw none. Both are traced in the same light, as long as that still makes a
+    channel: turning another one on changes the light, and not how large a pixel is.
     """
-    after = traced_or_dark(instrument, detector, after_state)
+    after = traced_or_dark(
+        instrument, detector, after_state, traced_light(instrument, detector, state)
+    )
     if before is None and after is None:
         return {}
     if before is None or after is None:
@@ -165,92 +273,184 @@ def reach(
     }
 
 
-def _trace(
-    instrument: Instrument,
-    detector: str,
-    state: Mapping[str, Any],
-    grid: np.ndarray,
-    errors: tracing.Errors = tracing.Errors(),
-) -> tuple[dict[str, float], dict[str, tracing.Transfer], dict[str, dict[str, Any]]]:
-    """What the optics do for `detector` under `state`: its image, what each source's light goes
-    through, and the channels the sources make there."""
+def _through(
+    instrument: Instrument, detector: str, state: Mapping[str, Any], grid: np.ndarray
+) -> tuple[dict[str, tracing.Transfer], dict[str, dict[str, Any]]]:
+    """What each source's light goes through to `detector` under `state`, and the channels the
+    sources make there."""
     found = tracing.transfer(instrument, detector, state, grid)
     reached = {
         source: found_reach
         for source, transfer in found.items()
         if (found_reach := reach(instrument, detector, source, state, transfer, grid)) is not None
     }
-    wavelength = tracing.design_wavelength(instrument, detector, state)
-    imaging = asdict(tracing.imaging(instrument, detector, state, wavelength, errors))
-    return imaging, found, reached
+    return found, reached
+
+
+def _wavelength(
+    instrument: Instrument,
+    detector: str,
+    state: Mapping[str, Any],
+    reached: Mapping[str, Mapping[str, Any]],
+    light: str | None,
+) -> float:
+    """What the path of `light` to `detector` is traced at: the mean of what arrives there, or where
+    no light makes a channel, what the path passes."""
+    if light is None:
+        return tracing.design_wavelength(instrument, detector, state)
+    return float(reached[light]["band_nm"])
 
 
 #: How far from focus a detector's blur per micrometre is measured.
 _FOCUS_NUDGE_UM = 100.0
 
 
-def _focus_response(
+def _focus(
     instrument: Instrument,
     detector: str,
     state: Mapping[str, Any],
+    wavelength: float,
     errors: tracing.Errors,
-) -> dict[str, Any]:
+) -> Focus:
     """How sharp what is in focus is, and how blur grows with the distance from there: on each
     side of focus on its own, as a real lens does not blur alike before and behind it."""
-    wavelength = tracing.design_wavelength(instrument, detector, state)
 
     def spot(defocused_um: float) -> float:
         found = tracing.imaging(instrument, detector, state, wavelength, errors, defocused_um)
         return found.spot_center_um
 
     sharp = spot(0.0)
-    return {
-        "in_focus_um": sharp,
-        "blur_um_per_um": max(spot(_FOCUS_NUDGE_UM) ** 2 - sharp**2, 0.0) ** 0.5 / _FOCUS_NUDGE_UM,
-        "blur_um_per_um_nearer": max(spot(-_FOCUS_NUDGE_UM) ** 2 - sharp**2, 0.0) ** 0.5
-        / _FOCUS_NUDGE_UM,
-    }
+
+    def per_um(defocused_um: float) -> float:
+        return math.sqrt(max(spot(defocused_um) ** 2 - sharp**2, 0.0)) / _FOCUS_NUDGE_UM
+
+    found = tracing.imaging(instrument, detector, state, wavelength, errors)
+    return Focus(
+        na_on_sensor=found.numerical_aperture,
+        depth_of_field_um=tracing.depth_of_field_um(instrument, detector, state, wavelength),
+        spot_um=sharp,
+        blur_um_per_um=(per_um(_FOCUS_NUDGE_UM), per_um(-_FOCUS_NUDGE_UM)),
+    )
 
 
-def _moves(
+def _axes(
     instrument: Instrument,
     detector: str,
     state: Mapping[str, Any],
-    imaging: Mapping[str, float],
+    wavelength: float,
     errors: tracing.Errors,
-) -> dict[str, dict[str, float]]:
-    """What each move of anything on the way to `detector` does to its image, per micrometre: its
-    scale, where its focus is, and where it lands on the sensor.
+) -> tuple[dict[str, tuple[float, float, float]], dict[str, Linear]]:
+    """What each move does to what `detector` sees, per micrometre: how far it takes it along the
+    stage's x, y and the optical axis; and, of those that change it, how large a pixel is.
 
-    Not what moves the sample: that changes what is looked at, and the optics stay as they are.
+    What moves the sample takes it one for one, along its own way, and what moves a light sheet takes
+    the plane that is seen the other way. Anything on the way to the detector is moved by a step and
+    traced.
     """
     sample = instrument.seen_sample(detector, state)
+    axes: dict[str, tuple[float, float, float]] = {}
+    for name, variable in instrument.cubes[sample].variables.items():
+        if variable.verb == "moves":
+            along = ("x", "y", "axis").index(variable.along)
+            axes[variable.name] = (float(along == 0), float(along == 1), float(along == 2))
+    for variable in instrument.sheet_moves(sample):
+        axes[variable.name] = (0.0, 0.0, -1.0)
     on_the_way = {
         cube
         for route in instrument.detection_routes(detector, state)
         for edge in route
         for cube in (edge.source, edge.target)
     } - {sample}
-    wavelength = tracing.design_wavelength(instrument, detector, state)
-    found = {}
+    start = tracing.imaging(instrument, detector, state, wavelength, errors)
+    linear, beside = _on_the_stage(instrument, detector, start)
+    per_um: dict[str, Linear] = {}
     for name, variable in instrument.variables.items():
         if variable.verb != "moves" or variable.cube not in on_the_way:
             continue
-        assert variable.step is not None
-        moved = asdict(
-            tracing.imaging(
-                instrument,
-                detector,
-                {**state, name: state[name] + variable.step},
-                wavelength,
-                errors,
+        step = variable.step
+        assert step is not None
+        moved = tracing.imaging(
+            instrument, detector, {**state, name: state[name] + step}, wavelength, errors
+        )
+        linear_then, beside_then = _on_the_stage(instrument, detector, moved)
+        rates = (
+            (beside_then[0] - beside[0]) / step,
+            (beside_then[1] - beside[1]) / step,
+            (moved.focus_um - start.focus_um) / step,
+        )
+        if any(abs(rate) > NOTHING for rate in rates):
+            axes[name] = rates
+        (xx, xy), (yx, yy) = (
+            tuple((after - before) / step for before, after in zip(*rows))
+            for rows in zip(linear, linear_then)
+        )
+        if any(abs(change) > NOTHING for change in (xx, xy, yx, yy)):
+            per_um[name] = ((xx, xy), (yx, yy))
+    return axes, per_um
+
+
+def _configurations(
+    instrument: Instrument,
+    detector: str,
+    state: Mapping[str, Any],
+    grid: np.ndarray,
+    errors: tracing.Errors,
+) -> tuple[list[Configuration], dict[str, tracing.Transfer]]:
+    """Every light path to `detector` under the swaps of `state`, where everything starts: one for
+    each light that makes a channel there, or one of no light, so that its pixels are somewhere; and
+    what each source's light goes through."""
+    through, reached = _through(instrument, detector, state, grid)
+    sample = instrument.seen_sample(detector, state)
+    slots = {v.name: state[v.name] for v in instrument.variables.values() if v.verb == "swaps"}
+    *_, axis_y, axis_x = instrument.detector_axes(detector)
+    middle = (axis_x.size - 1) / 2.0, (axis_y.size - 1) / 2.0
+    at = _sample_at(instrument, sample, state)
+    found = []
+    for light in reached or (None,):
+        wavelength = _wavelength(instrument, detector, state, reached, light)
+        imaging = tracing.imaging(instrument, detector, state, wavelength, errors)
+        linear, beside = _on_the_stage(instrument, detector, imaging)
+        row_x, row_y = (
+            (*row, at[way] + beside[way] - row[0] * middle[0] - row[1] * middle[1])
+            for way, row in enumerate(linear)
+        )
+        axes, per_um = _axes(instrument, detector, state, wavelength, errors)
+        of_light: dict[str, Any] = {}
+        if light is not None:
+            reach = reached[light]
+            channel = Channel(light, detector, 0.0, reach["band_nm"], sample, {}, (0.0, 0.0))
+            name, description = named(instrument, channel, state)
+            made = tracing.reference_coupling(through[light], reach, grid)
+            of_light = {
+                "channel": name,
+                "description": description,
+                "kind": reach["kind"],
+                "dyes": reach["dyes"],
+                "band_nm": reach["band_nm"],
+                "signal": {
+                    **{key: made[key] for key in ("field_um", "spot", "sheet") if key in made},
+                    "electrons_per_mw_ms": {
+                        "total": made["electrons_per_mw_ms"],
+                        **made.get("colors", {}),
+                    },
+                },
+            }
+        found.append(
+            Configuration(
+                detector=detector,
+                light=light,
+                slots=slots,
+                sample=sample,
+                pixel_to_stage=(row_x, row_y),
+                axes=axes,
+                pixel_to_stage_per_um=per_um,
+                focus=_focus(instrument, detector, state, wavelength, errors),
+                corner_light=imaging.relative_illumination,
+                distortion_percent=imaging.distortion_percent,
+                **of_light,
             )
         )
-        found[name] = {
-            f"{what}_per_um": (moved[what] - imaging[what]) / variable.step
-            for what in ("magnification", "focus_um", "shift_x_um", "shift_y_um")
-        }
-    return found
+    return found, through
 
 
 def difference(before: Answer, after: Answer) -> dict[str, float]:
@@ -380,6 +580,7 @@ class Traced(Compiled):
         detector: str,
         state: Mapping[str, Any],
         *,
+        light: str | None = None,
         couple: Couple | None = None,
         coupling: Mapping[str, Mapping[str, Any]] | None = None,
         depth_um: float | None = None,
@@ -389,23 +590,7 @@ class Traced(Compiled):
         if couple is not None:
             found = self.transfer[state_key(self.instrument, state)][detector]
             coupling = {source: couple(transfer) for source, transfer in found.items()}
-        return super().answer(detector, state, coupling=coupling, depth_um=depth_um)
-
-
-def _named_reach(
-    instrument: Instrument,
-    detector: str,
-    state: Mapping[str, Any],
-    reached: Mapping[str, dict[str, Any]],
-) -> dict[str, dict[str, Any]]:
-    """`reached`, each channel with its name and description (`naming.named`)."""
-    sample = instrument.seen_sample(detector, state)
-    found = {}
-    for source, reach in reached.items():
-        channel = Channel(source, detector, 0.0, reach["band_nm"], sample, {}, (0.0, 0.0))
-        name, description = named(instrument, channel, state)
-        found[source] = {**reach, "name": name, "description": description}
-    return found
+        return super().answer(detector, state, light=light, coupling=coupling, depth_um=depth_um)
 
 
 def compile_instrument(
@@ -413,7 +598,7 @@ def compile_instrument(
     errors: tracing.Errors | None = None,
     wavelengths: np.ndarray | None = None,
 ) -> Traced:
-    """What `instrument` does, for every combination of swaps: whatever is on its samples.
+    """What `instrument` does, for every light path to each detector: whatever is on its samples.
 
     With `errors`, what a microscope with those errors really does, so that a simulator can render
     it; with `wavelengths`, on that spectrum (one holding what a simulated sample emits). Those are
@@ -421,28 +606,13 @@ def compile_instrument(
     """
     applied = errors or tracing.Errors()
     grid = tracing.wavelengths(instrument) if wavelengths is None else wavelengths
-    states: dict[str, dict[str, Any]] = {}
+    configurations: list[Configuration] = []
     transfer: dict[str, dict[str, dict[str, tracing.Transfer]]] = {}
     for state in instrument.swap_states():
-        entry = {}
-        passing: dict[str, dict[str, tracing.Transfer]] = {}
+        passing = transfer[state_key(instrument, state)] = {}
         for detector in instrument.detectors():
             if instrument.sample_of(detector, state) is None:
                 continue  # the switches send its light elsewhere: it sees nothing to trace
-            imaging, found, reached = _trace(instrument, detector, state, grid, applied)
-            entry[detector] = {
-                "imaging": imaging,
-                "moves": _moves(instrument, detector, state, imaging, applied),
-                "focus": _focus_response(instrument, detector, state, applied),
-                "depth_of_field_um": tracing.depth_of_field_um(instrument, detector, state),
-                "reach": _named_reach(instrument, detector, state, reached),
-                "coupling": {
-                    source: tracing.reference_coupling(transfer, reached.get(source), grid)
-                    for source, transfer in found.items()
-                },
-            }
-            passing[detector] = found
-        key = state_key(instrument, state)
-        states[key] = entry
-        transfer[key] = passing
-    return Traced(instrument, states, transfer=transfer, grid=grid)
+            found, passing[detector] = _configurations(instrument, detector, state, grid, applied)
+            configurations += found
+    return Traced(instrument, tuple(configurations), transfer=transfer, grid=grid)

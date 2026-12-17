@@ -19,7 +19,7 @@ from newswitch.microscope.parts import Microscope
 from newswitch.routines.autofocus import run_autofocus
 from newswitch.services.stage import stage_of, where
 from newswitch.services.values import Values
-from newswitch.settings import BACKEND_DIR
+from newswitch.settings import CONFIGS_DIR
 
 from optismall.compiler import influences
 from optismall.roles import roles_of
@@ -27,7 +27,7 @@ from optismall.twin.drivers import Simulated
 from optismall.twin.parts import build_microscope
 from tests.conftest import run_settings, wired_only
 
-INSTRUMENTS = BACKEND_DIR / "instruments"
+INSTRUMENTS = CONFIGS_DIR
 FAKE = INSTRUMENTS / "fake-microscope"
 CAM_TEST = INSTRUMENTS / "cam-test"
 

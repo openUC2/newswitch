@@ -28,8 +28,8 @@ from tests.conftest import run_settings
 from tests.test_acquire import StateStore, sample_of
 from tests.test_space import AWAY, bead_misses, on_beads, placed_by_metadata
 
-SWITCH = Path(__file__).parents[1] / "instruments" / "switch-microscope"
-DUAL = Path(__file__).parents[1] / "instruments" / "dual-sample"
+SWITCH = Path(__file__).parents[2] / "configs" / "switch-microscope"
+DUAL = Path(__file__).parents[2] / "configs" / "dual-sample"
 #: The middle of a 75 x 25 mm slide, in its sample's micrometres (from its corner).
 MIDDLE = (37_500.0, 12_500.0)
 
@@ -141,7 +141,7 @@ def test_every_channel_is_found_with_the_switches_that_make_it(
 
 def test_an_objective_turret_does_not_split_a_channel() -> None:
     """The fake microscope's objectives change how much light, not which: one channel each."""
-    fake = spec.load(Path(__file__).parents[1] / "instruments" / "fake-microscope")
+    fake = spec.load(Path(__file__).parents[2] / "configs" / "fake-microscope")
     table = compile_instrument(fake)
     channels = table.channels(fake.initial_state())
     assert all("objective.slot" not in channel.swaps for channel in channels)

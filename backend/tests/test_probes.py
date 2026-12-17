@@ -26,7 +26,7 @@ from newswitch.routines.acquire import acquire as run_plan
 from tests.conftest import RecordingBroadcaster, acquisition, run_settings, wait_until
 from tests.test_acquire import RecordingStore, sample_of
 
-HE = Path(__file__).parents[1] / "instruments" / "he-microscope"
+HE = Path(__file__).parents[2] / "configs" / "he-microscope"
 #: Where the he-microscope's thermometer sits on the stage insert: 3 cm along x.
 ON_STAGE = {"x": 30_000.0, "y": 0.0, "z": 0.0}
 THERMOMETER = Position("detector:thermometer")

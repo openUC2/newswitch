@@ -20,7 +20,7 @@ from newswitch.services.stage import stage_of
 from newswitch.settings import Settings
 from tests.conftest import run_settings
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = Path(__file__).parents[2] / "configs"
 
 
 def built(tmp_path: Path, name: str) -> Microscope:

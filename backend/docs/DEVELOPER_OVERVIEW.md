@@ -48,9 +48,9 @@ errors, and every key must be there). It never says whether the run is simulated
 (`db_path`), the cameras' `camera_recording_dir`, where the file IO writes (`image_dir`)
 and where acquired frames are cached (`cache_dir`, cleared when the microscope starts).
 `load_settings` takes the instrument from `NEWSWITCH_CONFIG` (a file or folder; the root `.env` and the
-Dockerfile default it to `instruments/fake-microscope/microscope.yml`); unset, or anything but a valid description, is
+Dockerfile default it to `configs/fake-microscope/microscope.yml`); unset, or anything but a valid description, is
 a `SpecError`. `load_devices(config)` reads the instrument, `Instrument | None`:
-a read-only description, `backend/instruments/<name>/microscope.yml` (`instrument/spec.py`), whose `parts` section
+a read-only description, `configs/<name>/microscope.yml` (`instrument/spec.py`), whose `parts` section
 states what the server has a control for, in which role and by which slot. newswitch never writes it: runtime values live only in the
 arkitekt states and restart from each variable's `initial`. `instrument/parts.py` turns it into the managers' dataclasses
 (`Illumination`, `Detector`, `ObjectiveLens`, `Filter`, stage limits;
@@ -58,7 +58,7 @@ for cameras the `Detector` with its camera fields plus the vendor options).
 Its top-level `hardware:` section (`instrument/hardware.py`: boards, actuators, cameras)
 says what the cubes' actuators are wired to. A simulated run ignores it, apart from a board giving it the UC2 actions
 on a `VirtualUC2Bus`; a real one reaches the board over its `transport` (`rest`, `canopen`) and refuses to start until
-everything with a control is wired (`check_wired`). Details: `backend/instruments/README.md`.
+everything with a control is wired (`check_wired`). Details: `configs/README.md`.
 
 ### Logging (`newswitch/logging_setup.py`, `backend/sys_config.yaml`)
 
@@ -202,7 +202,7 @@ sensor with a camera in the description's `hardware.cameras` (`protocol: gige-vi
 `usb3-vision`) is opened through uc2_cam_py (`UC2DetectorManager`; a sensor without one stops
 `check_wired`, and so does a missing uc2_cam_py); on a twin the detectors it hands in are used. The vendor
 is the entry's `vendor`, passed on unchanged; vendor-specific options come from its
-`vendor_options`. Details: `backend/instruments/README.md`.
+`vendor_options`. Details: `configs/README.md`.
 
 - uc2_cam_py (https://github.com/openUC2/UC2_cam_py, pinned to a commit in the extra
   `camera`: 2.2.2, Python 3.12 to 3.15) is a C++ extension built from source on Linux:
@@ -231,8 +231,8 @@ is the entry's `vendor`, passed on unchanged; vendor-specific options come from 
   `debug_window=True` to every `create_camera`: uc2_cam_py shows each camera's newest image in
   an X11 window, and the manager holds the cameras from startup so the window always has an
   image. `build_detector_manager` reads it only when it opens real cameras.
-- `backend/instruments/cam-test/` is a simulated camera for trying it out; boot with
-  `NEWSWITCH_CONFIG=instruments/cam-test/microscope.yml` (real-hardware mode). The
+- `configs/cam-test/` is a simulated camera for trying it out; boot with
+  `NEWSWITCH_CONFIG=configs/cam-test/microscope.yml` (real-hardware mode). The
   walkthrough is "End-to-end test for camera" in the root `README.md`.
 
 Managers are used in two places:
@@ -286,7 +286,7 @@ File: newswitch/infra/http/liveview.py
 - Actions, background and shutdown functions: newswitch/actions/ (one module per part); routines: newswitch/routines/
 - Locks: newswitch/microscope/locks.py
 - Manager protocols: newswitch/protocols/; states: newswitch/states/; models: newswitch/models/
-- The instrument: newswitch/instrument/ and backend/instruments/README.md
+- The instrument: newswitch/instrument/ and configs/README.md
 - Manager implementations: newswitch/drivers/ (uc2/, held.py) and newswitch/services/
 - The twin and its frame generation: ../optismall/optismall/twin/
 - Routes: newswitch/infra/http/ (live view, files, cache) and newswitch/infra/accounts/routes.py (accounts)

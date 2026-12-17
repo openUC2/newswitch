@@ -17,7 +17,7 @@ from newswitch.instrument import spec
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.spec import Mount
 
-FRAME = Path(__file__).parent.parent / "instruments" / "johannes-frame"
+FRAME = Path(__file__).parents[2] / "configs" / "johannes-frame"
 
 
 def disc(shape: tuple[int, int], x: float, y: float, radius: float = 40.0) -> np.ndarray:

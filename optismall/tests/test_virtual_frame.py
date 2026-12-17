@@ -14,7 +14,7 @@ from newswitch.calibration.states import MountCalibrationState
 from newswitch.drivers.uc2.actuators import Laser, LedArray, Stepper
 from newswitch.drivers.uc2.dispatch import dispatch_uc2_events
 from newswitch.instrument import spec
-from newswitch.settings import BACKEND_DIR, load_settings
+from newswitch.settings import CONFIGS_DIR, load_settings
 
 from optismall.simulate import Twin
 from optismall.twin.parts import build_microscope, twin_parts
@@ -22,7 +22,7 @@ from optismall.twin.simulator import SimulatedMicroscope
 from optismall.twin.uc2_bus import VirtualUC2Bus
 from tests.conftest import run_settings
 
-FRAME = BACKEND_DIR / "instruments" / "johannes-frame"
+FRAME = CONFIGS_DIR / "johannes-frame"
 
 
 def pinhole_um(instrument: spec.Instrument) -> tuple[float, float]:

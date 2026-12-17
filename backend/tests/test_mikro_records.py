@@ -23,7 +23,7 @@ from tests.conftest import acquisition, run_settings
 from tests.test_acquire import StateStore
 from tests.test_probes import he, run
 
-INSTRUMENTS = Path(__file__).parents[1] / "instruments"
+INSTRUMENTS = Path(__file__).parents[2] / "configs"
 
 
 #: The ref of an instrument in mikro, as `ensureInstrument` hands it back.

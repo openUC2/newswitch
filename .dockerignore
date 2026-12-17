@@ -1,7 +1,8 @@
-# The backend image is built from the root (backend/Dockerfile): only backend/ and optismall/ go in.
+# The backend image is built from the root (backend/Dockerfile): only backend/, optismall/ and configs/ go in.
 *
 !backend
 !optismall
+!configs
 **/.venv
 **/__pycache__
 **/*.py[cod]

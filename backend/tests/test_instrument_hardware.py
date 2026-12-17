@@ -29,7 +29,7 @@ from newswitch.states.uc2 import UC2State
 from tests.conftest import real as real_parts
 from tests.conftest import run_settings, wired_only
 
-README = Path(__file__).parent.parent / "instruments" / "README.md"
+README = Path(__file__).parents[2] / "configs" / "README.md"
 
 
 @pytest.fixture
@@ -140,7 +140,7 @@ def test_a_port_pattern_finds_the_port(tmp_path: Path) -> None:
     "block", re.findall(r"```yaml\n(hardware:.*?)```", README.read_text(), re.DOTALL)
 )
 def test_the_documented_setups_are_what_the_drivers_take(block: str) -> None:
-    """The bench-validated values in instruments/README.md still reach a bus config."""
+    """The bench-validated values in configs/README.md still reach a bus config."""
     parsed = hardware.parse(yaml.safe_load(block)["hardware"])
     board = parsed.board
     assert board is not None
@@ -538,9 +538,7 @@ def test_sources_are_in_the_order_of_the_file(tmp_path: Path) -> None:
 def test_real_and_simulated_detectors_are_refused_together(tmp_path: Path) -> None:
     """One manager runs them all: it would leave the simulated ones out without a word."""
     data = yaml.safe_load(
-        (
-            Path(__file__).parent.parent / "instruments" / "dual-camera" / spec.DESCRIPTION
-        ).read_text()
+        (Path(__file__).parents[2] / "configs" / "dual-camera" / spec.DESCRIPTION).read_text()
     )
     data.pop("ui", None)
     data.pop("agent_ui", None)
@@ -564,7 +562,7 @@ def test_real_and_simulated_detectors_are_refused_together(tmp_path: Path) -> No
 )
 def test_the_example_wiring_can_be_built(name: str, tmp_path: Path) -> None:
     """They all simulate everything, so nothing else would notice a wrong option."""
-    instrument = spec.load(Path(__file__).parent.parent / "instruments" / name)
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / name)
     bus = build_uc2_bus(instrument, UC2State())
     drivers = build_drivers(instrument, bus, None)
     wired = [v.name for v in instrument.variables.values() if v.actuator is not None]

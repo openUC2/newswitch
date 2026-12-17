@@ -18,9 +18,10 @@ ENV UV_LINK_MODE=copy \
 RUN useradd --uid 1000 --create-home app
 
 # Built from the repository's root (compose: context ., dockerfile backend/Dockerfile): the
-# backend in /app, and optismall (the optics and the digital twin) beside it in /optismall, where
-# backend/pyproject.toml finds it (../optismall).
-RUN mkdir /optismall && chown app:app /optismall
+# backend in /app, and beside it optismall (the optics and the digital twin) in /optismall, where
+# backend/pyproject.toml finds it (../optismall), and the instruments in /configs, where
+# NEWSWITCH_CONFIG is looked up (newswitch.settings.CONFIGS_DIR).
+RUN mkdir /optismall /configs && chown app:app /optismall /configs
 WORKDIR /app
 RUN chown app:app /app
 USER app
@@ -30,6 +31,7 @@ COPY --chown=app:app backend/pyproject.toml backend/uv.lock ./
 COPY --chown=app:app optismall /optismall
 RUN uv sync --frozen --no-install-project --extra uc2 --extra mikro
 
+COPY --chown=app:app configs /configs
 COPY --chown=app:app backend .
 RUN uv sync --frozen --extra uc2 --extra mikro
 
@@ -37,7 +39,7 @@ RUN uv sync --frozen --extra uc2 --extra mikro
 # `docker run -e BACKEND_PORT=...` works too - CMD/HEALTHCHECK below both read them.
 # The fake microscope has no hardware: it runs on its twin (optismall.simulate:create). A rig's
 # description runs as newswitch does: BACKEND_APP=main_fastapi:create.
-ENV NEWSWITCH_CONFIG=instruments/fake-microscope/microscope.yml \
+ENV NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml \
     BACKEND_APP=optismall.simulate:create \
     OPTISMALL_TWIN=everything \
     BACKEND_HOST=0.0.0.0 \

@@ -15,7 +15,7 @@ from newswitch.instrument import parts as instrument_parts  # noqa: E402
 from newswitch.instrument import spec  # noqa: E402
 from newswitch.states.detector import DetectorState  # noqa: E402
 
-FRAME = Path(__file__).parent.parent / "instruments" / "johannes-frame"
+FRAME = Path(__file__).parents[2] / "configs" / "johannes-frame"
 
 
 class Triggered:

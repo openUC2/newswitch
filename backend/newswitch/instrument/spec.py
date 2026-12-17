@@ -2,7 +2,7 @@
 
 An instrument is a folder: its description (``microscope.yml``) and the optics files it names. A
 server computes what it does when it starts (`newswitch.instrument.compiler`), and runs from it directly
-(``NEWSWITCH_CONFIG=instruments/<name>/microscope.yml``).
+(``NEWSWITCH_CONFIG=configs/<name>/microscope.yml``).
 
 `Instrument` is that file, validated, all the way down in pydantic dataclasses: unknown keys, a
 value of the wrong type or unit, a missing one, or parts that contradict each other are errors,

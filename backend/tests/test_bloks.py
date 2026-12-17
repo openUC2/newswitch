@@ -22,7 +22,7 @@ from newswitch.instrument import spec
 from newswitch.instrument.ui import BlokEntry, UiConfig
 from newswitch.reference import REFERENCE_INSTRUMENT
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = Path(__file__).parents[2] / "configs"
 FAKE = INSTRUMENTS / "fake-microscope"
 CAM_TEST = INSTRUMENTS / "cam-test"
 

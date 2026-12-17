@@ -1,0 +1,98 @@
+# What the optics of johannes-frame do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, comments included, and never edited: run `just predict johannes-frame` at the
+# repository's root after changing microscope.yml, and commit both.
+#
+# This is the design, not this copy of it: where calibrate_light_path has measured a detector's
+# pixels, newswitch uses what it measured instead of pixel_to_stage.
+spec: newswitch/predictions/v1
+design: f375f56de77377d5647d062d6d858a0fe562d6d977ded65efaceceb500f512e5  # of microscope.yml as it was traced: newswitch refuses this file for another
+generator: optismall 0.1.0
+detectors:  # each with every light path that ends on it
+  camera:
+    matrix_depends_on: [camera.binning]  # a calibration of its pixels holds for one setting of these
+    changes:  # what changing each variable changes in its image
+      # position: where it looks
+      # scale: how large a pixel is on the sample, or how the image is turned
+      # blur: how sharp it is
+      # colour: the mean wavelength arriving
+      # light: how much light arrives
+      # pixels: how many pixels the image has
+      # sample: which sample it sees, or whether it sees any
+      stage:  # while it looks at the sample on stage
+        laser.power: [colour, light]
+        led.power: [colour, light]
+        ring.power: [colour, light]
+        stage.x: [position]
+        stage.y: [position]
+        stage.z: [blur]
+        camera.binning: [blur, pixels]
+    configurations:  # one per light and setting of the slots, traced at its band_nm
+      # laser -> dichroic -> objective -> stage -> objective -> dichroic -> tube -> camera
+      # 10x, 0.24 um per pixel, 737.3 x 491.5 um in view, sharp over 8.48 um; the image is turned by 180° against the stage
+      - channel: GFP · 488/>500
+        light: laser
+        description: laser 488 nm · epi · >500 nm · camera · stage
+        slots: {}  # nothing here swaps
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: emitted  # a dye emits it
+        dyes: [GFP]
+        band_nm: 530.2172329  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.24, 0.0, 368.52]
+          y: [0.0, -0.24, 245.64]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 8.483475727, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: a dye that emits all it takes up
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 24909514010.0, r: 695308829.4, g: 21168264660.0, b: 2752192782.0}}
+      # led -> stage -> objective -> dichroic -> tube -> camera
+      # 10x, 0.24 um per pixel, 737.3 x 491.5 um in view, sharp over 9.41 um; the image is turned by 180° against the stage
+      - channel: Brightfield RGB
+        light: led
+        description: led · transmitted · >500 nm · camera · stage
+        slots: {}  # nothing here swaps
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: direct  # the light itself, through the sample or sent back by it
+        dyes: []
+        band_nm: 588.0811931  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.24, 0.0, 368.52]
+          y: [0.0, -0.24, 245.64]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 9.40929909, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: one that takes nothing of the light
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 1399658526000.0, r: 476405907500.0, g: 548772869400.0, b: 55921940430.0}}
+      # ring -> stage -> objective -> dichroic -> tube -> camera
+      # 10x, 0.24 um per pixel, 737.3 x 491.5 um in view, sharp over 9.41 um; the image is turned by 180° against the stage
+      - channel: Brightfield RGB
+        light: ring
+        description: ring · transmitted · >500 nm · camera · stage
+        slots: {}  # nothing here swaps
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: direct  # the light itself, through the sample or sent back by it
+        dyes: []
+        band_nm: 588.0811931  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.24, 0.0, 368.52]
+          y: [0.0, -0.24, 245.64]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 9.40929909, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: one that takes nothing of the light
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 1399658526000.0, r: 476405907500.0, g: 548772869400.0, b: 55921940430.0}}

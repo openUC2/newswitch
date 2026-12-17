@@ -331,13 +331,7 @@ class SpaceManager:
     def _looks_at(self, detector: str, at: Mapping[str, Any]) -> tuple[float, float, float]:
         """Where the middle of `detector`'s sensor looks, in its stage's micrometres, under `at`."""
         assert self.values is not None
-        roles = self.values.roles
-        sample = self.sample_of(detector, at)
-        return (
-            sum(float(at[move.name]) for move in roles.sideways(detector, "x", sample)),
-            sum(float(at[move.name]) for move in roles.sideways(detector, "y", sample)),
-            roles.plane_um(detector, at),
-        )
+        return self.values.roles.looks_at(detector, at)
 
     def _image_middle(self, detector: str) -> np.ndarray:
         """The middle of `detector`'s image as it is read out now: column, row, plane, 1."""
@@ -520,28 +514,24 @@ class SpaceManager:
         )
         # How far the middle of the image is from where the sensor's middle looks: a window that is
         # not in the middle of its sensor looks beside it.
-        aside = (self.to_stage(detector, at) @ self._image_middle(detector))[:2] - np.array(
-            self._looks_at(detector, at)[:2]
-        )
+        x, y, plane = self._looks_at(detector, at)
+        aside = (self.to_stage(detector, at) @ self._image_middle(detector))[:2] - np.array([x, y])
         x_move = roles.x(detector, sample=sample)
         y_move = roles.y(detector, sample=sample)
         found = {
             x_move.name: float(at[x_move.name])
-            + on_stage["x"]
-            - float(aside[0])
-            - sum(float(at[m.name]) for m in roles.sideways(detector, "x", sample)),
+            + (on_stage["x"] - float(aside[0]) - x) / roles.per_um(detector, x_move, at),
             y_move.name: float(at[y_move.name])
-            + on_stage["y"]
-            - float(aside[1])
-            - sum(float(at[m.name]) for m in roles.sideways(detector, "y", sample)),
+            + (on_stage["y"] - float(aside[1]) - y) / roles.per_um(detector, y_move, at),
         }
         if has_z:
             focus = roles.focus(detector, sample=sample)
             assert self.instrument is not None
             if focus in self.instrument.sheet_moves(sample):
                 raise ValueError(f"{focus.name} moves a light sheet: a z is not reached by it yet")
-            plane = roles.plane_um(detector, at)
-            found[focus.name] = float(at[focus.name]) + on_stage["z"] - plane
+            found[focus.name] = float(at[focus.name]) + (on_stage["z"] - plane) / roles.per_um(
+                detector, focus, at
+            )
         return found
 
     # ------------------------------------------------------------- the mount
@@ -574,7 +564,9 @@ class SpaceManager:
         """
         sample = self.one_sample(sample)
         if holder not in self._holders[sample]:
-            raise ValueError(f"No holder {holder!r} on {sample}: there are {sorted(self._holders[sample])}")
+            raise ValueError(
+                f"No holder {holder!r} on {sample}: there are {sorted(self._holders[sample])}"
+            )
         return self._holders[sample][holder]
 
     def set_mount(self, holder: str, mount: Mount, sample: str | None = None) -> None:

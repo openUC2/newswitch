@@ -1,6 +1,6 @@
 """What the software does when a motor misbehaves.
 
-The files in ``instruments/expected-failures/motors`` wire a motor to `Faulty`, a driver only these
+The files in ``configs/expected-failures/motors`` wire a motor to `Faulty`, a driver only these
 tests register, so nothing but a test can run one. Every fault is on `stage.z`, and is exact rather
 than random: a run repeats.
 """
@@ -28,7 +28,7 @@ from newswitch.states.autofocus import AutofocusState
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import RecordingStore
 
-MOTORS = Path(__file__).parent.parent / "instruments" / "expected-failures" / "motors"
+MOTORS = Path(__file__).parents[2] / "configs" / "expected-failures" / "motors"
 
 
 class Faulty(Simulated):

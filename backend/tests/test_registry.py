@@ -15,7 +15,7 @@ from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.settings import Settings
 from tests.conftest import collect_until_completed, registry_names, run_settings, twin_app
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = Path(__file__).parents[2] / "configs"
 CAM_TEST = INSTRUMENTS / "cam-test"
 
 VALUE_STATES = {"move", "swap", "tune", "source"}

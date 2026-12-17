@@ -1,5 +1,5 @@
 """optismall's tests run beside newswitch's: its fixtures and helpers (``backend/tests/conftest.py``)
-apply here too, and its instruments are newswitch's (``backend/instruments``).
+apply here too, and its instruments are newswitch's (``configs``).
 
 Run from ``backend/`` (``just test-optismall``), whose virtual environment holds both.
 """

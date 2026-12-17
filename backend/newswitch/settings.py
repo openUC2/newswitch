@@ -1,7 +1,7 @@
 """How newswitch runs: the ``settings`` section of the instrument it runs on.
 
-``NEWSWITCH_CONFIG`` names the instrument (``instruments/<name>/microscope.yml``, or its folder;
-relative paths are taken relative to ``backend/``). There is no other file: everything about the
+``NEWSWITCH_CONFIG`` names the instrument: ``configs/<name>/microscope.yml`` from the repository's
+root, its folder, or just ``<name>`` (`description_path`). There is no other file: everything about the
 microscope, how it runs included, is read from its description, and only ever read. What changes
 while it runs lives in its states.
 
@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 
 #: Where relative paths start.
 BACKEND_DIR = Path(__file__).parent.parent
+#: The instruments, a folder each, beside ``backend/`` at the repository's root.
+CONFIGS_DIR = BACKEND_DIR.parent / "configs"
 #: Names the instrument newswitch runs on.
 CONFIG_ENV_VAR = "NEWSWITCH_CONFIG"
 
@@ -54,14 +56,28 @@ class Settings(BaseModel):
     network, not the camera (`infra.streaming.test_pattern`). No description states it: a run
     asks for it (``just debug-stream``)."""
 
-    @field_validator(
-        "instrument", "camera_recording_dir", "image_dir", "cache_dir", "calibration_dir"
-    )
+    @field_validator("instrument")
+    @classmethod
+    def _in_the_repository(cls, path: Optional[Path]) -> Optional[Path]:
+        return None if path is None else description_path(path)
+
+    @field_validator("camera_recording_dir", "image_dir", "cache_dir", "calibration_dir")
     @classmethod
     def _relative_to_backend(cls, path: Optional[Path]) -> Optional[Path]:
         if path is None or path.is_absolute():
             return path
         return BACKEND_DIR / path
+
+
+def description_path(named: str | Path) -> Path:
+    """Where the instrument `named` is: an absolute path as it is, a name in `CONFIGS_DIR`
+    (``johannes-frame``), or a path from the repository's root (``configs/johannes-frame``).
+    Wherever it is run from."""
+    path = Path(named).expanduser()
+    if path.is_absolute():
+        return path
+    in_configs = CONFIGS_DIR / path
+    return in_configs if in_configs.exists() else CONFIGS_DIR.parent / path
 
 
 def load_settings(named: Optional[str] = None) -> Settings:
@@ -77,11 +93,9 @@ def load_settings(named: Optional[str] = None) -> Settings:
     named = named if named is not None else os.environ.get(CONFIG_ENV_VAR)
     if not named:
         raise SpecError(
-            f"{CONFIG_ENV_VAR} names no instrument: set it to instruments/<name>/microscope.yml"
+            f"{CONFIG_ENV_VAR} names no instrument: set it to configs/<name>/microscope.yml"
         )
-    path = Path(named).expanduser()
-    if not path.is_absolute():
-        path = BACKEND_DIR / path
+    path = description_path(named)
     return spec.load(path).settings.model_copy(update={"instrument": path})  # TODO: this is weird
 
 
@@ -112,6 +126,6 @@ def load_devices(config: Settings) -> Instrument:
 
     if config.instrument is None:
         raise SpecError(
-            f"the settings name no instrument: set {CONFIG_ENV_VAR} to instruments/<name>/microscope.yml"
+            f"the settings name no instrument: set {CONFIG_ENV_VAR} to configs/<name>/microscope.yml"
         )
     return spec.load(config.instrument)

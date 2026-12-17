@@ -9,12 +9,12 @@ import pytest
 import yaml
 from newswitch.instrument import spec
 from newswitch.instrument.predict import Compiled
-from newswitch.settings import BACKEND_DIR
+from newswitch.settings import BACKEND_DIR, CONFIGS_DIR
 
 from optismall.compiler import compile_instrument, impacts
 
 BACKEND = BACKEND_DIR
-INSTRUMENT = BACKEND / "instruments" / "fake-microscope"
+INSTRUMENT = CONFIGS_DIR / "fake-microscope"
 OPTISMALL = Path(__file__).parent.parent / "optismall"
 #: What predicts: newswitch's design, and optismall's tracing and finding.
 PREDICTORS = (
@@ -238,6 +238,17 @@ def test_the_table_answers_what_a_trace_would(
             compiled.answer(detector, state).pixel_to_stage,
             traced_answer(instrument, detector, state).pixel_to_stage,
         )
+
+
+def test_glass_makes_another_matrix_of_another_light(compiled: Compiled) -> None:
+    """Its tube lens is a real one: what it magnifies depends on the wavelength, a little."""
+    state = {**compiled.instrument.initial_state(), "filter_wheel.slot": 1}
+    green, red = (
+        compiled.configuration("camera_a", state, light).pixel_to_stage[0][0]
+        for light in ("laser_488", "led_625")
+    )
+    assert green != pytest.approx(red, rel=1e-5)
+    assert green == pytest.approx(red, rel=5e-3)
 
 
 def test_the_table_follows_a_move_along_the_axis(

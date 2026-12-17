@@ -85,7 +85,7 @@ detector's own tunes go through its manager (`DetectorTune`), a wired actuator g
 `driver:` names, and the rest is held where it starts (`newswitch/drivers/held.py`), or moved by the
 twin when one runs it (optismall, below). An actuator
 a variable names has to be declared in `hardware.actuators`. When a driver fails, `Values.set` raises
-and the optics still hear of what did move; nothing retries. `backend/instruments/expected-failures/`
+and the optics still hear of what did move; nothing retries. `configs/expected-failures/`
 holds descriptions that must be refused, and motors that misbehave, each tested.
 
 A sample always has depth. `Instrument.lit_um` says where the part of it that is seen is: the part
@@ -106,17 +106,25 @@ where a detector looks is `sideways`, what changes how sharp its image is and no
 `focuses`. Asked for the one that does something (`Roles.one`, `focus`, `x`, `y`), it refuses when
 there are none or several, and lists them; a call can name the one it means. Routines reach them
 through `newswitch/services/stage.py`: `stage_of(values, detector, focus=None)` is a `Stage`, the
-one move per direction a routine drives, and `where(values, detector)` says where a detector looks,
-the sum of whatever moves it, which holds however many things do.
+one move per direction a routine drives, and `where(values, detector)` says where a detector looks:
+what everything that moves it adds up to, each by the micrometres per micrometre its configuration's
+`axes` give it, which holds however many things do.
 
 **Optics** (`newswitch/services/optics.py`) say what that means. `OpticsManager` compiles the
 instrument when it is built, and `refresh` publishes `OpticsState` (`newswitch/states/optics.py`):
 a `DetectorOptics` per detector, a `SourceOptics` per source, the `elements` on the way and which
 `channels` there are (`newswitch/models/optics.py`). It sets a field only when it changed. A light
 path (`LightPath`, `newswitch/models/light_path.py`) is what the description's edges say reaches a
-detector. A calibration is looked up by a `LightPathSnapshot.key`, a hash of the detector, its
-region and the variables `influences` (`newswitch/instrument/compiler.py`) found to change its
-pixels, each to within its step: a calibration holds for as long as those do. Where there is none,
+detector. What the optics do for it is a `Configuration` (`newswitch/instrument/predict.py`): one per
+detector, light and setting of the slots, with the matrix from its pixels to the stage, where each
+axis takes what it sees, its focus and its light, traced at the wavelength that light arrives at.
+`Compiled.configuration` picks the one that holds: of the light that is on, of several the one that
+makes the most of the image, of none the first.
+
+A calibration is looked up by a `LightPathSnapshot.key`, a hash of the detector, its region and the
+variables `influences` (`optismall/optismall/compiler.py`) found to change its pixels
+(`matrix_depends_on` in `predictions.yml`), each to within its step: a calibration holds for as long
+as those do, whichever light is on. Where there is none,
 `predicted` says what the optics expect, and `DetectorOptics.calibrated` says which it is.
 
 `build_microscope` wires them together, so a change anywhere ends in `OpticsState`:
@@ -447,7 +455,7 @@ backend surface. When the server starts, the agent serves a validated, frozen
 A blok is different: it ships a **server-defined UI fragment** written in a
 JSX-like markup. The newswitch frontend's bloks live in the description's `ui` section, as BSX
 source, written out or named with `file:`, relative to the description; the views instruments
-share are in `backend/instruments/views/`. `declare_ui(app, instrument)` declares them, the blok
+share are in `configs/views/`. `declare_ui(app, instrument)` declares them, the blok
 marked `default` shown first, checked against the catalog the frontend publishes
 (`newswitch/infra/ui/newswitch-catalog.json`, written by `cd frontend && yarn catalog:export`, versioned
 as `newswitch@<n>` by `NEWSWITCH_CATALOG_VERSION` in `frontend/src/lib/blok/microscope/catalog.tsx`,
@@ -770,7 +778,7 @@ microscope/     the composition root: builds the real parts, or takes what a twi
 | `newswitch/infra/accounts/` | Users and auth of the FastAPI server: `auth.py` (login, tokens, middleware), `store.py` (the account database), `routes.py` (account management), `cli.py` (account recovery from a shell). (Live view, files and cache are in `newswitch/infra/http/`.) |
 | `newswitch/reference/` | The reference microscope, `REFERENCE_INSTRUMENT` (`complete-microscope/microscope.yml`): one of every part, on its twin, no views; what the tests run on (`tests/conftest.py`). |
 | `../optismall/` | Not newswitch: the optics and the digital twin (`optismall/README.md`). `tracing.py` (the only importer of optiland), `compiler.py` (`Traced`), `roles.py`, `naming.py`, `predictions.py` (`just predict`), `twin/` (`simulator.py`, `light.py`, `truth.py`, `detector.py`, `uc2_bus.py`, `drivers.py`, `parts.py`: `twin_parts(instrument, mode)`), `simulate.py` (`just simulate`, `just twin`), `check.py` (`just check-instrument`). |
-| `instruments/` | The microscopes newswitch runs, a folder each, only ever read (see `instruments/README.md`): `fake-microscope/`, the default in the root `.env`; `cam-test/`, one simulated uc2_cam_py camera, with nothing simulated by newswitch; `dual-camera/`, `rgb-camera/`, `point-scanner/`, `light-sheet/`, `flim/`; `views/`, the `ui` views they share. |
+| `../configs/` | The microscopes newswitch runs, a folder each, only ever read (see `configs/README.md`): `fake-microscope/`, the default in the root `.env`; `cam-test/`, one simulated uc2_cam_py camera, with nothing simulated by newswitch; `dual-camera/`, `rgb-camera/`, `point-scanner/`, `light-sheet/`, `flim/`; `views/`, the `ui` views they share. |
 | `tests/` | pytest; agent-level tests drive the app through `AsyncAgentTestClient` (`arkitekt_fastapi.testing`). |
 
 ### The "controller/manager/widget" mapping for ImSwitch veterans
@@ -786,10 +794,10 @@ microscope/     the composition root: builds the real parts, or takes what a twi
 
 ### Instruments: a microscope described by its optical elements
 
-The microscope's only description, read-only, in `backend/instruments/<name>/microscope.yml`
-(`newswitch/instrument/spec.py`); its format is in [`backend/instruments/README.md`](../backend/instruments/README.md).
+The microscope's only description, read-only, in `configs/<name>/microscope.yml`
+(`newswitch/instrument/spec.py`); its format is in [`configs/README.md`](../configs/README.md).
 `NEWSWITCH_CONFIG` names it (the file or its folder; the root `.env` and the Dockerfile default it to
-`instruments/fake-microscope/microscope.yml`); unset, or anything but a valid description, is a `SpecError`. There is no
+`configs/fake-microscope/microscope.yml`); unset, or anything but a valid description, is a `SpecError`. There is no
 other file: its `settings` section says how it runs. newswitch never writes it: what changes while it runs lives in the
 arkitekt states, and restarts from each variable's `initial`. It runs in both ways of serving (section 6.1), simulated or
 on real hardware.
@@ -815,9 +823,10 @@ on real hardware.
   delivers, and an acquisition only loops over the rest, so a detector that steps the stage itself
   takes a stack as one sweep (`DetectorManager.capture_stack`). Point scanners, light sheets and FLIM are built on
   this, in simulation only.
-- optismall works that out ahead of a run (`just predict`): it ray traces every combination of swaps with optiland,
-  nudges the variables for their roles and influences (section 1.1), names the channels, and writes it to
-  `predictions.yml` beside the description, under its design hash. A run reads it
+- optismall works that out ahead of a run (`just predict`): it ray traces every light path to each detector with
+  optiland, one per light and combination of swaps, nudges the variables for their roles and influences
+  (section 1.1), names the channels, and writes it to `predictions.yml` beside the description, by detector, under its
+  design hash. What each key means is in the file's header. A run reads it
   (`newswitch/instrument/predictions.py`) and refuses it when it is missing or stale, so a changed description takes
   `just predict` and a restart. `just check-instrument` compares what the design predicts, what the images measure and
   what was really there.

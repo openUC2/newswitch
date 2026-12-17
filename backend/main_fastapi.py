@@ -1,6 +1,6 @@
 """newswitch served by FastAPI, to the newswitch frontend (the steps: `main`).
 
-    NEWSWITCH_CONFIG=instruments/fake-microscope/microscope.yml just dev
+    NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just dev
     uv run uvicorn main_fastapi:create --factory --reload
 
 The agent (``app.py``) is the standard way to run newswitch; this serves the same microscope to the

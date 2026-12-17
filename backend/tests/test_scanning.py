@@ -26,7 +26,7 @@ from newswitch.states.autofocus import AutofocusState
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import RecordingStore
 
-INSTRUMENT = Path(__file__).parent.parent / "instruments" / "point-scanner"
+INSTRUMENT = Path(__file__).parents[2] / "configs" / "point-scanner"
 
 
 @pytest.fixture(scope="module")
@@ -108,7 +108,7 @@ def test_calibrating_on_scanned_images_finds_the_predicted_pixel(
 
 def test_a_thin_section_out_of_focus_blurs(instrument: spec.Instrument) -> None:
     """Geometrically, by the objective's NA, from its nearest part: FLIM scans such a section."""
-    section = spec.load(Path(__file__).parent.parent / "instruments" / "flim")
+    section = spec.load(Path(__file__).parents[2] / "configs" / "flim")
     table = compile_instrument(section)
     state = {**section.initial_state(), "laser_488.power": 1.0}
     focused = table.answer("spad", state)

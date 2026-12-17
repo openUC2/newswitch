@@ -3,7 +3,7 @@ name: newswitch
 services:
   backend:
     build:
-      # The root: the backend and optismall (its twin) beside it
+      # The root: the backend, and optismall (its twin) and the instruments (configs) beside it
       context: .
       dockerfile: backend/Dockerfile
     image: newswitch-backend:dev
@@ -16,6 +16,7 @@ services:
     volumes:
       - ./backend:/app
       - ./optismall:/optismall
+      - ./configs:/configs
       # Keeps the image's venv from being shadowed by the bind mount above
       - backend-venv:/app/.venv
     environment:
@@ -24,7 +25,7 @@ services:
       # port uvicorn actually binds has to be handed over explicitly.
       BACKEND_HOST: "0.0.0.0"
       BACKEND_PORT: "${BACKEND_PORT:-8099}"
-      NEWSWITCH_CONFIG: "${NEWSWITCH_CONFIG:-instruments/fake-microscope/microscope.yml}"
+      NEWSWITCH_CONFIG: "${NEWSWITCH_CONFIG:-configs/fake-microscope/microscope.yml}"
       # On its twin (optismall) unless told otherwise: a rig runs with main_fastapi:create.
       BACKEND_APP: "${BACKEND_APP:-optismall.simulate:create}"
       OPTISMALL_TWIN: "${OPTISMALL_TWIN:-everything}"

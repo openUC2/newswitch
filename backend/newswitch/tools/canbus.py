@@ -3,7 +3,7 @@
     just canbus                          # what changes: commands, answers, moves, state changes
     just canbus --all                    # every frame, the periodic ones that repeat too
     just canbus --node Z --node laser    # only these nodes (a name from the node map, or an id)
-    just canbus --channel can0 --config instruments/johannes-frame
+    just canbus --channel can0 --config configs/johannes-frame
 
 It only listens: it opens a socket of its own on the SocketCAN interface and sends nothing, so it
 runs beside the agent (the kernel hands every socket on the host the frames the others send). A
@@ -430,14 +430,14 @@ def _bus_state(channel: str) -> str:
 
 def _description(path: str | None) -> tuple[dict[str, object], str | None]:
     """The board options of the description at `path` (else ``NEWSWITCH_CONFIG``), and its name."""
-    from newswitch.settings import CONFIG_ENV_VAR
+    from newswitch.settings import CONFIG_ENV_VAR, description_path
 
     path = path or os.environ.get(CONFIG_ENV_VAR)
     if not path:
         return {}, None
     from newswitch.instrument import spec
 
-    instrument = spec.load(path)
+    instrument = spec.load(description_path(path))
     if instrument.hardware.board is None:
         return {}, instrument.name
     return dict(instrument.hardware.board.options), instrument.name

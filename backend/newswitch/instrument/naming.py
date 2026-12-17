@@ -2,8 +2,7 @@
 
 Each channel's name and description come with the predictions (`newswitch.instrument.predictions`:
 optismall names what a light path does by ``channel_names.yml``). Two channels named alike are set
-apart here, by what the predictions say sets them apart, in its order: the swaps that make each (as
-a run reads them), its detector, its source.
+apart here, by `APART_BY`, in its order.
 """
 
 from __future__ import annotations
@@ -13,12 +12,16 @@ from typing import Any
 
 from newswitch.instrument.predict import Channel
 
+#: What sets apart channels that would be named alike, in its order. The source last: two lights
+#: alike (a white LED and a white ring) are two channels, of two names.
+APART_BY = ("detector", "sample", "swaps", "source")
+
 
 def apart(
     named: Sequence[tuple[str, str]],
     channels: Sequence[Channel],
-    apart_by: Sequence[str],
     swap_label: Callable[[str, Any], str],
+    apart_by: Sequence[str] = APART_BY,
 ) -> list[tuple[str, str]]:
     """`named` (each of `channels`' name and description), names that would be alike made apart by
     what `apart_by` says, in its order, until they differ."""

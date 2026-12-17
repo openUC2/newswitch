@@ -137,15 +137,8 @@ def stage_of(
 
 
 def where(values: Values, detector: str) -> tuple[float, float, float]:
-    """Where `detector` looks: the sum of whatever moves it along each way.
+    """Where `detector` looks: what everything that moves it along each way adds up to.
 
     That holds however many things do: it says where the view is, and asks none of them to go.
     """
-    roles = values.roles
-    now = values.snapshot()
-    sample = values.instrument.seen_sample(detector, now)
-    return (
-        sum(float(now[move.name]) for move in roles.sideways(detector, "x", sample)),
-        sum(float(now[move.name]) for move in roles.sideways(detector, "y", sample)),
-        roles.plane_um(detector, now),
-    )
+    return values.roles.looks_at(detector, values.snapshot())

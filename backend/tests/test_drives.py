@@ -243,7 +243,7 @@ def test_a_wire_gives_a_camera_a_z_axis(tmp_path: Path) -> None:
 
 def test_a_color_camera_delivers_its_colors() -> None:
     """Already: an axis of its own."""
-    instrument = spec.load(Path(__file__).parent.parent / "instruments" / "rgb-camera")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "rgb-camera")
     assert [axis.name for axis in instrument.detector_axes("camera")] == ["c", "y", "x"]
 
 

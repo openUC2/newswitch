@@ -15,7 +15,7 @@ from newswitch.instrument import spec
 from newswitch.instrument.errors import SpecError
 from newswitch.reference import REFERENCE_INSTRUMENT
 
-FRAME = Path(__file__).parents[1] / "instruments" / "johannes-frame"
+FRAME = Path(__file__).parents[2] / "configs" / "johannes-frame"
 
 #: An SBS-footprint insert's slot, 12 cm up.
 SBS_SLOT = {

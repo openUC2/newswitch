@@ -29,7 +29,7 @@ from newswitch.instrument.spec import (
 from scipy import ndimage
 
 from optismall.compiler import compile_instrument
-from optismall.tracing import depth_of_field_um, gaussian
+from optismall.tracing import gaussian
 from optismall.twin import light
 from optismall.twin.truth import load_truth, optical_errors
 
@@ -497,7 +497,7 @@ class Simulator:
             lit = lit * np.exp(-2.0 * ((depth + sample_um - plane) / sheet["waist_um"]) ** 2)
         if self.instrument.scanner_of(detector) is not None:
             # A focused spot and what it passes back section the sample: nothing else is lit.
-            section = depth_of_field_um(self.instrument, detector, state)
+            section = self._table.depth_of_field_um(detector, state)
             lit = lit * np.exp(-2.0 * ((depth + sample_um + lens_um) / section) ** 2)
 
         pixel_um = math.hypot(to_sample[0, 0], to_sample[1, 0])

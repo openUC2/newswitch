@@ -1,7 +1,8 @@
 """What newswitch answers from: ``predictions.yml``, beside each instrument's description.
 
-`predict` traces a description (`optismall.compiler`), finds what each variable does (`roles`,
-`compiler.influences`) and names each channel (`naming`), into newswitch's `Predictions`. `write`
+`predict` traces every light path of a description and names its channel (`optismall.compiler`,
+`naming`), and finds what each variable does (`roles`, `compiler.influences`), into newswitch's
+`Predictions`. `write`
 puts that beside the description, `stale` says which of those files no longer say what tracing
 says (``just predict --check``: a committed file a design change left behind).
 """
@@ -20,8 +21,8 @@ from newswitch.instrument.predictions import Predictions, predictions_path
 from newswitch.instrument.spec import Instrument
 
 from optismall import __version__
+from optismall.comments import commented
 from optismall.compiler import compile_instrument, influences
-from optismall.naming import library_naming
 from optismall.roles import find_roles
 
 logger = logging.getLogger(__name__)
@@ -40,10 +41,9 @@ def predict(instrument: Instrument) -> Predictions:
         found = Predictions(
             design=design,
             generator=f"optismall {__version__}",
-            states=compile_instrument(instrument).states,
+            configurations=compile_instrument(instrument).configurations,
             influences=influences(instrument),
             roles=find_roles(instrument),
-            apart_by=tuple(library_naming().apart_by),
         )
         _predicted[design] = found
     return found
@@ -52,15 +52,8 @@ def predict(instrument: Instrument) -> Predictions:
 def write(instrument: Instrument) -> Path:
     """Trace `instrument`, and write what it does beside its description; where it went."""
     path = predictions_path(instrument)
-    path.write_text(_HEADER.format(name=instrument.name) + predict(instrument).dump())
+    path.write_text(commented(instrument, predict(instrument)))
     return path
-
-
-_HEADER = """\
-# What the optics of {name} do, as optismall traced them: newswitch answers from this, and traces
-# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
-# description, and commit both.
-"""
 
 
 def _agree(one: Any, other: Any, where: str) -> list[str]:  # noqa: ANN401 - YAML values

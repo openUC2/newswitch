@@ -1,7 +1,7 @@
 # Proposal: one DSN in, one `microscope.yml` out
 
 *2026-11-23, from bringing up `johannes-frame` (an openUC2 FRAME on a Pi). The reference for what a
-description is stays [`backend/instruments/README.md`](../backend/instruments/README.md).*
+description is stays [`configs/README.md`](../configs/README.md).*
 
 ## 1 · What we want
 
@@ -10,8 +10,8 @@ microscope. Generating from it gives exactly one `microscope.yml`, with the 3D m
 
 ```
 optikit generate johannes-frame.dsn
-  →  instruments/johannes-frame/microscope.yml     everything newswitch runs on
-  →  instruments/johannes-frame/models/*.glb       what the viewer draws (referenced from it)
+  →  configs/johannes-frame/microscope.yml     everything newswitch runs on
+  →  configs/johannes-frame/models/*.glb       what the viewer draws (referenced from it)
 ```
 
 - **One source:** every fact about the microscope is in the DSN. `microscope.yml` is generated and
@@ -144,7 +144,7 @@ Three reasons run through the table:
 
 How optikit gets there is up to optikit. What matters is the result: one `microscope.yml` in the
 format newswitch already reads (`newswitch/instrument/v0`, validated on load; the reference is
-[`backend/instruments/README.md`](../backend/instruments/README.md)). Quantities carry their units
+[`configs/README.md`](../configs/README.md)). Quantities carry their units
 (`488 nm`, `50 mW`); a bare number is refused where a quantity is meant. Abridged from
 `johannes-frame`:
 

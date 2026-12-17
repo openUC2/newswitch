@@ -2,11 +2,12 @@
 
 newswitch's optics and its digital twin, kept out of newswitch.
 
-newswitch runs a microscope from its description (`backend/instruments/<name>/microscope.yml`)
+newswitch runs a microscope from its description (`configs/<name>/microscope.yml`)
 and traces nothing. optismall does two things for it:
 
-- **Predicts** what the optics do. It traces every combination of swaps for each detector with
-  optiland, finds what each variable changes by nudging it, and names each channel. It writes the
+- **Predicts** what the optics do. It traces every light path to each detector with optiland: one
+  per light and combination of swaps, at the wavelength that light arrives at. It finds what each
+  variable changes by nudging it, and names each channel. It writes the
   result to `predictions.yml` beside the description, under the description's design hash.
   newswitch refuses to start without a fresh one.
 - **Pretends to be the microscope** (the twin). It renders what a detector sees of a simulated
@@ -51,10 +52,10 @@ calibration are named after its mode.
 | module | what it does |
 |---|---|
 | `tracing` | ray tracing (optiland) and spectral transfer: the only module that imports optiland |
-| `compiler` | every swap combination traced into a table (`Traced`), plus `influences` and `impacts` |
+| `compiler` | every light path traced into a `Configuration` (`Traced`), plus `influences` and `impacts` |
 | `roles` | what each variable does, found by nudging |
 | `naming`, `channel_names.yml` | channel names from what a light path does |
-| `predictions` | writes and checks `predictions.yml` |
+| `predictions`, `comments` | writes and checks `predictions.yml`, and what it says in words |
 | `twin/` | simulator, simulated detectors, virtual UC2 bus, the twin's drivers, `truth.yml`, `parts` |
 | `simulate` | newswitch's agent or FastAPI server on a twin |
 | `check` | the whole loop on one instrument, with images |

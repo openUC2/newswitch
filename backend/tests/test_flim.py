@@ -19,7 +19,7 @@ from newswitch.models.acquisition import AcquisitionChannel
 from tests.conftest import run_settings
 from tests.test_acquire import acquire, plan
 
-INSTRUMENT = Path(__file__).parent.parent / "instruments" / "flim"
+INSTRUMENT = Path(__file__).parents[2] / "configs" / "flim"
 
 
 @pytest.fixture(scope="module")

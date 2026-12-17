@@ -1,7 +1,7 @@
 """The whole loop: what the design predicts, what the images measure, and what was really there.
 
     just check-instrument fake-microscope      # at the repository root
-    uv run python -m optismall check instruments/fake-microscope   # in backend/
+    uv run python -m optismall check fake-microscope   # in backend/
 
 Images land in the instrument's ``out/``.
 """
@@ -16,6 +16,7 @@ import numpy as np
 from newswitch.calibration.affine import calibrate_pixel_to_stage, pixel_shift
 from newswitch.instrument.spec import load
 from newswitch.logging_setup import console, setup_logging
+from newswitch.settings import description_path
 from PIL import Image
 
 from optismall.compiler import compile_instrument, difference, impacts
@@ -89,12 +90,14 @@ def main(argv: list[str] | None = None) -> None:
     """Run the loop on the instrument the command line names."""
     setup_logging()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("instrument", type=Path, help="the instrument's folder")
-    instrument = load(parser.parse_args(argv).instrument)
+    parser.add_argument("instrument", help="a folder of configs, or a path")
+    instrument = load(description_path(parser.parse_args(argv).instrument))
     compiled = compile_instrument(instrument)
     out = instrument.folder / "out"
     report.info(
-        "=== %d combinations, %d detectors", len(compiled.states), len(instrument.detectors())
+        "=== %d configurations, %d detectors",
+        len(compiled.configurations),
+        len(instrument.detectors()),
     )
 
     _heading("=== What impacts what: calculated, nothing declared this")

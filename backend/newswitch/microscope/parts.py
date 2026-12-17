@@ -333,7 +333,7 @@ def build_microscope(
         source_state,
         build_drivers(instrument, next(iter(uc2), None), detector, parts),
         unwired=(parts.unwired if parts is not None and parts.unwired is not None else held),
-        roles=Roles(instrument, predictions.roles),
+        roles=Roles(instrument, predictions.roles, predictions.table(instrument)),
     )
 
     io_state = IOState()

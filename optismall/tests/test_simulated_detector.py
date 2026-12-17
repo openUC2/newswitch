@@ -21,14 +21,14 @@ from newswitch.protocols import DetectorManager
 from newswitch.protocols.detector import DetectorFrame
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.services.values import Values
-from newswitch.settings import BACKEND_DIR
+from newswitch.settings import CONFIGS_DIR
 from newswitch.states.detector import DetectorState
 
 from optismall.twin.detector import SimulatedDetectorManager
 from optismall.twin.parts import build_microscope
 from tests.conftest import RecordingBroadcaster, run_settings, wait_until
 
-FAKE = BACKEND_DIR / "instruments" / "fake-microscope"
+FAKE = CONFIGS_DIR / "fake-microscope"
 
 
 @pytest.fixture

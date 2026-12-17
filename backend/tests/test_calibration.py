@@ -16,7 +16,7 @@ from newswitch.microscope.parts import Microscope
 from newswitch.models.light_path import CalibratedLightPath, LightPathSnapshot
 from tests.conftest import run_settings
 
-TWO_CAMERAS = Path(__file__).parent.parent / "instruments" / "dual-camera"
+TWO_CAMERAS = Path(__file__).parents[2] / "configs" / "dual-camera"
 
 
 def test_calibration_measures_the_pixel_scale(microscope: Microscope) -> None:

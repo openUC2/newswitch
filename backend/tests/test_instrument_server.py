@@ -18,11 +18,11 @@ from newswitch.infra.ui import UI_TOLERATED
 from newswitch.instrument import spec
 from newswitch.microscope.parts import Microscope
 from newswitch.models.devices import AxisWindow
-from newswitch.settings import Settings, load_devices, load_settings
+from newswitch.settings import CONFIGS_DIR, Settings, load_devices, load_settings
 from tests.conftest import run_settings
 
 BACKEND = Path(__file__).parent.parent
-INSTRUMENT = BACKEND / "instruments" / "fake-microscope"
+INSTRUMENT = CONFIGS_DIR / "fake-microscope"
 
 
 @pytest.fixture
@@ -368,7 +368,7 @@ def test_an_uncalibrated_image_is_placed_by_what_the_design_predicts(
 
 @pytest.mark.parametrize(
     "folder",
-    sorted(path.parent for path in (BACKEND / "instruments").glob("*/microscope.yml")),
+    sorted(path.parent for path in CONFIGS_DIR.glob("*/microscope.yml")),
     ids=lambda path: path.name,
 )
 def test_every_instruments_bloks_can_be_served(folder: Path) -> None:
@@ -384,7 +384,7 @@ def test_every_instruments_bloks_can_be_served(folder: Path) -> None:
 
 def edited_light_sheet(tmp_path: Path, old: str, new: str) -> Path:
     """The light-sheet's description with `old` written as `new`."""
-    description = (BACKEND / "instruments" / "light-sheet" / spec.DESCRIPTION).read_text()
+    description = (CONFIGS_DIR / "light-sheet" / spec.DESCRIPTION).read_text()
     assert old in description
     path = tmp_path / spec.DESCRIPTION
     path.write_text(description.replace(old, new))
@@ -409,7 +409,7 @@ def test_a_loop_without_a_key_stops_the_start(tmp_path: Path) -> None:
 
 def test_the_light_sheet_has_its_own_views() -> None:
     """Its sheet first, then a stack and the stage; none of them a generic one."""
-    ui = spec.load(BACKEND / "instruments" / "light-sheet").ui
+    ui = spec.load(CONFIGS_DIR / "light-sheet").ui
     assert ui is not None
     assert list(ui.bloks) == ["view-sheet", "view-stack", "view-stage"]
     assert ui.bloks["view-sheet"].default
@@ -420,7 +420,7 @@ def test_the_light_sheet_has_its_own_views() -> None:
 
 def test_the_point_scanner_has_its_own_views() -> None:
     """The scan first, then a stack and the stage; none of them a generic one."""
-    ui = spec.load(BACKEND / "instruments" / "point-scanner").ui
+    ui = spec.load(CONFIGS_DIR / "point-scanner").ui
     assert ui is not None
     assert list(ui.bloks) == ["view-scan", "view-stack", "view-stage"]
     assert ui.bloks["view-scan"].default

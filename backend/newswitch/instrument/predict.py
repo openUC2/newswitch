@@ -1,19 +1,102 @@
 """What a detector will see, from what optismall predicted (`newswitch.instrument.predictions`).
 
-`assemble` turns what the tracer found, and the current values, into an `Answer`: where a pixel
-looks, how sharp it is, what colour, and how much light. Nothing here traces.
+A detector has a `Configuration` for every light that makes a channel there, under every
+combination of slots: which micrometre of the stage each pixel sees, where each axis takes that, how
+sharp it is and how much light there is, all at the wavelength that light arrives at. `Compiled`
+picks the one that holds, applies what has moved since, and `assemble` makes an `Answer` of it.
+Nothing here traces.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any
 
-import numpy as np
-
 from newswitch.instrument.spec import Instrument
+
+#: A pixel on the stage, in micrometres per pixel: a row for x and one for y, a column for each of
+#: the detector's own x and y. Its signs say how the image is mirrored and turned.
+Linear = tuple[tuple[float, float], tuple[float, float]]
+
+
+@dataclass(frozen=True)
+class Focus:
+    """How sharp a detector sees what one light makes it see; blur as it is on the sensor."""
+
+    na_on_sensor: float  # the objective's NA, divided by the magnification
+    depth_of_field_um: float  # on the sample: wavelength x index / NA^2
+    spot_um: float  # rms blur of what is in focus, without diffraction
+    blur_um_per_um: tuple[
+        float, float
+    ]  # what each um out of focus adds: away from the lens, nearer
+
+
+@dataclass(frozen=True)
+class Configuration:
+    """One light path to a detector: one light, under one setting of every swap, and everything the
+    optics do for it, traced at the wavelength it arrives at."""
+
+    detector: str
+    light: str | None  # the source; None where none makes a channel here
+    slots: Mapping[str, int]  # what every swap is set to
+    sample: str
+    pixel_to_stage: tuple[tuple[float, float, float], tuple[float, float, float]]
+    """Where a pixel is on the stage, in micrometres: a row for x and one for y, over the detector's
+    (x, y, 1). Pixels are unbinned and count from 0, and everything is where it starts."""
+    axes: Mapping[str, tuple[float, float, float]]
+    """By each move that changes it: how far what is seen goes along the stage's x, y and the optical
+    axis, per micrometre it moves."""
+    focus: Focus
+    channel: str = ""  # what it is called
+    description: str = ""
+    kind: str = ""  # direct (sent straight back or through) or emitted
+    dyes: tuple[str, ...] = ()
+    band_nm: float | None = None  # the mean wavelength arriving
+    pixel_to_stage_per_um: Mapping[str, Linear] = field(default_factory=dict)
+    """By each move that changes how large a pixel is: what it adds to `pixel_to_stage`'s first two
+    columns, per micrometre."""
+    corner_light: float = 1.0  # rays getting through at the sensor's corner, against its middle
+    distortion_percent: float = 0.0  # at the corner
+    signal: Mapping[str, Any] = field(default_factory=dict)
+    """``electrons_per_mw_ms`` on the reference sample (``total``, and by color), and what of the
+    sample the light lands on: ``field_um``, ``spot`` or ``sheet``."""
+
+    @property
+    def linear(self) -> Linear:
+        """`pixel_to_stage` without its offset."""
+        (xx, xy, _), (yx, yy, _) = self.pixel_to_stage
+        return ((xx, xy), (yx, yy))
+
+    @property
+    def coupling(self) -> dict[str, Any]:
+        """What its light makes arrive, as `assemble` takes it."""
+        electrons = dict(self.signal["electrons_per_mw_ms"])
+        found = {
+            "electrons_per_mw_ms": electrons.pop("total"),
+            "band_mean_nm": self.band_nm,
+            "direct_share": 1.0 if self.kind == "direct" else 0.0,
+            **{
+                key: self.signal[key] for key in ("field_um", "spot", "sheet") if key in self.signal
+            },
+        }
+        return {**found, "colors": electrons} if electrons else found
+
+
+@dataclass(frozen=True)
+class Image:
+    """What the optics make of the sample at a detector, with everything where it is now."""
+
+    linear: Linear  # unbinned
+    centre: tuple[float, float]  # where the middle of the sensor looks, in stage micrometres
+    na_on_sensor: float
+    spot_um: float  # rms blur now, on the sensor
+    in_focus_um: float  # the same, of what is in focus
+    blur_um_per_um: tuple[float, float] = (0.0, 0.0)
+    corner_light: float = 1.0
+    distortion_percent: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -61,7 +144,7 @@ class Channel:
     sample: str  # what it is of
     swaps: Mapping[str, Any]  # the slots that make it: set elsewhere, it is another, or none
     field_um: tuple[float, float]  # what the detector sees of the sample, width and height
-    kind: str = ""  # direct (sent straight back or through) or emitted (`compiler.reach`)
+    kind: str = ""  # direct (sent straight back or through) or emitted (`Configuration.kind`)
 
 
 @dataclass(frozen=True)
@@ -100,21 +183,6 @@ def _in_the_sheet(
     return math.exp(-2.0 * ((lit - plane) / arriving["sheet"]["waist_um"]) ** 2)
 
 
-def _mounted(
-    element: Any,  # noqa: ANN401 - a detector's element
-    pixel_x: float,
-    pixel_y: float,
-) -> tuple[tuple[float, float], tuple[float, float]]:
-    """A pixel on the sample, as the way a sensor is mounted turns and mirrors it."""
-    pixel_x *= -1.0 if getattr(element, "flip", None) == "x" else 1.0
-    pixel_y *= -1.0 if getattr(element, "flip", None) == "y" else 1.0
-    rotation = getattr(element, "rotation", None)
-    if not rotation:
-        return ((pixel_x, 0.0), (0.0, pixel_y))
-    cos, sin = math.cos(math.radians(rotation)), math.sin(math.radians(rotation))
-    return ((cos * pixel_x, -sin * pixel_y), (sin * pixel_x, cos * pixel_y))
-
-
 def _share(
     arriving: Mapping[str, Any], area: float, across_x: float, across_y: float, pixels: int
 ) -> float:
@@ -131,42 +199,47 @@ def _share(
     return 1.0 / pixels
 
 
+def live_light(
+    instrument: Instrument,
+    detector: str,
+    state: Mapping[str, Any],
+    coupling: Mapping[str, Mapping[str, Any]],
+    linear: Linear,
+) -> str | None:
+    """Which of the lights in `coupling` `detector`'s image is of under `state`: the one that is on;
+    of several, the one that makes the most of it; with none on, the first."""
+    *_, axis_y, axis_x = instrument.detector_axes(detector)
+    (xx, xy), (yx, yy) = linear
+    across = math.hypot(xx, yx), math.hypot(xy, yy)
+    made = {
+        light: float(state.get(f"{light}.power", instrument.cubes[light].element.max_power))
+        * arriving["electrons_per_mw_ms"]
+        * _share(arriving, across[0] * across[1], *across, axis_x.size * axis_y.size)
+        for light, arriving in coupling.items()
+    }
+    return max(made, key=lambda light: made[light], default=None)
+
+
 def assemble(
     instrument: Instrument,
     detector: str,
     state: Mapping[str, Any],
-    imaging: Mapping[str, float],
+    image: Image,
     coupling: Mapping[str, Mapping[str, Any]],
     depth_um: float | None = None,
 ) -> Answer:
-    """An `Answer` from what the tracer found and the current values: the light from `coupling`,
-    for a sample `depth_um` deep (default: as its holder states)."""
+    """An `Answer` from what the optics do and the current values: the light from `coupling`, for a
+    sample `depth_um` deep (default: as its holder states)."""
     *_, axis_y, axis_x = instrument.detector_axes(detector)
     binning = state.get(f"{detector}.binning", 1)
-    flip = -1.0 if imaging["reflections"] % 2 else 1.0
-    magnification = imaging["magnification"]
-    pixel_x = axis_x.step * binning / (magnification * flip)
-    pixel_y = axis_y.step * binning / magnification
+    (xx, xy), (yx, yy) = image.linear
+    # How large a pixel is on the sample, before any binning: what binning does is the readout's.
+    across_x, across_y = math.hypot(xx, yx), math.hypot(xy, yy)
     width, height = axis_x.size // binning, axis_y.size // binning
-
     sample = instrument.seen_sample(detector, state)
-    stage = instrument.cubes[sample]
-    centre = [0.0, 0.0]
-    for variable in stage.variables.values():
-        if variable.verb == "moves" and variable.along in ("x", "y"):
-            centre["xy".index(variable.along)] = float(state[variable.name])
-    # Where the optics send the image on the sensor: the pixel in its middle looks that far aside.
-    mounted = _mounted(instrument.cubes[detector].element, pixel_x, pixel_y)
-    aside = (
-        imaging.get("shift_x_um", 0.0) / (axis_x.step * binning),
-        imaging.get("shift_y_um", 0.0) / (axis_y.step * binning),
-    )
-    for row in (0, 1):
-        centre[row] -= mounted[row][0] * aside[0] + mounted[row][1] * aside[1]
 
     readout = instrument.cubes[detector].element.readout
-    # The pixel a sample point falls on, before any binning: what binning does is the readout's.
-    pixel_area = abs(pixel_x * pixel_y) / binning**2
+    pixel_area = across_x * across_y
     pixels = axis_x.size * axis_y.size
     binned = binning**2 if readout.binning == "sum" else 1.0
     gain = 10.0 ** (float(state.get(f"{detector}.gain", 0.0)) / 20.0)
@@ -179,7 +252,7 @@ def assemble(
             float(state.get(f"{source}.power", instrument.cubes[source].element.max_power))
             * per_mw_ms
             * exposure
-            * _share(arriving, pixel_area, abs(pixel_x) / binning, abs(pixel_y) / binning, pixels)
+            * _share(arriving, pixel_area, across_x, across_y, pixels)
             * _in_the_sheet(instrument, state, arriving, sample, depth_um)
             * binned
         )
@@ -200,26 +273,23 @@ def assemble(
     total = sum(electrons_by_source.values())
     band = weighted / total if total > 1e-9 else None
 
-    numerical_aperture = imaging["numerical_aperture"]
-    airy_um = 0.61 * (band or 550.0) / 1000.0 / numerical_aperture
+    airy_um = 0.61 * (band or 550.0) / 1000.0 / image.na_on_sensor
     # An Airy disc's rms is about a third of its radius; the geometric spot adds to it.
-    spot_um = math.hypot(imaging["spot_center_um"], airy_um / 3.0)
-    in_focus_um = math.hypot(imaging.get("in_focus_um", imaging["spot_center_um"]), airy_um / 3.0)
+    spot_um = math.hypot(image.spot_um, airy_um / 3.0)
+    in_focus_um = math.hypot(image.in_focus_um, airy_um / 3.0)
+    pixel_on_sensor = axis_x.step * binning
     return Answer(
         detector=detector,
-        pixel_to_stage=mounted,
-        centre=(centre[0], centre[1]),
+        pixel_to_stage=((xx * binning, xy * binning), (yx * binning, yy * binning)),
+        centre=image.centre,
         size=(width, height),
-        field_of_view_um=(abs(pixel_x) * width, abs(pixel_y) * height),
-        spot_px=spot_um / (axis_x.step * binning),
-        in_focus_px=in_focus_um / (axis_x.step * binning),
-        blur_px_per_um=imaging.get("blur_um_per_um", 0.0) / (axis_x.step * binning),
-        blur_px_per_um_nearer=imaging.get(
-            "blur_um_per_um_nearer", imaging.get("blur_um_per_um", 0.0)
-        )
-        / (axis_x.step * binning),
-        relative_illumination=imaging["relative_illumination"],
-        distortion_percent=imaging["distortion_percent"],
+        field_of_view_um=(across_x * binning * width, across_y * binning * height),
+        spot_px=spot_um / pixel_on_sensor,
+        in_focus_px=in_focus_um / pixel_on_sensor,
+        blur_px_per_um=image.blur_um_per_um[0] / pixel_on_sensor,
+        blur_px_per_um_nearer=image.blur_um_per_um[1] / pixel_on_sensor,
+        relative_illumination=image.corner_light,
+        distortion_percent=image.distortion_percent,
         band_nm=band,
         light=total * counts_per_electron,
         read_noise_counts=readout.read_noise * counts_per_electron,
@@ -239,27 +309,58 @@ def assemble(
 
 @dataclass(frozen=True)
 class Compiled:
-    """What was predicted for every combination of swaps (`predictions.Predictions.states`):
-    whatever is on the samples, the light on the reference sample's (a simulator passes what its
-    sample does, with `answer`'s ``coupling``)."""
+    """Every `Configuration` that was predicted: whatever is on the samples, the light on the
+    reference sample's (a simulator passes what its sample does, with `answer`'s ``coupling``)."""
 
     instrument: Instrument
-    states: Mapping[str, Mapping[str, Any]]
+    configurations: tuple[Configuration, ...]
     _rows: list[ChannelRow] = field(default_factory=list, compare=False, repr=False)
+
+    @cached_property
+    def _by_slots(self) -> Mapping[tuple[str, str], Mapping[str | None, Configuration]]:
+        """By detector and combination of slots (`state_key`), then by light."""
+        found: dict[tuple[str, str], dict[str | None, Configuration]] = {}
+        for one in self.configurations:
+            key = (one.detector, state_key(self.instrument, one.slots))
+            found.setdefault(key, {})[one.light] = one
+        return found
+
+    def lights(self, detector: str, state: Mapping[str, Any]) -> Mapping[str | None, Configuration]:
+        """`detector`'s configurations under the slots of `state`, by light.
+
+        Raises:
+            Dark: The switches send no light to it under `state`.
+        """
+        found = self._by_slots.get((detector, state_key(self.instrument, state)))
+        if found is None:
+            raise self.instrument.dark(detector, state)
+        return found
+
+    def configuration(
+        self, detector: str, state: Mapping[str, Any], light: str | None = None
+    ) -> Configuration:
+        """What holds for `detector` under `state`: of `light`, or else of what is on (`live_light`).
+
+        Raises:
+            Dark: The switches send no light to it under `state`.
+        """
+        found = self.lights(detector, state)
+        if light not in found or light is None:
+            coupling = {name: one.coupling for name, one in found.items() if name is not None}
+            first = next(iter(found.values()))
+            light = live_light(self.instrument, detector, state, coupling, first.linear)
+        return found[light]
 
     def _reaching(self, state: Mapping[str, Any]) -> dict[tuple[str, str], tuple[Any, ...]]:
         """Which source makes a channel at which detector under `state`: of which sample, of
-        which kind and dyes, in which band (`compiler.reach`)."""
-        found = {}
-        for detector, entry in self.states[state_key(self.instrument, state)].items():
-            for source, reach in entry["reach"].items():
-                found[source, detector] = (
-                    self.instrument.seen_sample(detector, state),
-                    reach["kind"],
-                    tuple(reach["dyes"]),
-                    float(reach["band_nm"]),
-                )
-        return found
+        which kind and dyes, in which band."""
+        key = state_key(self.instrument, state)
+        return {
+            (light, detector): (one.sample, one.kind, one.dyes, one.band_nm)
+            for detector in self.instrument.detectors()
+            for light, one in self._by_slots.get((detector, key), {}).items()
+            if light is not None
+        }
 
     def channel_rows(self, state: Mapping[str, Any]) -> list[ChannelRow]:
         """Every channel, whatever the swaps say (and whatever `state` sets: the rest).
@@ -345,14 +446,17 @@ class Compiled:
             if self.instrument.sample_of(row.detector, under) != row.sample:
                 continue
             element = self.instrument.cubes[row.source].element_at(under)
-            answer = self.answer(row.detector, {**under, f"{row.source}.power": element.max_power})
-            reach = self.states[state_key(self.instrument, under)][row.detector]["reach"]
+            answer = self.answer(
+                row.detector,
+                {**under, f"{row.source}.power": element.max_power},
+                light=row.source,
+            )
             found.append(
                 Channel(
                     row.source,
                     row.detector,
                     answer.electrons_by_source.get(row.source, 0.0),
-                    reach[row.source]["band_nm"],
+                    self.configuration(row.detector, under, row.source).band_nm,
                     row.sample,
                     way,
                     answer.field_of_view_um,
@@ -361,66 +465,110 @@ class Compiled:
             )
         return found
 
-    def entry(self, detector: str, state: Mapping[str, Any]) -> Mapping[str, Any]:
-        """What was predicted for `detector` under the swaps of `state`.
+    def depth_of_field_um(
+        self, detector: str, state: Mapping[str, Any], light: str | None = None
+    ) -> float:
+        """How deep what `detector` sees sharply under `state` is, in `light` or what is on:
+        wavelength x index / NA^2."""
+        return self.configuration(detector, state, light).focus.depth_of_field_um
 
-        Raises:
-            Dark: The switches send no light to it under `state`.
-        """
-        entry = self.states[state_key(self.instrument, state)].get(detector)
-        if entry is None:
-            raise self.instrument.dark(detector, state)
-        return entry
+    def _moved(self, name: str, state: Mapping[str, Any]) -> float:
+        """How far the move `name` is from where it starts."""
+        return float(state[name]) - float(self.instrument.variables[name].initial)
 
-    def depth_of_field_um(self, detector: str, state: Mapping[str, Any]) -> float:
-        """How deep what `detector` sees sharply under `state` is: wavelength x index / NA^2."""
-        return float(self.entry(detector, state)["depth_of_field_um"])
+    def _image(self, found: Configuration, state: Mapping[str, Any]) -> Image:
+        """`found`, in focus, with what has moved since applied: each move by what it was found to
+        do per micrometre, added up."""
+        *_, axis_y, axis_x = self.instrument.detector_axes(found.detector)
+        middle = ((axis_x.size - 1) / 2.0, (axis_y.size - 1) / 2.0)
+        centre = [
+            row[0] * middle[0]
+            + row[1] * middle[1]
+            + row[2]
+            + sum(rates[way] * self._moved(name, state) for name, rates in found.axes.items())
+            for way, row in enumerate(found.pixel_to_stage)
+        ]
+        linear = [list(row) for row in found.linear]
+        for name, per_um in found.pixel_to_stage_per_um.items():
+            for row, added in zip(linear, per_um):
+                for column in (0, 1):
+                    row[column] += added[column] * self._moved(name, state)
+        (xx, xy), (yx, yy) = linear
+        return Image(
+            linear=((xx, xy), (yx, yy)),
+            # To a picometre: past what the file's numbers are written to, 0 is 0.
+            centre=(round(centre[0], 6), round(centre[1], 6)),
+            na_on_sensor=found.focus.na_on_sensor,
+            spot_um=found.focus.spot_um,
+            in_focus_um=found.focus.spot_um,
+            blur_um_per_um=found.focus.blur_um_per_um,
+            corner_light=found.corner_light,
+            distortion_percent=found.distortion_percent,
+        )
 
-    def _moved(self, detector: str, state: Mapping[str, Any]) -> dict[str, float]:
-        """What the tracer found for `detector` under the swaps of `state`, with what has moved
-        since applied: each move through what the compiler measured it to do, added up."""
-        entry = self.entry(detector, state)
-        imaging = dict(entry["imaging"])
-        for name, per_um in entry["moves"].items():
-            moved = float(state[name]) - float(self.instrument.variables[name].initial)
-            for what in ("magnification", "focus_um", "shift_x_um", "shift_y_um"):
-                imaging[what] += per_um[f"{what}_per_um"] * moved
-        return imaging
+    def _focus_um(self, found: Configuration, state: Mapping[str, Any]) -> float:
+        others = {
+            move.name
+            for move in (
+                *self.instrument.sample_moves(found.sample),
+                *self.instrument.sheet_moves(found.sample),
+            )
+        }
+        return sum(
+            rates[2] * self._moved(name, state)
+            for name, rates in found.axes.items()
+            if name not in others
+        )
 
     def focus_um(self, detector: str, state: Mapping[str, Any]) -> float:
         """How far the optics have taken `detector`'s focus from where the sample starts, towards
         the lens: whatever moved it, a lens or the camera."""
-        return self._moved(detector, state)["focus_um"]
+        return self._focus_um(self.configuration(detector, state), state)
+
+    def looks_at(self, detector: str, state: Mapping[str, Any]) -> tuple[float, float, float]:
+        """Where `detector` looks under `state`, in its stage's micrometres: the middle of its
+        sensor along x and y, and the plane it sees along the optical axis, whatever took it there.
+
+        A light sheet's move counts the other way: moving the light is moving the sample the other
+        way, so a plane has one z whichever went there.
+        """
+        found = self.configuration(detector, state)
+        x, y = self._image(found, state).centre
+        return x, y, sum(rates[2] * float(state[name]) for name, rates in found.axes.items())
 
     def answer(
         self,
         detector: str,
         state: Mapping[str, Any],
         *,
+        light: str | None = None,
         coupling: Mapping[str, Mapping[str, Any]] | None = None,
         depth_um: float | None = None,
     ) -> Answer:
-        """What `detector` sees under `state`, from the table: tracing nothing.
+        """What `detector` sees under `state`, in `light` or what is on, from the table: tracing
+        nothing.
 
-        Moves of the optics are not in the table as such: each is applied through the sensitivities
-        the compiler measured around the combination of swaps. Where focus is adds up with its
-        sign, so one move can undo what another did.
+        Where focus is adds up with its sign, so one move can undo what another did.
 
         The light is the reference sample's, of a sample as deep as its holder says; a simulator
         passes what each source makes arrive on its sample (`coupling`) and how deep it is.
         """
-        imaging = self._moved(detector, state)
-        entry = self.states[state_key(self.instrument, state)][detector]
-        focus = entry["focus"]
-        on = self.instrument.seen_sample(detector, state)
+        found = self.configuration(detector, state, light)
+        image = self._image(found, state)
+        focus_um = self._focus_um(found, state)
         defocus_um = (
-            self.instrument.lit_um(state, imaging["focus_um"], sample=on, depth_um=depth_um)
-            + imaging["focus_um"]
+            self.instrument.lit_um(state, focus_um, sample=found.sample, depth_um=depth_um)
+            + focus_um
         )
-        imaging["in_focus_um"] = focus["in_focus_um"]
-        imaging["blur_um_per_um"] = focus["blur_um_per_um"]
-        imaging["blur_um_per_um_nearer"] = focus["blur_um_per_um_nearer"]
-        per_um = focus["blur_um_per_um" if defocus_um >= 0.0 else "blur_um_per_um_nearer"]
-        imaging["spot_center_um"] = float(np.hypot(focus["in_focus_um"], per_um * defocus_um))
-        found = entry["coupling"] if coupling is None else coupling
-        return assemble(self.instrument, detector, state, imaging, found, depth_um)
+        away, nearer = found.focus.blur_um_per_um
+        blur_um = (away if defocus_um >= 0.0 else nearer) * defocus_um
+        image = replace(image, spot_um=math.hypot(found.focus.spot_um, blur_um))
+        if coupling is None:
+            coupling = self._coupling(self.lights(detector, state).values())
+        return assemble(self.instrument, detector, state, image, coupling, depth_um)
+
+    def _coupling(self, found: Iterable[Configuration]) -> dict[str, Mapping[str, Any]]:
+        """What every source makes arrive: nothing, for one that makes no channel."""
+        made = {one.light: one.coupling for one in found if one.light is not None}
+        none = {"electrons_per_mw_ms": 0.0, "band_mean_nm": None, "direct_share": 0.0}
+        return {source: made.get(source, none) for source in self.instrument.sources()}

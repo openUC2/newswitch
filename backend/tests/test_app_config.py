@@ -10,9 +10,16 @@ import pytest
 import yaml
 
 from newswitch.instrument import spec
-from newswitch.settings import BACKEND_DIR, CONFIG_ENV_VAR, load_devices, load_settings
+from newswitch.settings import (
+    BACKEND_DIR,
+    CONFIGS_DIR,
+    CONFIG_ENV_VAR,
+    description_path,
+    load_devices,
+    load_settings,
+)
 
-FAKE = BACKEND_DIR / "instruments" / "fake-microscope"
+FAKE = CONFIGS_DIR / "fake-microscope"
 
 
 def edited(tmp_path: Path, **changes: Any) -> Path:  # noqa: ANN401
@@ -41,13 +48,23 @@ def test_they_come_from_the_description() -> None:
 
 
 def test_the_environment_names_the_instrument(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Relative to backend/, whatever the working directory."""
-    monkeypatch.setenv(CONFIG_ENV_VAR, "instruments/cam-test/microscope.yml")
+    """From the repository's root, whatever the working directory."""
+    monkeypatch.setenv(CONFIG_ENV_VAR, "configs/cam-test/microscope.yml")
     monkeypatch.chdir("/")
     settings = load_settings()
-    assert settings.instrument == BACKEND_DIR / "instruments" / "cam-test" / "microscope.yml"
+    assert settings.instrument == CONFIGS_DIR / "cam-test" / "microscope.yml"
     instrument = load_devices(settings)
     assert instrument is not None and instrument.name == "cam-test"
+
+
+@pytest.mark.parametrize("named", ["cam-test", "configs/cam-test", "../configs/cam-test"])
+def test_an_instrument_is_found_by_name_or_path_from_anywhere(
+    named: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whatever folder newswitch is started in."""
+    monkeypatch.chdir(tmp_path)
+    assert description_path(named).resolve() == CONFIGS_DIR / "cam-test"
+    assert load_devices(load_settings(named)).name == "cam-test"
 
 
 def test_without_a_name_it_does_not_start(monkeypatch: pytest.MonkeyPatch) -> None:

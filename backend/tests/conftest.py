@@ -44,7 +44,7 @@ from newswitch.settings import Settings
 
 #: The smallest microscope: one simulated camera, nothing else. For tests that need a run of some
 #: instrument, and nothing of it in particular (auth, accounts, routes).
-CAM_TEST = Path(__file__).parent.parent / "instruments" / "cam-test"
+CAM_TEST = Path(__file__).parents[2] / "configs" / "cam-test"
 
 
 @pytest.fixture(autouse=True)
@@ -53,7 +53,7 @@ def views_beside_copies(tmp_path: Path) -> None:
     for folder in (tmp_path, tmp_path.parent):
         link = folder / "views"
         if not link.exists():
-            link.symlink_to(Path(__file__).parent.parent / "instruments" / "views")
+            link.symlink_to(Path(__file__).parents[2] / "configs" / "views")
 
 
 @pytest.fixture(autouse=True)

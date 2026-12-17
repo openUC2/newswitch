@@ -22,7 +22,7 @@ from typing import Any, Literal
 import numpy as np
 import yaml
 from newswitch.instrument.hardware import STRICT
-from newswitch.instrument.naming import apart
+from newswitch.instrument.naming import APART_BY, apart
 from newswitch.instrument.predict import Channel
 from newswitch.instrument.spec import Fraction, Instrument, Nanometres, Scanner, Sensor, Source
 from pydantic import TypeAdapter
@@ -63,9 +63,6 @@ class Dye:
     emission: tuple[Nanometres, Nanometres]
 
 
-Part = Literal["detector", "sample", "swaps", "source"]
-
-
 @dataclass(frozen=True, config=STRICT)
 class Naming:
     """How channels are named: the whole of `channel_names.yml`."""
@@ -77,7 +74,6 @@ class Naming:
     rules: tuple[Rule, ...]
     dyes: tuple[Dye, ...]
     dye_otherwise: str
-    apart_by: tuple[Part, ...]
     describe: str
     round_to: Nanometres = 1.0  # what a band's numbers are rounded to
 
@@ -292,13 +288,14 @@ def channel_names(
     state: Mapping[str, Any],
     swap_label: Callable[[str, Any], str],
     naming: Naming | None = None,
+    apart_by: Sequence[str] = APART_BY,
 ) -> list[tuple[str, str]]:
-    """Each channel's name and description; names that would be alike made apart by what
-    `naming.apart_by` says, in its order, until they differ (as a run does: `naming.apart`)."""
+    """Each channel's name and description; names that would be alike made apart by `apart_by`, in
+    its order, until they differ (as a run does: `newswitch.instrument.naming.apart`)."""
     rules = naming or library_naming()
     return apart(
         [named(instrument, channel, state, rules) for channel in channels],
         channels,
-        rules.apart_by,
         swap_label,
+        apart_by,
     )
