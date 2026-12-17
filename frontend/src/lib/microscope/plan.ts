@@ -281,6 +281,7 @@ export const buildPlan = (
     every_s:
       choices.time.kind === "lapse" ? Math.max(0, choices.time.every_s) : 0,
     order: "SEQUENTIAL",
+    pyramid: false,
     m_hooks: [],
     t_hooks: [],
     p_hooks: choices.refocus

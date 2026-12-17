@@ -29,13 +29,21 @@ type ValueKind =
   | "CALLBACK"
   | "ASSET";
 
+/** What a value is: its kind, and what the kind needs (`arkitekt_spec`'s `CatalogPort`). */
+export type UiCatalogPort = {
+  kind: Exclude<ValueKind, "ANY"> | "ENUM";
+  /** For an `ENUM`, the closed set of values it takes. */
+  choices?: { value: string }[];
+  /** For a `LIST` or `DICT`, its items, keyed `...`; without a kind, any value. */
+  children?: { key: string }[];
+};
+
 export type UiCatalogField = {
   key: string;
-  kind: ValueKind;
+  /** Null takes any value. */
+  port: UiCatalogPort | null;
   required: boolean;
   description: string | null;
-  /** For a `STRING` prop, the closed set of literals it takes. */
-  values?: string[];
 };
 
 export type UiCatalogComponent = {
@@ -54,7 +62,7 @@ export type UiCatalogOperation = {
   name: string;
   description: string;
   arguments: UiCatalogField[];
-  returns: ValueKind;
+  returns: UiCatalogPort | null;
 };
 
 export type UiCatalogJson = {
@@ -145,14 +153,27 @@ export const zodToCatalogKind = (schema: z.ZodType): ValueKind => {
   }
 };
 
-const field = (key: string, schema: z.ZodType): UiCatalogField => {
-  const values = zodEnumValues(schema);
+const portOf = (kind: ValueKind): UiCatalogPort | null => {
+  if (kind === "ANY") return null;
+  if (kind === "LIST" || kind === "DICT") {
+    return { kind, children: [{ key: "..." }] };
+  }
+  return { kind };
+};
+
+const field = (
+  key: string,
+  schema: z.ZodType,
+  kind?: ValueKind,
+): UiCatalogField => {
+  const values = kind ? null : zodEnumValues(schema);
   return {
     key,
-    kind: zodToCatalogKind(schema),
+    port: values
+      ? { kind: "ENUM", choices: values.map((value) => ({ value })) }
+      : portOf(kind ?? zodToCatalogKind(schema)),
     required: !schema.safeParse(undefined).success,
     description: schema.description ?? null,
-    ...(values ? { values } : {}),
   };
 };
 
@@ -172,10 +193,9 @@ export const toUiCatalogComponent = (
 ): UiCatalogComponent => {
   const shape = shapeOf(definition.schema);
   const placement = definition.placement ?? {};
-  const props = Object.entries(shape).map(([key, schema]) => {
-    const kind = definition.propKinds?.[key];
-    return kind ? { ...field(key, schema), kind } : field(key, schema);
-  });
+  const props = Object.entries(shape).map(([key, schema]) =>
+    field(key, schema, definition.propKinds?.[key]),
+  );
 
   return {
     name: definition.name,

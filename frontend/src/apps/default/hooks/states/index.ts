@@ -232,5 +232,5 @@ export type GlobalStateShape = {
 
 export const globalStateKeys = Object.values(globalStateDefinition).map(
   (definition) => definition.key,
-) as GlobalStateKey[];
+);
 export const globalStateDefintiion = globalStateDefinition;

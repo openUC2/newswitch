@@ -301,6 +301,7 @@ export function DetailedPlan({ initial }: { initial?: DetailedStart }) {
           times,
           every_s: every,
           order: "SEQUENTIAL",
+          pyramid: false,
           m_hooks: [],
           t_hooks: [],
           p_hooks: refocus

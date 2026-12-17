@@ -75,6 +75,21 @@ export const AcquireMdaArgsSchema = z.object({
     )
     .nullable()
     .optional(),
+  /** Autofocus at each position, each time, before its stack. */
+  refocus: z
+    .boolean()
+    .describe('Autofocus at each position, each time, before its stack.')
+    .nullable()
+    .optional(),
+  /** How deep the autofocus sweeps, in micrometres, around where the focus
+is; 0: as deep as the objective sees sharply. */
+  refocus_range_um: z
+    .number()
+    .describe(
+      'How deep the autofocus sweeps, in micrometres, around where the focus\nis; 0: as deep as the objective sees sharply.',
+    )
+    .nullable()
+    .optional(),
 });
 export const AcquireMdaReturnSchema = z.object({
   /** The datasets created: for each tile, one per detector. */
@@ -99,7 +114,7 @@ export const AcquireMdaDefinition: ActionDefinition<
   name: 'acquire_mda',
   appKey: 'default',
   description:
-    'Acquire the channels named, on a stack of planes, over a grid of tiles, some times.\n\nEach channel is taken at the brightness its source has now (its preset when it is off) and the\nexposure its detectors have now. The planes are centred where the focus is, and the tiles of a\ngrid around where the view is, a field of view apart less the overlap.',
+    "Acquire the channels named, on a stack of planes, over a grid of tiles, some times.\n\nEach channel is taken at the brightness its source has now (its preset when it is off) and the\nexposure its detectors have now. The planes are centred where the focus is, and the tiles of a\ngrid around where the view is, a field of view apart less the overlap. To refocus, a software\nautofocus runs at each position, each time, under the first channel's light, before the\nstack: the stack is centred where it focused.",
   argsSchema: AcquireMdaArgsSchema,
   returnSchema: AcquireMdaReturnSchema,
   lockKeys: ['detector', 'motion', 'swap', 'tune'],
@@ -110,7 +125,9 @@ export const AcquireMdaDefinition: ActionDefinition<
 
 Each channel is taken at the brightness its source has now (its preset when it is off) and the
 exposure its detectors have now. The planes are centred where the focus is, and the tiles of a
-grid around where the view is, a field of view apart less the overlap.
+grid around where the view is, a field of view apart less the overlap. To refocus, a software
+autofocus runs at each position, each time, under the first channel's light, before the
+stack: the stack is centred where it focused.
  */
 export const useAcquireMda = () => {
   return useAction(AcquireMdaDefinition);

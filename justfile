@@ -177,13 +177,14 @@ wait-backend url=BACKEND_HEALTH:
 
 # Vite's test mode skips backend schema codegen so an E2E run cannot dirty the committed
 # generated frontend files. No mikro: the E2E specs cover login and accounts, and CI has no stack.
+# The backend runs on its instrument's twin: CI has neither a board nor a camera.
 # Isolated backend + frontend for Playwright (not a way to run newswitch)
 dev-e2e:
     #!/usr/bin/env bash
     set -euo pipefail
     trap 'trap - EXIT; kill 0' EXIT INT TERM
     rm -f frontend/test-results/e2e-auth.db
-    (cd backend && NEWSWITCH_AUTH_DB=../frontend/test-results/e2e-auth.db exec uv run uvicorn main_fastapi:create --factory --ws-per-message-deflate false --host {{BACKEND_HOST}} --port {{BACKEND_PORT}}) &
+    (cd backend && NEWSWITCH_AUTH_DB=../frontend/test-results/e2e-auth.db exec uv run uvicorn optismall.simulate:create --factory --ws-per-message-deflate false --host {{BACKEND_HOST}} --port {{BACKEND_PORT}}) &
     just wait-backend
     (cd frontend && exec yarn dev --mode test) &
     wait

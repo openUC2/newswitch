@@ -64,7 +64,7 @@ describe("newswitch catalog manifest", () => {
     expect(byName.SettingsPanel.props).toEqual([
       {
         key: "className",
-        kind: "STRING",
+        port: { kind: "STRING" },
         required: false,
         description: "Extra Tailwind classes appended to the element.",
       },
