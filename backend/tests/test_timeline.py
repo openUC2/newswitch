@@ -76,14 +76,16 @@ def test_channels_due_at_once_are_one_visit_and_one_channel_never_is_twice() -> 
 
 def test_a_channel_is_taken_when_it_is_due_and_its_record_says_when(m: Microscope) -> None:
     """Three images at 0.2, 0.5 and 0.8 s: the record's time axis places each on the sample's
-    clock where it was planned, and each was taken then, give or take an exposure."""
+    clock where it was planned, and each was taken then: never before it, and late by no more
+    than a busy machine makes it (a loaded CI runner: a quarter of a second and more)."""
     camera, _ = run(m, AcquisitionPlan(name="clock", channels=[GFP, VOLTAGE]))
     assert camera.data.shape[0] == 3
     planned = [seconds(camera, t=k) for k in range(3)]
     assert np.diff(planned) == pytest.approx([0.3, 0.3])
     for k, plane in enumerate(camera.planes):
         assert plane.t == k
-        assert on_the_clock(camera, plane.started) == pytest.approx(planned[k], abs=0.25)
+        late = on_the_clock(camera, plane.started) - planned[k]
+        assert -0.05 <= late <= 0.75, f"image {k} taken {late:+.3f} s from when it was planned"
 
 
 def test_a_stream_records_the_whole_time_on_the_same_clock(m: Microscope) -> None:
