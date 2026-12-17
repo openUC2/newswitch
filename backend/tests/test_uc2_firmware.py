@@ -253,6 +253,10 @@ def test_what_is_no_image_is_not_kept(tmp_path: Path, monkeypatch: pytest.Monkey
 # --- flashing over USB -------------------------------------------------------------------------
 
 
+#: The fake esptool is a shell script, which Windows does not run.
+WITH_SH = pytest.mark.skipif(sys.platform == "win32", reason="runs a shell script")
+
+
 def fake_esptool(tmp_path: Path, exit_code: int) -> Path:
     """A python that, run as ``-m esptool ...``, records its arguments and prints esptool's
     progress."""
@@ -269,6 +273,7 @@ def fake_esptool(tmp_path: Path, exit_code: int) -> Path:
     return script
 
 
+@WITH_SH
 def test_the_board_is_written_with_esptool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The app at 0x10000, keeping the flash's settings; progress as esptool reports it."""
     monkeypatch.setattr(sys, "executable", str(fake_esptool(tmp_path, 0)))
@@ -284,6 +289,7 @@ def test_the_board_is_written_with_esptool(tmp_path: Path, monkeypatch: pytest.M
     assert "keep" in args and seen and seen[-1] == 100
 
 
+@WITH_SH
 def test_a_failing_esptool_says_why(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Its output comes along; the merged image goes to 0 without keep."""
     monkeypatch.setattr(sys, "executable", str(fake_esptool(tmp_path, 2)))
@@ -873,13 +879,15 @@ def test_a_moving_axis_is_passed_on_ten_times_a_second_and_where_it_stops_always
 
     bus = UC2CanBus(UC2State(), UC2CanBusConfig(position_update_min_interval_s=0.1))
 
-    async def reports() -> list[bool]:
+    async def reports() -> tuple[list[bool], float]:
         passed = []
+        started = time.monotonic()
         for _ in range(50):  # half a second of a move, every 10 ms
             passed.append(bus._due("X", running=True))
             await asyncio.sleep(0.01)
+        took = time.monotonic() - started  # more on a busy machine: a sleep takes what it takes
         passed.append(bus._due("X", running=False))  # it stopped
-        return passed
+        return passed, took
 
-    passed = asyncio.run(reports())
-    assert 4 <= sum(passed[:-1]) <= 7 and passed[-1]
+    passed, took = asyncio.run(reports())
+    assert took / 0.1 - 2 <= sum(passed[:-1]) <= took / 0.1 + 1 and passed[-1]

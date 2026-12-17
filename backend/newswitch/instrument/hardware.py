@@ -223,7 +223,11 @@ class Board:
         A link (``/dev/serial/by-id/…``) is followed to its device, which is what the serial
         libraries list and open."""
         if self.port is not None or self.port_pattern is None:
-            return None if self.port is None else os.path.realpath(self.port)
+            if self.port is None:
+                return None
+            # A link (/dev/serial/by-id/...) is followed to the device; a port that is no file
+            # (COM3 on Windows) is the port as stated.
+            return os.path.realpath(self.port) if os.path.exists(self.port) else self.port
         matches = sorted(glob.glob(self.port_pattern))
         return os.path.realpath(matches[0]) if matches else None
 

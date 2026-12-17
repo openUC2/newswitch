@@ -52,7 +52,7 @@ class SysConfig(BaseModel):
     @field_validator("log_file_path")
     @classmethod
     def _relative_to_backend(cls, path: Path | None) -> Path | None:
-        if path is None or path.is_absolute():
+        if path is None or path.root:  # absolute; on Windows also rooted, on the drive it runs from
             return path
         return BACKEND_DIR / path
 

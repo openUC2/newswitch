@@ -64,7 +64,7 @@ class Settings(BaseModel):
     @field_validator("camera_recording_dir", "image_dir", "cache_dir", "calibration_dir")
     @classmethod
     def _relative_to_backend(cls, path: Path | None) -> Path | None:
-        if path is None or path.is_absolute():
+        if path is None or path.root:  # absolute; on Windows also rooted, on the drive it runs from
             return path
         return BACKEND_DIR / path
 

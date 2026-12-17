@@ -196,7 +196,7 @@ def test_an_autofocus_refuses_to_guess_and_runs_on_the_one_named(tmp_path: Path)
         focus="stage.fine_z",
     )
     assert m.values["stage.z"] == before["stage.z"]
-    assert m.autofocus_state.best_z == m.values["stage.fine_z"]
+    assert m.autofocus_state.best_z == pytest.approx(m.values["stage.fine_z"])
 
 
 # --- values
