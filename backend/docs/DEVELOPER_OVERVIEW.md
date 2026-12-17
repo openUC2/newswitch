@@ -43,7 +43,8 @@ Files: backend/app.py, backend/main_fastapi.py, newswitch/microscope/registry.py
 ### The instrument (`newswitch/instrument/`)
 
 `Settings` (`newswitch/settings.py`, the app context of the registry) is the `settings` section of the description (unknown keys are
-errors, and every key must be there). It says whether the run is simulated (`use_virtual_microscope`), the agent's database
+errors, and every key must be there). It never says whether the run is simulated: a twin (optismall,
+`../optismall`) hands its parts to `build_microscope` instead. It says the agent's database
 (`db_path`), the cameras' `camera_recording_dir`, where the file IO writes (`image_dir`)
 and where acquired frames are cached (`cache_dir`, cleared when the microscope starts).
 `load_settings` takes the instrument from `NEWSWITCH_CONFIG` (a file or folder; the root `.env` and the
@@ -71,7 +72,7 @@ unknown keys are errors): one level for the terminal (`log_to_terminal`) and one
 Besides logging it holds `camera_debug_window` (see the cameras below).
 `setup_logging()` reads the file and configures logging; it runs in the entry points
 (`main_fastapi.create`, the uvicorn factory; `app.main`; the tools `tools/uc2.py` (`--verbose`:
-terminal at `info`), `tools/check_instrument.py`, `infra/accounts/cli.py`, `infra/export_schemas.py`),
+terminal at `info`), `infra/accounts/cli.py`, `infra/export_schemas.py`),
 never in `create_app`, so tests write no log files (the autouse fixture `log_dir` in
 `tests/conftest.py` points it at a folder of the test's own). It takes away uvicorn's own handlers.
 
@@ -105,21 +106,10 @@ The registries of `microscope/apps/` register the actions of `newswitch/actions/
 
 Managers are protocol implementations that mutate state and provide behavior:
 
-- **VirtualStageManager** updates `StageState` (positioning and movements).
-- **VirtualLEDManager** updates `IlluminationState` (sources, intensities, on/off state).
-- **VirtualDetectorManager** produces frames based on `CameraState`, `StageState`, `ObjectiveState`, `IlluminationState` and `FilterBankState`, and streams them to the `FrameSink` `acquire_live` is given. It simulates
-  the camera readout too: region of interest, binning (block means), frame rate (paces the
-  live stream) and acquisition sessions. The rendering helpers are in
-  `drivers/virtual/simulation/` (`frame.py`, `psf.py`). Brightness = the sample (0..1) ×
-  the light (each active source's intensity / max_intensity × the transmission of the
-  filters in its path; ambient light 0.02 at least) × exposure × `SIGNAL_RATE` (2e5
-  counts/s), so a dark microscope gives a dark image. Defocus is a Gaussian blur of
-  sigma 0.5 px per µm between the stage z and the detector's `focal_plane_z` (its
-  `DetectorConfig`): the image is sharp only in focus. The autofocus scores a plane by the
-  variance of its Laplacian of Gaussian (σ = 1).
-- **OpticsDetectorManager** (`drivers/optics/detector.py`) is the detector of a simulated run: a
-  `VirtualDetectorManager` whose images come from what the instrument's compiler finds at startup
-  (`drivers/optics/simulator.py`).
+- **SimulatedDetectorManager** (optismall, `optismall/twin/detector.py`) is the detector of a
+  twin: its images come from what optismall's simulator traces, and it simulates the camera readout
+  too (region of interest, binning, frame rate, acquisition sessions). newswitch never builds it: a
+  twin hands it in (`Parts.detector`).
 - **UC2DetectorManager** (`drivers/uc2/uc2_detector.py`) drives real cameras through the
   camera library uc2_cam_py (extra `camera`, see below); acquisition sessions are recorded to
   `.uc2rb` files.
@@ -207,11 +197,10 @@ position (the stack is then centred on the refocused z), and an autofocus among 
 
 ### Cameras (uc2_cam_py)
 
-`build_detector_manager` in `microscope/parts.py` picks the detector manager. With
-`use_virtual_microscope: false` every sensor with a camera in the description's `hardware.cameras`
-(`protocol: gige-vision` / `usb3-vision`) is opened through uc2_cam_py (`UC2DetectorManager`; a sensor
-without one stops `check_wired`); otherwise
-(and when uc2_cam_py is not installed, with a warning) the `OpticsDetectorManager` is used. The vendor
+`build_detector_manager` in `microscope/parts.py` picks the detector manager. On a rig every
+sensor with a camera in the description's `hardware.cameras` (`protocol: gige-vision` /
+`usb3-vision`) is opened through uc2_cam_py (`UC2DetectorManager`; a sensor without one stops
+`check_wired`, and so does a missing uc2_cam_py); on a twin the detectors it hands in are used. The vendor
 is the entry's `vendor`, passed on unchanged; vendor-specific options come from its
 `vendor_options`. Details: `backend/instruments/README.md`.
 
@@ -298,6 +287,6 @@ File: newswitch/infra/http/liveview.py
 - Locks: newswitch/microscope/locks.py
 - Manager protocols: newswitch/protocols/; states: newswitch/states/; models: newswitch/models/
 - The instrument: newswitch/instrument/ and backend/instruments/README.md
-- Manager implementations: newswitch/drivers/ (optics/, uc2/, virtual/) and newswitch/services/
-- Frame generation and helpers: newswitch/drivers/virtual/simulation/
+- Manager implementations: newswitch/drivers/ (uc2/, held.py) and newswitch/services/
+- The twin and its frame generation: ../optismall/optismall/twin/
 - Routes: newswitch/infra/http/ (live view, files, cache) and newswitch/infra/accounts/routes.py (accounts)

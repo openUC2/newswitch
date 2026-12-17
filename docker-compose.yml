@@ -3,7 +3,9 @@ name: newswitch
 services:
   backend:
     build:
-      context: ./backend
+      # The root: the backend and optismall (its twin) beside it
+      context: .
+      dockerfile: backend/Dockerfile
     image: newswitch-backend:dev
     ports:
       # Published so the BROWSER can reach it at localhost:$BACKEND_PORT.
@@ -13,6 +15,7 @@ services:
       - "${BACKEND_PORT:-8099}:${BACKEND_PORT:-8099}"
     volumes:
       - ./backend:/app
+      - ./optismall:/optismall
       # Keeps the image's venv from being shadowed by the bind mount above
       - backend-venv:/app/.venv
     environment:
@@ -22,6 +25,9 @@ services:
       BACKEND_HOST: "0.0.0.0"
       BACKEND_PORT: "${BACKEND_PORT:-8099}"
       NEWSWITCH_CONFIG: "${NEWSWITCH_CONFIG:-instruments/fake-microscope/microscope.yml}"
+      # On its twin (optismall) unless told otherwise: a rig runs with main_fastapi:create.
+      BACKEND_APP: "${BACKEND_APP:-optismall.simulate:create}"
+      OPTISMALL_TWIN: "${OPTISMALL_TWIN:-everything}"
       # FastAPI mode has no arkitekt to get a mikro from: these say where it is (empty: none).
       # With the mikro profile: http://mikro, http://rustfs:9000 and the token in
       # deploy/mikro/mikro.yaml. Agent mode ignores them: it uses the mikro arkitekt provides.

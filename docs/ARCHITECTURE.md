@@ -82,7 +82,8 @@ has each driver report where it got to. Each report is published, and when all a
 A variable reaches the world through a **driver** (`newswitch/drivers/base.py`, a registry with
 `register_driver`). `build_drivers` (`newswitch/microscope/parts.py`) picks one per variable: a
 detector's own tunes go through its manager (`DetectorTune`), a wired actuator gets the driver its
-`driver:` names, and the rest, or all the rest with `simulate: everything`, is simulated. An actuator
+`driver:` names, and the rest is held where it starts (`newswitch/drivers/held.py`), or moved by the
+twin when one runs it (optismall, below). An actuator
 a variable names has to be declared in `hardware.actuators`. When a driver fails, `Values.set` raises
 and the optics still hear of what did move; nothing retries. `backend/instruments/expected-failures/`
 holds descriptions that must be refused, and motors that misbehave, each tested.
@@ -523,8 +524,8 @@ arkitekt server and the agent runs the same startup hooks and background workers
    - `async with agent:` opens the agent, then **`agent.aprovide(context=run)`**
      is spawned as a task. `aprovide`:
      1. runs every **startup hook** (→ the first `provide_<part>` hook, via `Run.microscope` and `build_microscope`,
-        builds the managers and states of everything the instrument has, with what is
-        simulated from `settings.simulate`, each variable's driver from the `hardware` section
+        builds the managers and states of everything the instrument has, with what a twin hands
+        in (`Run.parts`, none on a rig), each variable's driver from the `hardware` section
         and the UC2 transport from the board's `transport`; each hook returns its part's; the
         entry file's `provide_frame_broadcaster` provides the `FrameSink`),
      2. publishes the returned contexts and states (every one, on every microscope),
@@ -709,40 +710,47 @@ websockets): files the `IOManager`, cache the `CacheManager`, the live view the
 
 ## 7. Module reference (backend)
 
-**Runtime, simulation, calibration.** One design, three concerns, kept apart
-(`tests/test_layering.py` checks every rule):
+**Design, runtime, calibration; the twin outside.** One design, three concerns, kept apart, and
+what pretends to be the microscope in a package of its own (`tests/test_layering.py` checks every
+rule):
 
 ```
-instrument/     the design: the description and what follows from it. Imports none of the rest
+instrument/     the design: the description and what follows from it, with the predictions.yml
+                beside it (what optismall traced). Imports none of the rest
 services/ drivers/ routines/ actions/   the runtime: runs the design on real hardware
-simulation/     pretends to be the microscope (the twin), hiding how its copy differs (truth.yml)
 calibration/    measures how a copy differs from its design, and keeps it (the store)
-microscope/     the composition root: the only place that reads settings.simulate, picks a
-                real part or a simulated one, and loads the calibration store
+microscope/     the composition root: builds the real parts, or takes what a twin hands in
+                (`Parts`), and loads the predictions and the calibration store
+
+../optismall/   the optics traced (optiland) into predictions.yml, and the digital twin, hiding
+                how its copy differs (truth.yml). Imports newswitch; newswitch never imports it
 ```
 
-- The runtime never imports `simulation/` or `calibration/`. What no driver reaches gets the driver
-  the root hands `Values` for it (`unwired`); what is calibrated is read through
+- newswitch imports neither optismall nor optiland, and has no simulation mode. A twin builds the
+  microscope through the composition root with its `Parts`: its predictions, detectors, bus and
+  the driver of what no driver reaches. A rig gets none: it reads `predictions.yml` (refused when
+  missing or of another design: `just predict`), and holds what nothing wires.
+- The runtime never imports `calibration/`: what is calibrated is read through
   `protocols/calibration.py`.
 - What the optics predict and publish follows from the design alone. A sample's `simulations`
-  are read by `simulation/` only.
-- `simulation/` and `calibration/` never import each other. The twin's hidden deviation and the
+  are read by optismall only.
+- optismall's twin and `calibration/` never import each other. The twin's hidden deviation and the
   measured one meet only in a test: calibrating the twin finds its truth
-  (`tests/test_virtual_frame.py`).
+  (`optismall/tests/test_virtual_frame.py`).
 
 | Path | Role |
 |---|---|
 | `main.py` | **Start here**: the steps both ways of serving share (registry, serve, settings, instrument); `python main.py [arkitekt\|fastapi]`, the agent by default. |
-| `app.py` | Served as an arkitekt agent, the standard way (arkitekt's default target): `cameras_of(instrument)`, the startup hooks `provide_lovekit_sink` (a `LovekitSink` as the `FrameSink`, None without detectors, and `CameraStreams`) and `provide_dataset_store` (a `MikroDatasetStore` as the `DatasetStore`), the global, module-level `app` (`App` with `lovekit_service` and `mikro_service`; every model, state, context, startup hook, action and background task registered directly; the state `CameraStreams`, those startup hooks, `publish_camera_streams`, `declare_agent_ui`), `load_run()` (its context), `main` (`run(app, context=load_run())`). |
-| `main_fastapi.py` | Served by FastAPI: the startup hooks `provide_frame_broadcaster` (a `FrameBroadcaster` as the `FrameSink`) and `provide_no_dataset_store` (a `NoDatasetStore` as the `DatasetStore`), `create_fastapi_registry(instrument, with_mikro)` → `App` (a fresh one the microscope registry is merged into, those startup hooks, or the part `mikro_app` in place of the second when asked for, `declare_ui`: the instrument only decides which `ui` bloks), `create_app` (`configure_fastapi`, auth, accounts, the routers of `newswitch/infra/http/`), the uvicorn factory `create`, `main`. |
-| `newswitch/tools/` | Tools beside the servers: `check_instrument.py` (prediction, measurement and truth compared) and `uc2.py` (`just uc2 scan|status|flash`: what is on a UC2 bus, and flashing the firmware the description names, on the port directly). |
-| `newswitch/settings.py` | `Settings` (`simulate`, `db_path`, `instrument`, `camera_recording_dir`, `image_dir`, `cache_dir`), the description's `settings` section, `load_settings` (`NEWSWITCH_CONFIG` names the instrument; unset or invalid, a `SpecError`) and `load_devices(config)` → `Instrument \| None`: the settings and instrument both servers start from. |
+| `app.py` | Served as an arkitekt agent, the standard way (arkitekt's default target; `python -m optismall simulate` runs the same on a twin): `cameras_of(instrument)`, the startup hooks `provide_lovekit_sink` (a `LovekitSink` as the `FrameSink`, None without detectors, and `CameraStreams`) and `provide_dataset_store` (a `MikroDatasetStore` as the `DatasetStore`), the global, module-level `app` (`App` with `lovekit_service` and `mikro_service`; every model, state, context, startup hook, action and background task registered directly; the state `CameraStreams`, those startup hooks, `publish_camera_streams`, `declare_agent_ui`), `load_run()` (its context), `main(current=None)` (`run(app, context=current or load_run())`). |
+| `main_fastapi.py` | Served by FastAPI: the startup hooks `provide_frame_broadcaster` (a `FrameBroadcaster` as the `FrameSink`) and `provide_no_dataset_store` (a `NoDatasetStore` as the `DatasetStore`), `create_fastapi_registry(instrument, with_mikro)` → `App` (a fresh one the microscope registry is merged into, those startup hooks, or the part `mikro_app` in place of the second when asked for, `declare_ui`: the instrument only decides which `ui` bloks), `create_app(config, authenticator, parts)` (`configure_fastapi`, auth, accounts, the routers of `newswitch/infra/http/`), the uvicorn factory `create`, `main`. |
+| `newswitch/tools/` | Tools beside the servers: `uc2.py` (`just uc2 scan|status|flash`: what is on a UC2 bus, and flashing the firmware the description names, on the port directly). |
+| `newswitch/settings.py` | `Settings` (`db_path`, `test_pattern`, `instrument`, `camera_recording_dir`, `image_dir`, `cache_dir`), the description's `settings` section, `load_settings` (`NEWSWITCH_CONFIG` names the instrument; unset or invalid, a `SpecError`) `apart(settings, name)` (a twin's own files beside the rig's) and `load_devices(config)` → `Instrument \| None`: the settings and instrument both servers start from. |
 | `newswitch/microscope/registry.py` | `IDENTIFIER`, `VERSION`, `DESCRIPTION`, which the served apps take, and `app`: FastAPI mode's microscope, `App("newswitch", app_context=Run)` with every part registry merged on import, the same on every microscope (a part the instrument lacks is a context not provided); no UI, no streams (`main_fastapi.py` adds those). |
 | `newswitch/microscope/startup.py` | The startup hooks, plain functions: `provide_core`, `provide_values`, `provide_detector`, `provide_focus`, `provide_uc2` (each provides all it names, on every microscope: empty for a part the instrument lacks). |
 | `newswitch/microscope/models.py` | `MODELS`: every model registered, in order. |
 | `newswitch/microscope/apps/` | The parts, one registry per part, an `app` each, which `microscope/registry.py` includes and both entry files serve: `models`, `core` (with the contexts `FrameSink` and `DatasetStore`, which the entry file provides), `values`, `detector`, `uc2`, and what needs several: `focus`, `acquisition`. Plain module-level hooks; a part merges the parts it names things of. |
-| `newswitch/microscope/run.py` | `Run`, the app context: the settings, the instrument and the mikro of one run, and its one `build_microscope` (`Run.microscope`). |
-| `newswitch/microscope/parts.py` | Data and functions: `build_microscope(settings, instrument)` → `Microscope` (a record of every state and manager, what it lacks empty), from `build_uc2_boards` (`build_uc2_bus` per board), `build_detector_manager`, `build_drivers`, and `check_wired`. It is the only place that reads `settings.simulate` and picks a real part or a simulated one (`newswitch/simulation/`): what no driver reaches gets the driver `Values` is handed for it (`unwired`). The startup hooks are in `newswitch/microscope/apps/`. |
+| `newswitch/microscope/run.py` | `Run`, the app context: the settings, the instrument, the mikro and what a twin hands in (`parts`) of one run, and its one `build_microscope` (`Run.microscope`). |
+| `newswitch/microscope/parts.py` | Data and functions: `Parts` (what a twin hands in) and `build_microscope(settings, instrument, parts=None)` → `Microscope` (a record of every state and manager, what it lacks empty), from `build_uc2_boards` (`build_uc2_bus` per board), `build_detector_manager`, `build_drivers`, and `check_wired`. Without parts everything is real: the predictions read from `predictions.yml`, what no driver reaches held (`newswitch/drivers/held.py`). The startup hooks are in `newswitch/microscope/apps/`. |
 | `newswitch/microscope/locks.py` | The lock names, one constant per way of changing a microscope (and per shared service): `MOTION`, `SWAP`, `TUNE`, `DETECTOR`, `GALVO`, `IO`, `HOOKS` = `"hook_registry"`, `EXPANSE` = `"expanse_state"`, `CACHE`. |
 | `newswitch/infra/http/` | The routes `main_fastapi.py` serves beside the agent (section 6.1), each a module-level `router`: `liveview.py` (`/stream` websockets, from the running `FrameBroadcaster`), `files.py` (`/files/...`, the `IOManager`), `cache.py` (`/cache/...`, the `CacheManager`); `__init__.py`: `running_context(connection, cls)`, the running agent's context for a request or websocket (503 before startup; the live view closes with 1013). |
 | `newswitch/actions/` | Plain action, background and shutdown functions, registered by the part registries of `newswitch/microscope/apps/`: `core.py` (`clear_expanse`), `values.py` (`move`, `move_one`, `move_home`, `swap`, `tune`, `home_stage`, `stop_stage`, `home_objective`: through each variable's driver, which homes or stops if it can), `detector.py` (`capture_image`, the live view, `activate_detector`, `deactivate_detector`, `set_window`, also `run_detector_loop`, `close_detector`), `space.py` (`move_to`, `set_sample_origin_here`, `register_mount`, `mount_holder`), `uc2.py` (a board's own: node scan, firmware, galvo, each naming the board; `run_uc2_bus`, `run_uc2_event_dispatch`, `keep_firmware`). |
@@ -751,17 +759,17 @@ microscope/     the composition root: the only place that reads settings.simulat
 | `newswitch/protocols/` | The **contracts**: the manager protocols only (`app.register_context`), one module per part or service — `base` (`Manager`, `BackgroundManager`), `detector` (+ `DetectorFrame`, `DetectorSessionInfo`), `uc2` (`UC2BusManager`), `acquisition`, `cache`, `calibration`, `dataset_store`, `expanse`, `io`, `optics`, `metadata`, `hook_manager` (+ `HookContext`, `UnsupportedHook`), `frame_sink` (`FrameSink`: where detectors send frames, provided by the entry file). `Values` is a class, with no protocol. |
 | `newswitch/states/` | The states (`app.register_state`): `values.py` (`MoveState`, `SwapState`, `TuneState`, `SourceState`), `detector.py` (`DetectorState`), `optics.py` (`OpticsState`), `uc2.py` (`UC2State`), `io.py` (`IOState`), `hooks.py` (`HookState`), `expanse.py` (`ExpanseState`), `autofocus.py` (`AutofocusState`). |
 | `newswitch/models/` | The value types (`app.register_model`): `values.py` (`MoveValue`, `SwapValue`, `SwapOption`, `TuneValue`, `LightSource`), `optics.py` (`DetectorOptics`, `SourceOptics`, `OpticalChannel`), `light_path.py` (`LightElement`, `LightEdge`, `LightPath`, `LightPathSnapshot`), `frames.py` (`Frame`, `Image`, `Metadata`), `devices.py` (`Detector`, `DetectorAxis`), `hooks.py`, `io.py`, `uc2.py` (typed hardware events), `acquisition.py` (`AcquisitionPlan`, `AcquisitionChannel`, `AcquisitionPosition`, `AcquisitionStack`, `AcquiredDataset`, `ScanOrder`). |
-| `newswitch/instrument/` | The description and what follows from it (see "Instruments" below): `spec.py` (`Instrument`, the file validated, pydantic dataclasses all the way down; `load`, which refuses an `agent_ui` section), `hardware.py` (its `hardware` section), `parts.py` (the `Detector`s from the instrument, `cameras`), `ui.py` (`BlokEntry`, `UiConfig`: its `ui` section), `errors.py` (`SpecError`), `compiler.py`, `tracing.py`, `predict.py`, `roles.py`, `space.py` (the coordinate graph, as mikro's: systems of named, typed axes as nodes, mikro's transformation kinds as edges (BY_DIMENSION included), composed axis by axis, by name; a route walks an edge backwards only when it can; the sample its hub); the libraries `components/`, `curves/`, `fluorophores/`, `readouts/`, `holders/` (what a sample is mounted on). |
+| `newswitch/instrument/` | The description and what follows from it (see "Instruments" below): `spec.py` (`Instrument`, the file validated, pydantic dataclasses all the way down; `load`, which refuses an `agent_ui` section), `hardware.py` (its `hardware` section), `parts.py` (the `Detector`s from the instrument, `cameras`), `ui.py` (`BlokEntry`, `UiConfig`: its `ui` section), `errors.py` (`SpecError`), `predictions.py` (`predictions.yml`: `Predictions`, `load_predictions`), `predict.py` (`Compiled`: answers from them), `roles.py`, `naming.py` (`apart`), `space.py` (the coordinate graph, as mikro's: systems of named, typed axes as nodes, mikro's transformation kinds as edges (BY_DIMENSION included), composed axis by axis, by name; a route walks an edge backwards only when it can; the sample its hub); the libraries `components/`, `curves/`, `fluorophores/`, `readouts/`, `holders/` (what a sample is mounted on). |
 | `newswitch/infra/ui/` | Declaring the bloks: the frontend's catalog (`catalog.py`, `newswitch-catalog.json`); the agent's bloks (`agent/`: `microscope.bsx`, `mda.bsx`); `__init__.py`: `declare_ui` (the description's `ui`), `AGENT_BLOKS`, `agent_bloks`, `declare_agent_ui`. |
 | `newswitch/drivers/` | What reaches the world: `base.py` (`Driver`, `register_driver`, `build_driver`), `readout.py` (what part of each axis a detector reads, and how: windows and binning, for every manager). |
-| `newswitch/simulation/` | What pretends to be the microscope, the digital twin: `simulator.py` (`Simulator`, `SimulatedMicroscope`; which simulation is on each sample is its own state, `Simulator.on`), `light.py` (what a simulated sample does with the light the optics bring it: `coupling` of a `tracing.Transfer`), `truth.py` (the only reader of `truth.yml`), `detector.py` (`SimulatedDetectorManager`, whose images come from the simulator, keyed by name), `uc2_bus.py` (`VirtualUC2Bus`), `drivers.py` (`Simulated`, `SimulatedMove`: what no driver reaches), `test_pattern.py` (a stream's test pattern, `simulate: debug`). Only the composition root (`newswitch/microscope/`) picks these. |
-| `newswitch/calibration/` | What measures how this copy differs from its design: `light_path.py` (`calibrate_light_path`), `mount.py` (`calibrate_mount`), `affine.py` (pixel shifts, the pixel→sample scale), `models.py` (`MeasuredMount`, `CalibratedMount`: how far a holder sits from its design's mount), `states.py` (`CalibrationState`: what is calibrated, of which design, stale or not; `MountCalibrationState`), `store.py` (`CalibrationStore`: `settings.calibration_dir/<name>.yml`, of one `Instrument.design_hash`, written atomically), `manager.py` (`CalibrationManager`: loads the store at start, applies it while the design is the same, keeps what is measured). The runtime reads it only through `newswitch/protocols/calibration.py` (a light path's measured matrix, a holder's measured mount: `OpticsManager.scale_under`, `SpaceManager`); `CalibratedLightPath` is a shared model (`newswitch/models/light_path.py`). Never imports `newswitch/simulation/`. |
-| `newswitch/drivers/uc2/` | Real hardware: `canopen_bus.py` / `rest_bus.py` (transports behind `UC2BusManager`; the virtual one is `newswitch/simulation/uc2_bus.py`), `event_broker.py` (fan-out), `dispatch.py` (events → states), `actuators.py` (the drivers `uc2.stepper`, `uc2.laser`, `uc2.wheel`, `uc2.turret`), `uc2_detector.py` (real cameras through uc2_cam_py), `firmware.py` (what each board runs, as a `UC2Node`, against what the description's `Firmware` pins (`FirmwarePin`: env, version, release), on every start too, through the background task `keep_firmware`: `plan`, `fetch` of a release's image, `esptool_flash`, and `update`: the board on the port over USB first, then each CAN node, then a rescan until each reports its new image) and `canopen_sdo.py` (what uc2canopen cannot: segmented SDO reads of a node's identity strings, and its OTA over SDO, through python-canopen on uc2canopen's bus). |
+| `newswitch/calibration/` | What measures how this copy differs from its design: `light_path.py` (`calibrate_light_path`), `mount.py` (`calibrate_mount`), `affine.py` (pixel shifts, the pixel→sample scale), `models.py` (`MeasuredMount`, `CalibratedMount`: how far a holder sits from its design's mount), `states.py` (`CalibrationState`: what is calibrated, of which design, stale or not; `MountCalibrationState`), `store.py` (`CalibrationStore`: `settings.calibration_dir/<name>.yml`, of one `Instrument.design_hash`, written atomically), `manager.py` (`CalibrationManager`: loads the store at start, applies it while the design is the same, keeps what is measured). The runtime reads it only through `newswitch/protocols/calibration.py` (a light path's measured matrix, a holder's measured mount: `OpticsManager.scale_under`, `SpaceManager`); `CalibratedLightPath` is a shared model (`newswitch/models/light_path.py`). |
+| `newswitch/drivers/uc2/` | Real hardware: `canopen_bus.py` / `rest_bus.py` (transports behind `UC2BusManager`; the virtual one is optismall's, `optismall/twin/uc2_bus.py`), `event_broker.py` (fan-out), `dispatch.py` (events → states), `actuators.py` (the drivers `uc2.stepper`, `uc2.laser`, `uc2.wheel`, `uc2.turret`), `uc2_detector.py` (real cameras through uc2_cam_py), `firmware.py` (what each board runs, as a `UC2Node`, against what the description's `Firmware` pins (`FirmwarePin`: env, version, release), on every start too, through the background task `keep_firmware`: `plan`, `fetch` of a release's image, `esptool_flash`, and `update`: the board on the port over USB first, then each CAN node, then a rescan until each reports its new image) and `canopen_sdo.py` (what uc2canopen cannot: segmented SDO reads of a node's identity strings, and its OTA over SDO, through python-canopen on uc2canopen's bus). |
 | `newswitch/services/` | The managers every microscope shares: `values.py` (`Values`), `stage.py` (`Stage`, `stage_of`, `where`), `optics.py` (`OpticsManager`), `acquisition.py`, `cache/`, `expanse.py`, `io/`, `metadata.py`, `space.py` (`SpaceManager`: where every pixel, image, well and the stage are on the sample, `move_to`, the mount), `element_facts.py` (what an element is made of, as it should read), `hooks/` (`manager.py`: `PythonHookManager`; `software_autofocus.py`). |
 | `newswitch/infra/streaming/` | The `FrameSink`s of the two ways of serving (the protocol, runtime-checkable, is the microscope's: `newswitch/protocols/frame_sink.py`): `FrameBroadcaster` (`frame.py`, the newest frame per detector) and the live view's message format (`wire.py`) for `main_fastapi.py`; `lovekit.py` for `app.py` (`LovekitSink`, `CameraStream`, `CameraStreams`, `publish_camera_streams`, `MAX_FPS`; not imported by the package). |
 | `newswitch/infra/` | What serves the microscope, apart from it: it imports the rest of `newswitch`, which never imports it nor the entry files (`tests/test_layering.py`). `accounts/`, `http/`, `streaming/`, `mikro/`, `ui/`, below and above; `export_schemas.py` (`just export-schemas`: `create_fastapi_registry(None)`, its registry snapshot written to `frontend/schemas/`; no instrument). |
 | `newswitch/infra/accounts/` | Users and auth of the FastAPI server: `auth.py` (login, tokens, middleware), `store.py` (the account database), `routes.py` (account management), `cli.py` (account recovery from a shell). (Live view, files and cache are in `newswitch/infra/http/`.) |
-| `newswitch/reference/` | The reference microscope, `REFERENCE_INSTRUMENT` (`complete-microscope/microscope.yml`): one of every part, simulated, no views; what the tests run on (`tests/conftest.py`). |
+| `newswitch/reference/` | The reference microscope, `REFERENCE_INSTRUMENT` (`complete-microscope/microscope.yml`): one of every part, on its twin, no views; what the tests run on (`tests/conftest.py`). |
+| `../optismall/` | Not newswitch: the optics and the digital twin (`optismall/README.md`). `tracing.py` (the only importer of optiland), `compiler.py` (`Traced`), `roles.py`, `naming.py`, `predictions.py` (`just predict`), `twin/` (`simulator.py`, `light.py`, `truth.py`, `detector.py`, `uc2_bus.py`, `drivers.py`, `parts.py`: `twin_parts(instrument, mode)`), `simulate.py` (`just simulate`, `just twin`), `check.py` (`just check-instrument`). |
 | `instruments/` | The microscopes newswitch runs, a folder each, only ever read (see `instruments/README.md`): `fake-microscope/`, the default in the root `.env`; `cam-test/`, one simulated uc2_cam_py camera, with nothing simulated by newswitch; `dual-camera/`, `rgb-camera/`, `point-scanner/`, `light-sheet/`, `flim/`; `views/`, the `ui` views they share. |
 | `tests/` | pytest; agent-level tests drive the app through `AsyncAgentTestClient` (`arkitekt_fastapi.testing`). |
 
@@ -807,22 +815,22 @@ on real hardware.
   delivers, and an acquisition only loops over the rest, so a detector that steps the stage itself
   takes a stack as one sweep (`DetectorManager.capture_stack`). Point scanners, light sheets and FLIM are built on
   this, in simulation only.
-- `newswitch/instrument/compiler.py` works that out when a server starts: it ray traces every combination of swaps
-  with optiland, and keeps the result in memory. Nothing is written or cached, so a changed description only takes a
-  restart. `tracing.py` is the only module importing optiland. `Roles` and `influences` nudge the variables
-  on top of that (section 1.1). `tools/check_instrument.py` is for comparing what the design predicts, what the images
-  measure and what was really there.
+- optismall works that out ahead of a run (`just predict`): it ray traces every combination of swaps with optiland,
+  nudges the variables for their roles and influences (section 1.1), names the channels, and writes it to
+  `predictions.yml` beside the description, under its design hash. A run reads it
+  (`newswitch/instrument/predictions.py`) and refuses it when it is missing or stale, so a changed description takes
+  `just predict` and a restart. `just check-instrument` compares what the design predicts, what the images measure and
+  what was really there.
 - The top-level `hardware:` section (`newswitch/instrument/hardware.py`: boards, actuators, cameras) says what the cubes'
-  actuator names are wired to, and each actuator states its `driver:`. `settings.simulate`
-  (`everything`, `unwired`, `nothing`) says what has no hardware; `check_wired` refuses what cannot be reached. A board
-  reaches the hardware over its `transport` (`rest`, `canopen`), and with `simulate: everything` is a `VirtualUC2Bus`.
+  actuator names are wired to, and each actuator states its `driver:`. On a rig what has no driver is held, and
+  `check_wired` refuses what cannot be reached. A board reaches the hardware over its `transport` (`rest`, `canopen`);
+  on a twin it is a `VirtualUC2Bus` (optismall).
 - `newswitch/instrument/parts.py` gives the `Detector`s the managers take and the cameras to open (`cameras`). The frontend's
   bloks are the description's own `ui` section; the agent's ship with newswitch (`newswitch/infra/ui/agent/`). The detectors are a `UC2DetectorManager` for wired cameras,
-  otherwise a `SimulatedDetectorManager`.
-- `newswitch/simulation/simulator.py` is the simulator. Only it may read `truth.yml` (`newswitch/simulation/truth.py`), the errors the real thing has and
-  the description does not know of, which it traces with those applied. Calibration has to
-  find them from the images: `uv run python -m newswitch.tools.check_instrument instruments/fake-microscope` compares
-  prediction, measurement and truth.
+  on a twin a `SimulatedDetectorManager` (optismall).
+- `optismall/twin/simulator.py` is the simulator. Only it may read `truth.yml` (`optismall/twin/truth.py`), the errors the
+  real thing has and the description does not know of, which it traces with those applied. Calibration has to
+  find them from the images: `just check-instrument fake-microscope` compares prediction, measurement and truth.
 
 ---
 
@@ -837,11 +845,11 @@ slots, node scan — plus `subscribe()` yielding typed events
 A microscope's boards are a `UC2Boards` (`drivers/uc2/boards.py`): a bus per board, by the name
 the description gives it, none without (`build_uc2_boards`). A board's own actions name it
 (`board`, chosen from `UC2State.boards`). Three interchangeable bus implementations (selected in
-`build_uc2_bus`: the simulator
-with `simulate: everything`, else the board's `transport`): **`UC2CanBus`** (CANopen via `uc2canopen.aio`; node map,
+`build_uc2_bus`: what a twin hands in,
+else the board's `transport`): **`UC2CanBus`** (CANopen via `uc2canopen.aio`; node map,
 µm↔steps scaling, event-driven motion-done from TPDO frames), **`UC2RestBus`**
 (serial JSON via `uc2rest.aio`; single ESP32 master, pattern-keyed firmware
-events), **`VirtualUC2Bus`** (simulator). Both real buses reconnect with
+events), **`VirtualUC2Bus`** (optismall's twin). Both real buses reconnect with
 exponential backoff and surface failures as `BusError` + `UC2State.last_error`.
 
 Two background workers keep every board alive: `run_uc2_bus` (owns the connection and

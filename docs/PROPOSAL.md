@@ -31,8 +31,8 @@ optikit generate johannes-frame.dsn
 
 Every microscope goes through three stages, all from the same DSN:
 
-1. **Simulated.** The generated `microscope.yml` runs with `simulate: everything`: stage, camera and
-   sample are simulated from the design, the calibration slide included. Every routine runs
+1. **Simulated.** The generated `microscope.yml` runs on its twin (optismall, `just simulate`):
+   stage, camera and sample are simulated from the design, the calibration slide included. Every routine runs
    unchanged, the calibration too: it homes, finds the simulated pinhole and centres it. This shows
    the design is consistent (light paths, ranges, the mark where the holder says) before any
    hardware exists.
@@ -208,8 +208,7 @@ hardware:                           # how each variable reaches a device
   cameras:
     camera: {protocol: usb3-vision, vendor: HikRobot, serial_number: "..."}
 
-settings:                           # how this run behaves
-  simulate: unwired                 # everything | unwired (simulate what has no hardware) | nothing
+settings:                           # how this run behaves (never whether it is simulated)
   image_dir: /tmp/newswitch/images
 
 ui:                                 # the views the frontend shows (BSX bloks), optional

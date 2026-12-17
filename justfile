@@ -9,6 +9,9 @@ BACKEND_HOST := env("BACKEND_HOST", "0.0.0.0")
 BACKEND_PORT := env("BACKEND_PORT", "8099")
 FRONTEND_PORT := env("FRONTEND_PORT", "5173")
 MIKRO_PORT := env("MIKRO_PORT", "6580")
+# What FastAPI mode serves: newswitch as its description wires it; optismall.simulate:create is
+# its twin (dev-fake).
+BACKEND_APP := env("BACKEND_APP", "main_fastapi:create")
 RUSTFS_PORT := env("RUSTFS_PORT", "6890")
 
 BACKEND_HEALTH := "http://localhost:" + BACKEND_PORT + "/health"
@@ -24,7 +27,7 @@ default:
 
 # Install python + node dependencies, and activate the git hooks
 install:
-    cd backend && uv sync --all-extras --dev
+    cd backend && uv sync --all-extras --dev   # optismall (../optismall) comes with --dev
     cd frontend && yarn install --frozen-lockfile
     # Without this the commit-msg / pre-commit hooks never activate for a fresh clone.
     npx --yes lefthook install
@@ -41,20 +44,20 @@ install:
 # Any instrument works: the frontend's hooks are generated from the committed schema export
 # (just export-schemas), not this backend.
 # FastAPI mode: mikro (docker), backend and frontend -> http://localhost:$FRONTEND_PORT
-dev: mikro
+dev app=BACKEND_APP: mikro
     #!/usr/bin/env bash
     set -uo pipefail
     export {{MIKRO_ENV}}
     trap 'trap - EXIT; kill 0' EXIT INT TERM
-    (cd backend && exec uv run uvicorn main_fastapi:create --factory --ws-per-message-deflate false --host {{BACKEND_HOST}} --port {{BACKEND_PORT}} --reload --timeout-graceful-shutdown 3) &
+    (cd backend && exec uv run uvicorn {{app}} --factory --ws-per-message-deflate false --host {{BACKEND_HOST}} --port {{BACKEND_PORT}} --reload --timeout-graceful-shutdown 3) &
     just wait-backend || echo "!! backend unreachable - the frontend will show it as offline" >&2
     echo "frontend -> http://localhost:{{FRONTEND_PORT}}"
     (cd frontend && exec yarn dev) &
     wait
 
-# FastAPI mode on the fake microscope: a simulated instrument, with hidden errors
+# FastAPI mode on the fake microscope's twin (optismall): a simulated instrument, with hidden errors
 dev-fake:
-    NEWSWITCH_CONFIG=instruments/fake-microscope/microscope.yml just dev
+    NEWSWITCH_CONFIG=instruments/fake-microscope/microscope.yml just dev optismall.simulate:create
 
 # FastAPI mode, the backend alone: mikro (docker) and backend -> http://localhost:$BACKEND_PORT (hot-reloads on edit)
 dev-backend: mikro
@@ -73,21 +76,47 @@ dev-frontend:
 agent *args:
     cd backend && uv run --extra agent python app.py {{args}}
 
+# ---------- the twin (optismall) ----------
+# newswitch simulates nothing: optismall (../optismall) traces a description into the
+# predictions.yml beside it, and is the digital twin newswitch runs on for development and tests.
+
+#   just predict                  # every instrument and the reference microscope
+#   just predict johannes-frame
+#   just predict --check          # fail if one is missing or stale (CI)
+# Rewrite the predictions.yml of the instruments named (default: all): after a description changes
+predict *args:
+    cd backend && uv run python -m optismall predict {{args}}
+
+# Its files are its own (<name>.everything: database, images, cache, calibration).
+# --mode virtual | unwired, --test-pattern; --force and --url <server> pass on to the agent.
+#   just simulate fake-microscope --url <server>
+# The agent on a description's twin (optismall): nothing real touched, everything simulated
+simulate instrument *args:
+    cd backend && uv run --extra agent python -m optismall simulate {{instrument}} {{args}}
+
+# The whole loop on one instrument's twin: what it predicts, what images measure, what was true
+check-instrument instrument:
+    cd backend && uv run python -m optismall check instruments/{{instrument}}
+
+# optismall's own tests (tracing, naming, roles, the twin), with the backend's virtual environment
+test-optismall *args:
+    cd backend && uv run pytest ../optismall/tests -k "not integration" {{args}}
+
 # A rig's description run as its digital twin: its drivers on a virtual board, cameras rendered,
-# nothing real touched (NEWSWITCH_SIMULATE=virtual). It is its own device to the server
+# nothing real touched (optismall, run virtual). It is its own device to the server
 # (ARKITEKT_DEVICE_ID, unless set: <host>-<instrument>-twin) with its own mesh node (its state in
 # backend/.arkitekt/state-<instrument>-twin: one node per state folder), so it runs beside the real
 # rig rather than taking over its connection; the first start asks for a login.
 #   just twin johannes-frame --url <server>
 twin instrument *args:
-    cd backend && NEWSWITCH_CONFIG=instruments/{{instrument}} NEWSWITCH_SIMULATE=virtual ARKITEKT_DEVICE_ID="${ARKITEKT_DEVICE_ID:-$(hostname)-{{instrument}}-twin}" XDG_STATE_HOME="${XDG_STATE_HOME:-$PWD/.arkitekt/state-{{instrument}}-twin}" uv run --extra agent python app.py {{args}}
+    cd backend && ARKITEKT_DEVICE_ID="${ARKITEKT_DEVICE_ID:-$(hostname)-{{instrument}}-twin}" XDG_STATE_HOME="${XDG_STATE_HOME:-$PWD/.arkitekt/state-{{instrument}}-twin}" uv run --extra agent python -m optismall simulate {{instrument}} --mode virtual {{args}}
 
 # The network tested, not the camera: any description, everything simulated, each camera's stream
-# sending the time it sends and a frame number (NEWSWITCH_SIMULATE=debug), as its own device with
+# sending the time it sends and a frame number (optismall, --test-pattern), as its own device with
 # its own mesh node too (<host>-<instrument>-debug).
 #   just debug-stream johannes-frame --url <server>
 debug-stream instrument *args:
-    cd backend && NEWSWITCH_CONFIG=instruments/{{instrument}} NEWSWITCH_SIMULATE=debug ARKITEKT_DEVICE_ID="${ARKITEKT_DEVICE_ID:-$(hostname)-{{instrument}}-debug}" XDG_STATE_HOME="${XDG_STATE_HOME:-$PWD/.arkitekt/state-{{instrument}}-debug}" uv run --extra agent python app.py {{args}}
+    cd backend && ARKITEKT_DEVICE_ID="${ARKITEKT_DEVICE_ID:-$(hostname)-{{instrument}}-debug}" XDG_STATE_HOME="${XDG_STATE_HOME:-$PWD/.arkitekt/state-{{instrument}}-debug}" uv run --extra agent python -m optismall simulate {{instrument}} --test-pattern {{args}}
 
 # newswitch's native module (backend/native, Rust): acquisitions streamed into mikro exposure by
 # exposure, straight from the camera's ring. Needs a Rust toolchain (rustup, in ~/.cargo/bin).
@@ -181,7 +210,7 @@ types:
     cd frontend && yarn types
 
 # Fast tests, both halves (no running server needed)
-test: test-backend test-frontend
+test: test-backend test-optismall test-frontend
 
 test-backend:
     cd backend && uv run pytest -k "not integration"
@@ -192,6 +221,7 @@ test-frontend:
 # Everything, including integration tests
 test-all:
     cd backend && uv run pytest
+    cd backend && uv run pytest ../optismall/tests
     cd frontend && yarn test
 
 check: fmt-check lint types test

@@ -27,6 +27,7 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
+              - 'optismall/**'
               - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'
@@ -52,6 +53,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --all-extras --no-extra camera --dev
       - run: uv run pytest -k "not integration"
+      - run: uv run pytest ../optismall/tests -k "not integration"
 
   backend-coverage:
     needs: changes
@@ -73,6 +75,8 @@ jobs:
       - run: uv run ruff format --check .
 
       - run: uv run pytest --cov --cov-branch --cov-report=xml
+      # Every committed predictions.yml says what tracing its description says (optismall)
+      - run: uv run python -m optismall predict --check
       - uses: codecov/codecov-action@v5
         continue-on-error: true
         with:

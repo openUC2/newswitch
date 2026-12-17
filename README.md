@@ -167,8 +167,9 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 1. `NEWSWITCH_CONFIG=instruments/cam-test/microscope.yml` names the instrument, and `spec.load`
    reads it. Everything about the camera comes from that one file; only whether it shows a
    window is a global switch (`camera_debug_window` in `backend/sys_config.yaml`).
-2. Its `settings` section has `simulate: unwired` (a camera is only opened when it is not
-   simulated, and without the extra `camera` the optics stand in, with a warning) and
+2. It runs as a rig does: what its optics do is read from `predictions.yml` beside it (`just
+   predict cam-test` after changing the description), the camera is opened through uc2_cam_py,
+   and without the extra `camera` the start is refused. Its `settings` section has
    `camera_recording_dir` (where recordings go).
 3. `cameras()` in `newswitch/instrument/parts.py` finds the camera: the entry of
    its sensor in `hardware.cameras` (`protocol: usb3-vision`, `vendor: Simulated`).
@@ -249,8 +250,8 @@ Keys and options are described in [`backend/instruments/README.md`](backend/inst
 | --- | --- |
 | No window, and an error `debug_window=True: no X11 display available` | No display (headless session, or `DISPLAY` not set). The camera works anyway. |
 | No window, and an error `this build has no X11 support` | uc2_cam_py was built without the X11 headers. Install `libX11-devel` (Fedora) or `libx11-dev` (Debian/Ubuntu), then `uv sync --extra camera --reinstall-package uc2-cam-py`. |
-| Warning `uc2_cam_py cannot be imported`, rendered from the optics | The extra is not installed, or the MVS runtime libraries are missing. |
-| No window and no warning | `camera_debug_window` is `false` in `backend/sys_config.yaml`, or `settings.simulate` is `everything`, which opens no camera; check that `NEWSWITCH_CONFIG` reached the backend. |
+| The start is refused: `uc2_cam_py cannot be imported` | The extra is not installed, or the MVS runtime libraries are missing. Its twin (`just simulate cam-test`) renders the camera instead. |
+| No window and no error | `camera_debug_window` is `false` in `backend/sys_config.yaml`, or it runs on its twin (`just simulate`), which opens no camera; check that `NEWSWITCH_CONFIG` reached the backend. |
 | `camera_debug_window` should stay off | Set it to `false` in `backend/sys_config.yaml` (the default), e.g. on headless machines. It applies to every instrument. |
 
 ### Commits

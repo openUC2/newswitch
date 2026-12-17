@@ -1,14 +1,17 @@
 # Instruments
 
 An instrument is a folder: its description (`microscope.yml`) and the optics files it names.
-**newswitch only ever reads it.** What it does is worked out from those when a server starts, ray
-tracing with optiland, and kept in memory: nothing is written or cached, so a changed description
-only takes a restart. What changes while it runs
+**newswitch only ever reads it.** What its optics do is worked out ahead of a run by optismall
+(`../optismall`), ray tracing with optiland, into the `predictions.yml` beside it, under the
+description's design hash. A server reads that and refuses to start when it is missing or of
+another design: after changing a description, run `just predict <instrument>` and commit both. What
+changes while it runs
 (exposure, gain, positions) lives in its states and starts from each variable's `initial`.
 
 ```bash
-NEWSWITCH_CONFIG=instruments/fake-microscope/microscope.yml just agent --url <server>   # or its folder
-NEWSWITCH_CONFIG=instruments/fake-microscope/microscope.yml just dev                    # FastAPI and the frontend
+just simulate fake-microscope --url <server>        # the agent on its twin: nothing real touched
+NEWSWITCH_CONFIG=instruments/johannes-frame just agent --url <server>   # a rig, as it is wired
+just dev-fake                                       # FastAPI and the frontend, on the fake microscope's twin
 ```
 
 `NEWSWITCH_CONFIG` is the only thing that picks a microscope (the root `.env` and the Dockerfile
@@ -49,8 +52,8 @@ A source's power goes up to its `max_power`, whatever else its tune states.
 The sample holder is a cube like any other. Its `simulations` name what can be on it, at least one,
 and its `simulation` says which is. That is what a simulated run draws, and nothing else: what the
 optics predict and publish (pixel size, focus, which channels there are) follows from the design
-alone, as on a real instrument, which does not know what is mounted. Only `newswitch/simulation`
-reads a simulation (`tests/test_layering.py`).
+alone, as on a real instrument, which does not know what is mounted. Only optismall's twin reads a
+simulation, never newswitch (`tests/test_layering.py`).
 
 What the design does say of the sample is how deep a one the stage takes: `depth`, for a volume
 (a light sheet or a focused spot then lands somewhere in it, and the stage moves through it rather
@@ -167,7 +170,7 @@ plate, `electrode` of an electrode array). Every place is a system of the coordi
 `<grid>:<cube>:<name>` (`well:stage:B3`, `electrode:stage:D5`), to `move_to`; a bare `electrode:D5`
 is of the sample the camera sees.
 
-The compiler covers every simulation when a server starts. Calibration needs something to correlate: on an empty slide its arithmetic gives a meaningless
+optismall's compiler covers every simulation (`just predict`). Calibration needs something to correlate: on an empty slide its arithmetic gives a meaningless
 pixel size, without an error. An epi source's light is drawn from the beads, also what a sample
 reflects: a mirror is predicted right, but drawn dark.
 
@@ -177,7 +180,7 @@ the sample's numbers say what comes out. Light lost in a detector's read noise i
 Channels are found across every way the swaps can be set, each with the swaps that decide it: those
 for which another slot makes its light no longer arrive, or come from another sample, or in another
 band (a flip mirror, a filter). A swap that changes only how much arrives, an objective, decides
-none. `Compiled.channels` lists them, and `newswitch.tools.check_instrument` prints them per
+none. `Compiled.channels` lists them, and `just check-instrument` prints them per
 simulation; the acquisition planner offers each as a card, and a channel acquired sets its swaps.
 
 Channel names are inferred too, from the light path alone, never from what is on the sample: the
@@ -242,7 +245,7 @@ parts do to each other, which is also what the compiler reads.
 
 **A logical detector** is a physical detector and what is wired to it, and what it delivers is its
 axes. Nothing declares them: they follow from its parts and wires, and
-`newswitch.tools.check_instrument` prints them. An acquisition only loops over what a detector does
+`just check-instrument` prints them. An acquisition only loops over what a detector does
 not deliver.
 
 | Detector | Delivers | From |
@@ -297,7 +300,6 @@ at the working directory.
 
 ```yaml
 settings:
-  simulate: everything               # everything | virtual | debug | unwired | nothing, see "How it reaches hardware"
   db_path: arkitekt_agent.db         # state history and journal of the arkitekt agent
   image_dir: /tmp/newswitch/images   # where the file IO writes
   cache_dir: /tmp/newswitch/cache    # acquired frames; cleared on every start
@@ -314,9 +316,9 @@ every copy of a microscope): in `calibration_dir/<name>.yml`, the calibration st
 detector's pixels on the sample, per setup) and how far each holder was measured from its design's
 `mount` (`calibrate_mount`), and the design they are of (`Instrument.design_hash`: everything but
 `settings`, `ui` and where the file lies). Each start applies it while the design is that one;
-once the design changes, none of it is (`CalibrationState.stale`) until it is measured again. A run
-in another mode than the file states (`NEWSWITCH_SIMULATE`, the twin) keeps its own, in
-`calibration_dir/<mode>`, so a twin's calibration is never taken for the rig's.
+once the design changes, none of it is (`CalibrationState.stale`) until it is measured again. A twin
+(optismall) keeps its own, in `calibration_dir/<mode>`, so a twin's calibration is never taken for
+the rig's.
 
 ## What it shows
 
@@ -370,7 +372,7 @@ does not have, stops the start.
 Each has a view of its own, as its first: `view.bsx` beside its description where it is not written
 inside it, named by `file:` as the shared ones in `views/` are.
 
-All of these simulate everything. Only `cam-test` states hardware that exists; the others' `hardware`
+All of these run on their twin (`just simulate <name>`). Only `cam-test` states hardware that exists; the others' `hardware`
 sections are example wiring with made-up boards, axes and `steps_per_um`, and say so, for a real rig
 to replace. `fake-microscope` has no actuator on its tube lens, as a board's X, Y, Z and A are taken.
 
@@ -493,21 +495,24 @@ the free memory is refused too, and stopping one part way keeps nothing.
 
 ## How it reaches hardware
 
-`settings.simulate` says what has no hardware. `NEWSWITCH_SIMULATE` overrides it for one run without
-touching the file, so a rig's description runs as its twin with `NEWSWITCH_SIMULATE=virtual` (`just
-twin`) and as a stream check with `NEWSWITCH_SIMULATE=debug`:
+A description says what is wired, never whether it is simulated. newswitch runs it as wired: what
+the `hardware` section wires is driven, what it leaves out is held where it starts (each such
+variable is listed when a server starts), and what nothing can reach yet (a probe, a detector
+without a camera, a wire between signals) stops the start, every such thing listed. A wired camera
+without `uc2_cam_py` stops it too: nothing shows a rendered image in its place.
 
-| Value | Means |
+Simulating is optismall's (`../optismall`): its twin hands newswitch what it pretends to be, in one
+of three ways, with files of its own (database, images, cache, calibration) beside the rig's:
+
+| Run | Means |
 | --- | --- |
-| `everything` | Run a description dry: its `hardware` section opens nothing, apart from a board giving it the UC2 actions on a virtual bus. |
-| `virtual` | A rig's digital twin: its own drivers run on a virtual board shaped like its own (node map, homing with its back-off, steps per µm, `allow_motion`), and its cameras are rendered. Homing moves the stage, and a sample simulation with a `slide` (an opaque slide whose places are holes, e.g. `pinhole-slide` in `slot:A1`) shows a calibration slide, so `calibrate_mount` runs end to end; a twin never writes a mount into the description. |
-| `debug` | As `everything`, but each camera's stream (the agent's lovekit stream) sends the time it sends, a frame number and a bar sweeping across once a second, drawn at the stream's size: no camera, optics or conversion behind it. Held against a clock, what a viewer shows is the encoder, the network and the decoder alone; a skipped number is a frame lost on the way. |
-| `unwired` | What the section wires is real, the rest simulated: a real camera beside a simulated stage. Detectors are all real or all simulated, and without `uc2_cam_py` the optics stand in, with a warning. |
-| `nothing` | What the section does not wire stops the start, and every such thing is listed. So does a wired camera without `uc2_cam_py`: nothing here shows a rendered image in its place. |
+| `just simulate <name>` | Run a description dry: its `hardware` section opens nothing, apart from a board giving it the UC2 actions on a virtual bus. `--test-pattern` (`just debug-stream`): each camera's stream (the agent's lovekit stream) sends the time it sends, a frame number and a bar sweeping across once a second, drawn at the stream's size: no camera, optics or conversion behind it. Held against a clock, what a viewer shows is the encoder, the network and the decoder alone; a skipped number is a frame lost on the way. |
+| `just twin <name>` (`--mode virtual`) | A rig's digital twin: its own drivers run on a virtual board shaped like its own (node map, homing with its back-off, steps per µm, `allow_motion`), and its cameras are rendered. Homing moves the stage, and a sample simulation with a `slide` (an opaque slide whose places are holes, e.g. `pinhole-slide` in `slot:A1`) shows a calibration slide, so `calibrate_mount` runs end to end; a twin never writes a mount into the description. |
+| `just simulate <name> --mode unwired` | What the section wires is real, the rest simulated: a real camera beside a simulated stage. Detectors are all real or all simulated, and without `uc2_cam_py` the optics stand in, with a warning. |
 
 The cubes name their actuators; `hardware` says which driver reaches each, and with what. An actuator
 a cube names has to be declared there, or the description is refused; a variable can also name none,
-which `simulate: nothing` refuses.
+and is then held on a rig.
 
 | Key | Means |
 | --- | --- |
@@ -608,7 +613,7 @@ image reports its tag; a development build `git describe`, `v2026.0.0-beta.4-13-
 `release` where an image of it is fetched from. `instruments/johannes-frame` pins every node to the
 build it runs.
 
-On every start on real hardware (not `simulate: everything`) a server reads what the board and each
+On every start on real hardware (not on a twin's virtual board) a server reads what the board and each
 node run and compares it with this (the background task `keep_firmware`). As `on_start` says, it
 flashes what differs (`flash`, the default), only says so in `UC2State.last_error` (`check`), or
 does nothing (`off`). Every image is fetched first and its own version, read off its app descriptor,

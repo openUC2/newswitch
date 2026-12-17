@@ -1,0 +1,11 @@
+# The backend image is built from the root (backend/Dockerfile): only backend/ and optismall/ go in.
+*
+!backend
+!optismall
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage
+**/*.db
