@@ -1,7 +1,6 @@
 """The value types of what delivers images: a detector, and the axes it measures the sample along."""
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 # Built from the instrument, as what can deliver images is read off it; the detector manager then
@@ -16,29 +15,29 @@ class DetectorAxis:
     """What of the sample it measures: space, spectrum, microtime or time."""
     unit: str = ""
     """What `step` is in, native to what delivers it: um of a sensor's pitch, deg of a scan."""
-    size: Optional[int] = None
+    size: int | None = None
     """All of it, unbinned; None: set per acquisition (the planes of a stack)."""
-    step: Optional[float] = None
+    step: float | None = None
     delivered_by: str = ""
     binnable: bool = False
     """Whether its steps bin: a sensor's pixels do, a scan's positions do not."""
     window_start: int = 0
     """Where the part read out starts, in unbinned steps."""
-    window_size: Optional[int] = None
+    window_size: int | None = None
     """How much is read out, in unbinned steps; None: all of it."""
     binning: int = 1
-    delivered_size: Optional[int] = None
+    delivered_size: int | None = None
     """How many values an image has along it: its window, binned. Kept by `refresh`."""
 
     def __post_init__(self) -> None:
         """Published from the start."""
         self.refresh()
 
-    def windowed(self) -> Optional[int]:
+    def windowed(self) -> int | None:
         """How much of it is read out, unbinned; None when it has no size of its own."""
         return self.size if self.window_size is None else self.window_size
 
-    def delivered(self) -> Optional[int]:
+    def delivered(self) -> int | None:
         """How many values an image has along it: its window, binned."""
         windowed = self.windowed()
         return None if windowed is None else windowed // self.binning
@@ -72,16 +71,16 @@ class Detector:
     """What its values are: intensity (of light), temperature."""
     unit: str = ""
     """What its values are in: empty for counts, degC for a temperature."""
-    reading: Optional[float] = None
+    reading: float | None = None
     """The last value of a probe, while live (an electrode array's: its largest swing); None for an
     image."""
     measures_light: bool = True
     """Whether light is what it measures: False for a probe (a thermometer, an electrode array)."""
 
     # --- current readout: what the device applied, which its variables then report
-    current_exposure_ms: Optional[float] = None
-    current_gain: Optional[float] = None
-    current_frame_rate: Optional[float] = None
+    current_exposure_ms: float | None = None
+    current_gain: float | None = None
+    current_frame_rate: float | None = None
     """Frames per second; None: not limited."""
 
     def axis(self, name: str) -> DetectorAxis:
@@ -121,22 +120,22 @@ class Detector:
     # --- recording
     is_recording: bool = False
     """True while images are acquired (into the buffer, and to disk when storing)."""
-    recording_file: Optional[str] = None
+    recording_file: str | None = None
     """File the current or last session is recorded to; None when not storing."""
 
     # --- device: from the description, replaced by what the device reports once open
-    manufacturer: Optional[str] = None
+    manufacturer: str | None = None
     """Vendor as the camera library names it, passed on unchanged."""
-    model: Optional[str] = None
-    serial_number: Optional[str] = None
-    connection_type: Optional[str] = None
+    model: str | None = None
+    serial_number: str | None = None
+    connection_type: str | None = None
     """``"GigE"`` or ``"USB3"`` for a camera; None when no camera is behind the detector."""
-    device_index: Optional[int] = None
+    device_index: int | None = None
     """Index among the cameras of `connection_type`; selects the camera when no `serial_number` is
     given (not both)."""
-    buffer_size: Optional[int] = None
+    buffer_size: int | None = None
     """Images (slots) in the ring buffer."""
-    store_image_data: Optional[bool] = None
+    store_image_data: bool | None = None
     """Record every acquired image to disk."""
-    pixel_format: Optional[str] = None
+    pixel_format: str | None = None
     """E.g. ``"Mono8"``, ``"Mono16"``, ``"BayerRG8"``."""

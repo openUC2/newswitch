@@ -7,8 +7,8 @@ the credential check itself.
 """
 
 import base64
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 import yaml
@@ -297,10 +297,12 @@ def test_a_401_still_carries_cors_headers(client: TestClient) -> None:
 
 def test_agent_websocket_rejects_a_missing_token(client: TestClient) -> None:
     """1008 rather than a silent drop: the frontend keys its logout on that code."""
-    with pytest.raises(WebSocketDisconnect) as excinfo:  # noqa: PT012
-        with client.websocket_connect("/ws") as websocket:
-            websocket.send_json({"type": "INIT"})
-            websocket.receive_json()
+    with (
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect("/ws") as websocket,
+    ):
+        websocket.send_json({"type": "INIT"})
+        websocket.receive_json()
     assert excinfo.value.code == 1008
 
 
@@ -313,19 +315,23 @@ def test_agent_websocket_accepts_an_in_band_token(client: TestClient, token: str
 
 def test_stream_websocket_rejects_a_missing_token(client: TestClient) -> None:
     """Video sockets carry no frames until the auth frame is accepted."""
-    with pytest.raises(WebSocketDisconnect) as excinfo:  # noqa: PT012
-        with client.websocket_connect("/stream/frames/1") as websocket:
-            websocket.send_json({"type": "auth"})
-            websocket.receive_bytes()
+    with (
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect("/stream/frames/1") as websocket,
+    ):
+        websocket.send_json({"type": "auth"})
+        websocket.receive_bytes()
     assert excinfo.value.code == 1008
 
 
 def test_stream_websocket_rejects_a_wrong_token(client: TestClient) -> None:
     """Video sockets are gated like the agent socket."""
-    with pytest.raises(WebSocketDisconnect) as excinfo:  # noqa: PT012
-        with client.websocket_connect("/stream/frames/1") as websocket:
-            websocket.send_json({"type": "auth", "token": "nope"})
-            websocket.receive_bytes()
+    with (
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect("/stream/frames/1") as websocket,
+    ):
+        websocket.send_json({"type": "auth", "token": "nope"})
+        websocket.receive_bytes()
     assert excinfo.value.code == 1008
 
 

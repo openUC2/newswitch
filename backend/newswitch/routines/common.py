@@ -1,7 +1,5 @@
 """Building blocks the routines share: z sweeps, fields of view, acquisition steps."""
 
-from typing import Optional
-
 from arkitekt import Task
 
 from newswitch.managers import protocols
@@ -38,7 +36,7 @@ def acquire_step(
     done: int,
     total: int,
     message: str,
-    names: Optional[list[str]] = None,
+    names: list[str] | None = None,
 ) -> list[Frame]:
     """One step of a routine: a pause point, the frames, the progress (`done` of `total`)."""
     task.pausepoint()

@@ -17,9 +17,10 @@ Importing this needs the extra ``mikro``.
 
 import importlib.util
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Mapping
+from typing import Any
 
 from mikro import Mikro, dataset_arrays, space_3d, timelapse_3d
 from mikro.api import schema
@@ -422,7 +423,7 @@ class MikroDatasetStore:
                 try:
                     self._layers(str(scene.id), dataset, shown, order)
                     drawn += 1
-                except Exception:  # noqa: BLE001 - a scene is a view; the data is stored
+                except Exception:
                     logger.exception("scene %s: dataset %s not drawn", name, dataset)
             logger.info(
                 "scene %s (%s): %d of %d datasets drawn", scene.id, name, drawn, len(members)
@@ -539,8 +540,8 @@ class MikroDatasetStore:
     def _create_dataset(
         self,
         acquired: AcquiredRecord,
-        data: Any,
-        anchors: list[Any],  # noqa: ANN401
+        data: Any,  # noqa: ANN401 - whatever mikro takes as an array
+        anchors: list[Any],
     ) -> Any:  # noqa: ANN401 - mikro's ArrayDataset
         """The dataset of `acquired`: of `data` uploaded now, or of the store it was streamed
         into (`acquired.stream`), declared against a placeholder of its shape so mikro checks its

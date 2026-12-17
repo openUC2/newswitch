@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional, Union
+from typing import Any
 
 STAGE_AXES = ("X", "Y", "Z", "A")
 
@@ -43,7 +43,7 @@ class EStopChanged:
 class ButtonPressed:
     """A hardware button / firmware key-value event was received."""
 
-    key: Optional[str]
+    key: str | None
     data: Any
 
 
@@ -71,9 +71,9 @@ class UC2Node:
     image: str = ""
     build: str = ""
     mac: str = ""
-    wanted: Optional[str] = None
+    wanted: str | None = None
     """The env the description pins it to, if any."""
-    wanted_version: Optional[str] = None
+    wanted_version: str | None = None
     """The version it reports when it runs what is pinned."""
 
 
@@ -84,12 +84,6 @@ class BusError:
     message: str
 
 
-UC2Event = Union[
-    PositionUpdate,
-    MotionDone,
-    HomingChanged,
-    EStopChanged,
-    ButtonPressed,
-    NodeSeen,
-    BusError,
-]
+UC2Event = (
+    PositionUpdate | MotionDone | HomingChanged | EStopChanged | ButtonPressed | NodeSeen | BusError
+)

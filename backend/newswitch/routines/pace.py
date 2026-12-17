@@ -31,6 +31,7 @@ class Timing:
     """The wall time an acquisition spent in each phase (`PHASES`), and in all."""
 
     def __init__(self) -> None:
+        """It counts from now."""
         self.spent = dict.fromkeys((SETUP, *PHASES), 0.0)
         self.exposures = 0
         self._started = time.perf_counter()
@@ -52,6 +53,7 @@ class Timing:
 
     @property
     def total_s(self) -> float:
+        """From its start to its end, or to now."""
         return (self._ended or time.perf_counter()) - self._started
 
     @property
@@ -77,6 +79,7 @@ class Writes:
     last, so a failed one stops the acquisition at the next."""
 
     def __init__(self) -> None:
+        """No thread until the first is copied."""
         self._pool: ThreadPoolExecutor | None = None
         self._pending: Future[None] | None = None
 
@@ -110,7 +113,7 @@ class Writes:
         the thread."""
         try:
             self.wait()
-        except Exception:  # noqa: BLE001 - what failed is aborted with its stream
+        except Exception:
             logger.debug("a write failed as the acquisition ended", exc_info=True)
         if self._pool is not None:
             self._pool.shutdown(wait=True)

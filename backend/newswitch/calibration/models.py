@@ -31,5 +31,7 @@ class CalibratedMount:
     holder: str = model_field(description="Which of its holders")
     offset_x_um: float = model_field(default=0.0, description="Off its design's place, along x")
     offset_y_um: float = model_field(default=0.0, description="... and along y")
-    rotation_deg: float = model_field(default=0.0, description="Turned further than its design says")
+    rotation_deg: float = model_field(
+        default=0.0, description="Turned further than its design says"
+    )
     measured: str = model_field(default="", description="When it was measured, ISO 8601")

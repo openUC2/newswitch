@@ -4,9 +4,10 @@ An acquisition makes one record per position and detector: along the detector's 
 on the sample by its own route through the coordinate graph.
 """
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Callable, Mapping, Optional, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -99,7 +100,7 @@ class AcquiredRecord:
     name: str
     position: int
     detector: str
-    data: Optional[np.ndarray]
+    data: np.ndarray | None
     """Along `axes`, as the detector delivered it: a mirrored camera's images are not turned, its
     `registration` says so. None when it was streamed (`stream`)."""
     axes: tuple[Axis, ...]
@@ -130,7 +131,7 @@ class AcquiredRecord:
         (0.0, 0.0, 1.0, 0.0),
     )
     """``z, y, x`` stage micrometres to sample micrometres, for that mounting."""
-    stream: Optional[RecordStream] = None
+    stream: RecordStream | None = None
     """Where its pixels went as they were taken, when the store streamed them (`data` is None)."""
     shape: tuple[int, ...] = ()
     """Its shape and type, when it was streamed (there is no `data` to read them from)."""

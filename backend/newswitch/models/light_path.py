@@ -1,7 +1,6 @@
 """The light paths of a microscope: its elements and how light connects them, as it describes them."""
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from arkitekt import model_field
 
@@ -30,9 +29,9 @@ class LightEdge:
 
     source: str
     target: str
-    via: Optional[str] = None
+    via: str | None = None
     """Which way it leaves a dichroic or a splitter."""
-    side: Optional[str] = None
+    side: str | None = None
     """How it lands on the sample: epi, transmitted, orthogonal."""
 
 

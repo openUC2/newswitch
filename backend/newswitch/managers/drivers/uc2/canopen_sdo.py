@@ -18,7 +18,7 @@ import struct
 import time
 import zlib
 from collections.abc import Callable
-from typing import Any, Optional
+from typing import Any
 
 from newswitch.managers.drivers.uc2.replies import ScannedNode
 
@@ -111,7 +111,7 @@ def flash_node(
     attached: Attached,
     node_id: int,
     image: bytes,
-    progress: Optional[Callable[[int], None]] = None,
+    progress: Callable[[int], None] | None = None,
 ) -> None:
     """Send `image` (an app image) to a node's OTA, which writes it and reboots into it.
 

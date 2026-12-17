@@ -8,7 +8,6 @@ import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -36,7 +35,7 @@ class LocalFileIOManager:
     def __init__(
         self,
         state: IOState,
-        config: Optional[LocalFileConfig] = None,
+        config: LocalFileConfig | None = None,
     ) -> None:
         """
         Initialize the local file IO manager.
@@ -61,8 +60,8 @@ class LocalFileIOManager:
     def save_numpy_array(
         self,
         array: np.ndarray,
-        filename: Optional[str] = None,
-        format: Optional[FileFormat] = None,
+        filename: str | None = None,
+        format: FileFormat | None = None,
         rescale: bool = False,
     ) -> str:
         """

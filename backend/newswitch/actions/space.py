@@ -1,7 +1,5 @@
 """Going to a place, in any coordinate system the graph knows; and saying where each sample sits."""
 
-from typing import Optional
-
 from arkitekt import Task
 
 from newswitch.managers import protocols
@@ -10,7 +8,7 @@ from newswitch.managers.services.values import Values
 from newswitch.models.space import Position
 
 
-def _looking(space: SpaceManager, detector: Optional[str], sample: Optional[str] = None) -> str:
+def _looking(space: SpaceManager, detector: str | None, sample: str | None = None) -> str:
     """The detector named, or else the first imaging one of the sample that is on, or else the
     first imaging one of it. Of the only sample, unless one is named.
 
@@ -37,7 +35,7 @@ def move_to(
     values: Values,
     task: Task,
     position: Position,
-    detector: Optional[str] = None,
+    detector: str | None = None,
 ) -> None:
     """Look at a place: the middle of the detector's image goes there.
 
@@ -55,7 +53,7 @@ def move_to(
     values.set(space.targets(position, looking), task=task)
 
 
-def set_sample_origin_here(space: SpaceManager, detector: Optional[str] = None) -> None:
+def set_sample_origin_here(space: SpaceManager, detector: str | None = None) -> None:
     """Make where a detector looks now its sample's x and y 0.
 
     Args:
@@ -65,7 +63,7 @@ def set_sample_origin_here(space: SpaceManager, detector: Optional[str] = None) 
 
 
 def register_mount(
-    space: SpaceManager, matrix: list[list[float]], sample: Optional[str] = None
+    space: SpaceManager, matrix: list[list[float]], sample: str | None = None
 ) -> None:
     """Say where what a sample is mounted on sits on its stage.
 
@@ -80,7 +78,7 @@ def mount_holder(
     space: SpaceManager,
     expanse_manager: protocols.ExpanseManager,
     holder: str,
-    sample: Optional[str] = None,
+    sample: str | None = None,
 ) -> None:
     """Mount another holder: a new sample, where the description says it sits.
 

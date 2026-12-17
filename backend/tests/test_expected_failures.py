@@ -26,7 +26,7 @@ REFUSED = sorted((Path(__file__).parents[2] / "configs/expected-failures/refused
 
 def expected_of(path: Path) -> list[str]:
     """What a file says must be said about it."""
-    return re.findall(r"^# expected: (.+)$", path.read_text(), re.M)
+    return re.findall(r"^# expected: (.+)$", path.read_text(), re.MULTILINE)
 
 
 def test_there_are_some() -> None:

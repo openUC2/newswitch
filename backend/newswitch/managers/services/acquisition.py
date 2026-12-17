@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 from newswitch.managers.protocols import MetadataManager
 from newswitch.managers.protocols.cache import CacheManager
@@ -36,7 +35,7 @@ class AcquisitionManager:
         self.optics_manager = optics_manager
         self.cache_manager = cache_manager
 
-    def acquire(self, names: Optional[list[str]] = None) -> list[Frame]:
+    def acquire(self, names: list[str] | None = None) -> list[Frame]:
         """A frame from each active detector that takes images (only those in `names`, when given).
 
         Each frame is cached, gets the metadata of its light path, and is added to the expanse; where

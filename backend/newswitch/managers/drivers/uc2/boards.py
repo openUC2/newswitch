@@ -47,6 +47,7 @@ class UC2Boards:
         return iter(self.buses.values())
 
     def __len__(self) -> int:
+        """How many there are."""
         return len(self.buses)
 
     async def abackground(self) -> None:

@@ -11,7 +11,6 @@ import logging
 import sys
 import threading
 from pathlib import Path
-from typing import Optional
 
 import pytest
 import yaml
@@ -22,8 +21,8 @@ from newswitch import sys_config
 from newswitch.actions.detector import close_detector
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
-from newswitch.microscope.parts import build_detector_manager
 from newswitch.managers.protocols import DetectorManager
+from newswitch.microscope.parts import build_detector_manager
 from newswitch.settings import Settings
 from newswitch.states.detector import DetectorState
 from tests.conftest import run_settings
@@ -45,7 +44,7 @@ def camera_instrument() -> spec.Instrument:
 
 
 def _build(
-    config: Settings, instrument: spec.Instrument, mode: Optional[twin.Mode] = None
+    config: Settings, instrument: spec.Instrument, mode: twin.Mode | None = None
 ) -> DetectorManager:
     """Call `build_detector_manager` with a fresh state, at the instrument's initial values: on the
     twin run as `mode` says, or real (None)."""

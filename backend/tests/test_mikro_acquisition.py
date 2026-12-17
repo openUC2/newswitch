@@ -25,27 +25,27 @@ from arkitekt_fastapi.testing import AsyncAgentTestClient
 
 pytest.importorskip("mikro")
 
-from datetime import datetime  # noqa: E402
+from datetime import datetime
 
-from mikro import Mikro, timelapse_3d  # noqa: E402
-from optismall.twin.parts import build_microscope  # noqa: E402
+from mikro import Mikro, timelapse_3d
+from optismall.twin.parts import build_microscope
 
-from newswitch.infra.accounts.auth import AllowAllAuthenticator  # noqa: E402
-from newswitch.infra.mikro.connection import MikroConnection  # noqa: E402
-from newswitch.infra.mikro.store import MikroDatasetStore  # noqa: E402
-from newswitch.instrument import spec  # noqa: E402
-from newswitch.microscope.parts import Microscope  # noqa: E402
-from newswitch.models.acquisition import (  # noqa: E402
+from newswitch.infra.accounts.auth import AllowAllAuthenticator
+from newswitch.infra.mikro.connection import MikroConnection
+from newswitch.infra.mikro.store import MikroDatasetStore
+from newswitch.instrument import spec
+from newswitch.microscope.parts import Microscope
+from newswitch.models.acquisition import (
     AcquiredDataset,
     AcquisitionChannel,
     AcquisitionPlan,
 )
-from newswitch.routines.acquire import acquire  # noqa: E402
-from tests.conftest import (  # noqa: E402
+from newswitch.routines.acquire import acquire
+from tests.conftest import (
     acquisition,
     collect_until_completed,
     run_settings,
-    twin_app,  # noqa: E402
+    twin_app,
 )
 from tests.test_acquire import assert_same_beads, bead_pixels
 

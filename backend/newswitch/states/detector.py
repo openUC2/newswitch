@@ -10,7 +10,7 @@ class DetectorState:
     """The detectors, and whether they stream."""
 
     is_acquiring: bool = False
-    detectors: list[Detector] = field(default_factory=lambda: [])
+    detectors: list[Detector] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
     """What the detectors are called: what a detector's action can be asked of
     (``withStateChoices("self.detector.names")``)."""

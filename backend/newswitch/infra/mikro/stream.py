@@ -287,7 +287,7 @@ class MikroRecordStream:
         self.finished = True
         try:
             self.upload.finish()
-        except Exception:  # noqa: BLE001 - what failed is what is being dropped
+        except Exception:  # noqa: BLE001, S110 - what failed is what is being dropped
             pass
         self._drop()
 
@@ -297,7 +297,7 @@ class MikroRecordStream:
         for grant in self.grants:
             try:
                 self.client.finish_zarr_upload(store_id=str(grant.store), valid=False)
-            except Exception:  # noqa: BLE001 - dropping must not hide why the acquisition failed
+            except Exception:
                 logger.exception("mikro upload %s: could not be dropped", grant.store)
 
 

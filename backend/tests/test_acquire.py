@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 import pytest
@@ -15,6 +16,7 @@ from scipy import ndimage
 
 from newswitch.infra.mikro.none import NoDatasetStore
 from newswitch.instrument import spec
+from newswitch.managers.protocols.dataset_store import AcquiredRecord
 from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import (
     AcquiredDataset,
@@ -23,7 +25,6 @@ from newswitch.models.acquisition import (
     AcquisitionPosition,
     AcquisitionStack,
 )
-from newswitch.managers.protocols.dataset_store import AcquiredRecord
 from newswitch.routines.acquire import acquire as run_plan
 from tests.conftest import acquisition as plan
 from tests.conftest import run_settings

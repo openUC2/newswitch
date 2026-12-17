@@ -6,8 +6,6 @@ boards, no detectors, no variables), and its actions have nothing to choose from
 name the contexts and states, which arkitekt reads.
 """
 
-from typing import Tuple
-
 from newswitch.calibration.states import CalibrationState, MountCalibrationState
 from newswitch.managers.drivers.uc2.boards import UC2Boards
 from newswitch.managers.protocols.acquisition import AcquisitionManager
@@ -35,7 +33,7 @@ from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 
 async def provide_core(
     run: Run,
-) -> Tuple[
+) -> tuple[
     IOManager,
     IOState,
     HookManager,
@@ -74,13 +72,13 @@ async def provide_core(
 
 async def provide_values(
     run: Run,
-) -> Tuple[Values, MoveState, SwapState, TuneState, SourceState]:
+) -> tuple[Values, MoveState, SwapState, TuneState, SourceState]:
     """Every variable."""
     m = run.microscope
     return m.values, m.move_state, m.swap_state, m.tune_state, m.source_state
 
 
-async def provide_detector(run: Run) -> Tuple[DetectorManager, DetectorState, AcquisitionManager]:
+async def provide_detector(run: Run) -> tuple[DetectorManager, DetectorState, AcquisitionManager]:
     """The detectors, and acquiring images with them."""
     m = run.microscope
     return m.detector, m.detector_state, m.acquisition
@@ -91,7 +89,7 @@ async def provide_focus(run: Run) -> AutofocusState:
     return run.microscope.autofocus_state
 
 
-async def provide_uc2(run: Run) -> Tuple[UC2Boards, UC2State]:
+async def provide_uc2(run: Run) -> tuple[UC2Boards, UC2State]:
     """The UC2 boards (none, on a microscope without one)."""
     return run.microscope.uc2, run.microscope.uc2_state
 

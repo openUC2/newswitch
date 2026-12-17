@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
-from typing import TYPE_CHECKING, AsyncIterator, Optional
+from typing import TYPE_CHECKING
 
 from newswitch.instrument.hardware import Firmware
 from newswitch.instrument.options import UC2RestBusConfig
@@ -65,21 +66,21 @@ class UC2RestBus:
     def __init__(
         self,
         state: UC2State,
-        config: Optional[UC2RestBusConfig] = None,
-        firmware: Optional[Firmware] = None,
+        config: UC2RestBusConfig | None = None,
+        firmware: Firmware | None = None,
     ) -> None:
         """Initialize the serial transport with shared bus state (no I/O yet)."""
         self.state = state
         self.config = config or UC2RestBusConfig()
         self.firmware = firmware
         self._broker = UC2EventBroker()
-        self._client: Optional["AsyncUC2Client"] = None
+        self._client: AsyncUC2Client | None = None
         self._connected = asyncio.Event()
         self._last_position_publish: dict[str, float] = {}
-        self._port: Optional[str] = None  # the port the board answered on
+        self._port: str | None = None  # the port the board answered on
         self._may_connect = asyncio.Event()  # cleared while the port is lent out (flashing)
         self._may_connect.set()
-        self._pump: Optional[asyncio.Task[None]] = None
+        self._pump: asyncio.Task[None] | None = None
 
     # -- mapping helpers -----------------------------------------------------------
 
@@ -95,7 +96,7 @@ class UC2RestBus:
 
     def to_steps(self, axis: str, value: float) -> int:
         """Convert micrometers (degrees for A) into hardware steps."""
-        return int(round(value * self.scale_for_axis(axis)))
+        return round(value * self.scale_for_axis(axis))
 
     def to_units(self, axis: str, steps: float) -> float:
         """Convert hardware steps into micrometers (degrees for A)."""
@@ -123,7 +124,7 @@ class UC2RestBus:
                     self._pump.cancel()
                     raise
                 # The pump alone was cancelled: the port is lent out (`_port_lent`).
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - whatever ended the link: it is said, and retried
                 self.state.last_error = str(exc)
                 self._broker.publish(BusError(message=str(exc)))
                 logger.warning("UC2 serial bus error: %s — reconnecting in %.0f s", exc, backoff)
@@ -252,11 +253,11 @@ class UC2RestBus:
                 f"{what}: motion is disabled on this board (allow_motion: false); nothing was sent"
             )
 
-    async def _require_client(self, timeout: float = 30.0) -> "AsyncUC2Client":
+    async def _require_client(self, timeout: float = 30.0) -> AsyncUC2Client:
         """Wait for the background connection and return the async client."""
         try:
             await asyncio.wait_for(self._connected.wait(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             raise RuntimeError(
                 "UC2 serial bus is not connected — the background task is not "
                 "running, or no UC2 board answered on the serial port "
@@ -272,8 +273,8 @@ class UC2RestBus:
         axis: str,
         target: float,
         is_absolute: bool = False,
-        speed: Optional[float] = None,
-        acceleration: Optional[float] = None,
+        speed: float | None = None,
+        acceleration: float | None = None,
     ) -> float:
         """Move one axis; the firmware-blocking wait runs in a worker thread.
 
@@ -325,9 +326,12 @@ class UC2RestBus:
 
         async def ended() -> int:
             async for event in self._broker.subscribe():
-                if isinstance(event, HomingChanged) and event.axis == axis.upper():
-                    if event.status in (2, 3):
-                        return event.status
+                if (
+                    isinstance(event, HomingChanged)
+                    and event.axis == axis.upper()
+                    and event.status in (2, 3)
+                ):
+                    return event.status
             raise RuntimeError("the board's messages ended")
 
         end = asyncio.ensure_future(ended())
@@ -393,7 +397,7 @@ class UC2RestBus:
         )
         return nodes
 
-    async def aidentify(self) -> Optional[UC2Node]:
+    async def aidentify(self) -> UC2Node | None:
         """The board on the port, from its ``/state_get``."""
         client = await self._require_client()
         reply = await client.call(lambda: client.sync.state.get_state(timeout=3))
@@ -402,15 +406,13 @@ class UC2RestBus:
 
     # -- firmware ------------------------------------------------------------------
 
-    async def aflash_board(self, image: "fw.FirmwareImage", report: "fw.Report") -> None:
+    async def aflash_board(self, image: fw.FirmwareImage, report: fw.Report) -> None:
         """Close the port, write `image` with esptool, and reconnect (the board resets)."""
         async with self._port_lent() as port:
             await fw.esptool_flash(port, image, report)
         await self._require_client(timeout=60.0)
 
-    async def aflash_node(
-        self, can_id: int, image: "fw.FirmwareImage", report: "fw.Report"
-    ) -> None:
+    async def aflash_node(self, can_id: int, image: fw.FirmwareImage, report: fw.Report) -> None:
         """Stream `image` through the master to a CAN node (UC2-REST's CAN OTA). The node writes it
         to its free slot and reboots into it."""
         client = await self._require_client()
@@ -460,7 +462,7 @@ class UC2RestBus:
 
     # -- illumination -------------------------------------------------------------------
 
-    async def aset_laser(self, channel: int, value: int, node: Optional[int] = None) -> None:
+    async def aset_laser(self, channel: int, value: int, node: int | None = None) -> None:
         """Set a laser/LED PWM channel; the master routes it to its node (`node` is not needed)."""
         client = await self._require_client()
         await client.set_laser(channel=channel, value=value)

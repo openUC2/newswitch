@@ -16,10 +16,10 @@ from arkitekt import Task
 from optismall.twin.drivers import Simulated
 from optismall.twin.parts import build_microscope
 
-from newswitch.managers.drivers.base import Context, Report, register_driver
 from newswitch.instrument import spec
 from newswitch.instrument.options import OtherOptions
 from newswitch.instrument.spec import Variable
+from newswitch.managers.drivers.base import Context, Report, register_driver
 from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.routines.acquire import acquire

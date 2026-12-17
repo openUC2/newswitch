@@ -17,6 +17,7 @@ from optismall.twin.parts import build_microscope
 
 from newswitch.calibration.light_path import calibrate_light_path
 from newswitch.instrument import spec
+from newswitch.managers.services.stage import stage_of
 from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import (
     AcquisitionChannel,
@@ -25,7 +26,6 @@ from newswitch.models.acquisition import (
     AcquisitionStack,
 )
 from newswitch.routines.autofocus import autofocus_sweep
-from newswitch.managers.services.stage import stage_of
 from tests.conftest import run_settings
 from tests.test_acquire import StateStore, acquire
 
@@ -90,7 +90,7 @@ def test_each_wheel_does_what_it_is_for(tmp_path: Path) -> None:
     m = described(tmp_path, two_wheels)
     assert m.values is not None
     m.values.set({"laser_488.power": 20.0})
-    counts = lambda: m.optics_state.detectors["camera_green"].expected_counts  # noqa: E731
+    counts = lambda: m.optics_state.detectors["camera_green"].expected_counts
     open_counts = counts()
     assert open_counts > 0
     m.values.set({"emission_wheel.slot": 3})  # passes no green

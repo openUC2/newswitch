@@ -3,8 +3,10 @@
 import asyncio
 import threading
 import time
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 
 import numpy as np
 import pytest
@@ -14,17 +16,17 @@ from fastapi.testclient import TestClient
 from main_fastapi import provide_frame_broadcaster
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
-from newswitch.microscope.run import Run
 from newswitch.managers.protocols.frame_sink import FrameSink, RgbaFrame, RgbaSink
+from newswitch.microscope.run import Run
 from tests.conftest import run_settings
 
 pytest.importorskip("lovekit")
 
-from app import (  # noqa: E402  (needs the extra "agent")
+from app import (
     app,
     provide_lovekit_sink,
 )
-from newswitch.infra.streaming.lovekit import (  # noqa: E402
+from newswitch.infra.streaming.lovekit import (
     PLACEMENT_INTERVAL_S,
     STREAM_MAX_WIDTH,
     CameraStream,
@@ -67,13 +69,13 @@ class FakePublished:
         """The track of `declaration` (lovekit's ``live[declaration]``)."""
         return self.tracks[declaration.key]  # type: ignore[attr-defined]
 
-    async def __aenter__(self) -> "FakePublished":
+    async def __aenter__(self) -> Self:
         """Published."""
         return self
 
     async def __aexit__(self, *_: object) -> None:
         """Unpublished."""
-        return None
+        return
 
 
 class FakeLovekit:
@@ -143,7 +145,7 @@ def test_the_agent_publishes_the_detectors(tmp_path: Path) -> None:
 def test_without_detectors_the_agent_publishes_nothing() -> None:
     """No detector: a sink of no cameras all the same, and the publisher returns at once."""
     current = SimpleNamespace(
-        instrument=SimpleNamespace(detectors=lambda: []),
+        instrument=SimpleNamespace(detectors=list),
         settings=SimpleNamespace(test_pattern=False),
     )
     sink, streams = asyncio.run(provide_lovekit_sink(current))  # type: ignore[arg-type]
@@ -156,7 +158,9 @@ def test_without_detectors_the_agent_publishes_nothing() -> None:
 def test_lovekit_publishes_only_its_own_sink() -> None:
     """The publisher refuses another FrameSink (a misprovided context fails loudly)."""
     with pytest.raises(TypeError, match="LovekitSink"):
-        asyncio.run(publish_camera_streams(FakeLovekit(), FrameBroadcaster(), CameraStreams(), SpaceState()))  # type: ignore[arg-type]
+        asyncio.run(
+            publish_camera_streams(FakeLovekit(), FrameBroadcaster(), CameraStreams(), SpaceState())
+        )  # type: ignore[arg-type]
 
 
 def test_fastapi_serves_files_and_cache_of_its_agent(virtual_microscope_app: FastAPI) -> None:
@@ -305,7 +309,9 @@ def test_a_frame_its_driver_converted_is_sent_as_it_is() -> None:
     rgba = np.zeros((4, 8, 4), dtype=np.uint8)
 
     async def run() -> None:
-        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState()))  # type: ignore[arg-type]
+        task = asyncio.create_task(
+            publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState())
+        )  # type: ignore[arg-type]
         while lovekit.published is None:
             await asyncio.sleep(0)
         sink.broadcast_rgba("main", RgbaFrame(rgba, (10.0, 200.0), 0.002))
@@ -337,7 +343,9 @@ def test_every_stream_declares_its_pixel_axes() -> None:
     lovekit = FakeLovekit()
 
     async def run() -> None:
-        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState()))  # type: ignore[arg-type]
+        task = asyncio.create_task(
+            publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState())
+        )  # type: ignore[arg-type]
         while lovekit.published is None:
             await asyncio.sleep(0)
         lovekit.published.stopped.set()
@@ -370,7 +378,9 @@ def test_a_placed_cameras_stream_says_where_its_frames_are() -> None:
     """As a frame goes out, its stream's placement follows the camera's; a camera the space does
     not place has none."""
     sink = LovekitSink([CameraStream("main", "main", "Main"), CameraStream("side", "side", "Side")])
-    space = SpaceState(detectors={"main": DetectorPlacement(detector="main", to_sample=TO_SAMPLE, sample="sample")})
+    space = SpaceState(
+        detectors={"main": DetectorPlacement(detector="main", to_sample=TO_SAMPLE, sample="sample")}
+    )
     live = CameraStreams()
     lovekit = FakeLovekit()
     rgba = np.zeros((4, 8, 4), dtype=np.uint8)
@@ -411,12 +421,16 @@ def test_a_stream_moved_by_less_than_half_a_pixel_has_not_moved() -> None:
     assert not placement_moved([], [], 0.5)
 
 
-def test_a_moving_stream_is_placed_again_at_most_twice_a_second(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_moving_stream_is_placed_again_at_most_twice_a_second(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Every frame of a moving stage would update the whole state: once per interval at most,
     each camera on its own."""
     clock = [1000.0]
     monkeypatch.setattr("newswitch.infra.streaming.lovekit.time.monotonic", lambda: clock[0])
-    space = SpaceState(detectors={"main": DetectorPlacement(detector="main", to_sample=TO_SAMPLE, sample="sample")})
+    space = SpaceState(
+        detectors={"main": DetectorPlacement(detector="main", to_sample=TO_SAMPLE, sample="sample")}
+    )
     live = CameraStreams()
     placements = _Placements(live, space, ["main"])
     main = CameraStream("main", "main", "Main")
@@ -431,4 +445,4 @@ def test_a_moving_stream_is_placed_again_at_most_twice_a_second(monkeypatch: pyt
         clock[0] += 1 / 15
 
     assert len(updates) == 4
-    assert all(b - a >= PLACEMENT_INTERVAL_S for a, b in zip(updates, updates[1:]))
+    assert all(b - a >= PLACEMENT_INTERVAL_S for a, b in pairwise(updates))

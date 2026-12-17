@@ -5,7 +5,7 @@ Implemented by `newswitch.calibration.manager.CalibrationManager`; the runtime n
 """
 
 from collections.abc import Callable
-from typing import Optional, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from newswitch.instrument.spec import Mount
 from newswitch.managers.protocols.base import Manager
@@ -18,7 +18,7 @@ class CalibrationManager(Manager, Protocol):
 
     on_change: Callable[[], None]
 
-    def light_path(self, key: str) -> Optional[CalibratedLightPath]:
+    def light_path(self, key: str) -> CalibratedLightPath | None:
         """What was measured of the light path `key` (`LightPathSnapshot.key`), if it was."""
         ...
 
@@ -26,10 +26,10 @@ class CalibrationManager(Manager, Protocol):
         """Keep what was measured of a light path, replacing what was of it."""
         ...
 
-    def mount(self, sample: str, holder: str) -> Optional[Mount]:
+    def mount(self, sample: str, holder: str) -> Mount | None:
         """Where `holder` of `sample` was measured to sit, if it was."""
         ...
 
-    def set_mount(self, sample: str, holder: str, mount: Mount) -> Optional[str]:
+    def set_mount(self, sample: str, holder: str, mount: Mount) -> str | None:
         """Keep where `holder` of `sample` was measured to sit; where it was kept, if anywhere."""
         ...

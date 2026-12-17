@@ -34,7 +34,6 @@ Needs the extra ``agent`` (``uv sync --extra agent``).
 """
 
 import sys
-from typing import Tuple
 
 from arkitekt import App, run
 from lovekit import Lovekit
@@ -54,11 +53,11 @@ from newswitch.infra.ui import declare_agent_ui
 from newswitch.infra.ui.plate import PLATE_FILE
 from newswitch.instrument.spec import Instrument
 from newswitch.logging_setup import setup_logging
+from newswitch.managers.protocols.dataset_store import DatasetStore
+from newswitch.managers.protocols.frame_sink import FrameSink
 from newswitch.microscope import registry
 from newswitch.microscope.registry import DESCRIPTION, IDENTIFIER, VERSION
 from newswitch.microscope.run import Run
-from newswitch.managers.protocols.dataset_store import DatasetStore
-from newswitch.managers.protocols.frame_sink import FrameSink
 from newswitch.settings import BACKEND_DIR, load_settings
 
 
@@ -68,7 +67,7 @@ def cameras_of(instrument: Instrument) -> list[CameraStream]:
     return [CameraStream(detector=name, key=name, title=name) for name in instrument.detectors()]
 
 
-async def provide_lovekit_sink(current: Run) -> Tuple[FrameSink, CameraStreams]:
+async def provide_lovekit_sink(current: Run) -> tuple[FrameSink, CameraStreams]:
     """Startup: the detectors stream to a lovekit sink, one stream per detector (none, without
     detectors: the publisher then has nothing to publish)."""
     # with a test pattern the network is tested, not the cameras (`just debug-stream`)

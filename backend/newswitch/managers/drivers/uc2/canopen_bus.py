@@ -16,7 +16,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
+from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING, Any
 
 from newswitch.instrument.hardware import Firmware
 from newswitch.instrument.options import AxisHoming, UC2CanBusConfig
@@ -73,15 +74,15 @@ class UC2CanBus:
     def __init__(
         self,
         state: UC2State,
-        config: Optional[UC2CanBusConfig] = None,
-        firmware: Optional[Firmware] = None,
+        config: UC2CanBusConfig | None = None,
+        firmware: Firmware | None = None,
     ) -> None:
         """Initialize the CAN transport with shared bus state (no I/O yet)."""
         self.state = state
         self.config = config or UC2CanBusConfig()
         self.firmware = firmware
         self._broker = UC2EventBroker()
-        self._client: Optional["AsyncUC2Client"] = None
+        self._client: AsyncUC2Client | None = None
         # Where each axis is known to be, in steps (`_believed`).
         self._known_steps: dict[str, int] = {}
         # When each axis's position was last passed on (`_due`).
@@ -111,7 +112,7 @@ class UC2CanBus:
         }
         return subs[axis.upper()]
 
-    def axis_for_node(self, node_id: int, sub: int = 0) -> Optional[str]:
+    def axis_for_node(self, node_id: int, sub: int = 0) -> str | None:
         """Return the stage axis served by a CAN (node id, sub-axis), if any."""
         for axis in ("X", "Y", "Z", "A"):
             if self.node_for_axis(axis) == node_id and self.sub_for_axis(axis) == sub:
@@ -130,7 +131,7 @@ class UC2CanBus:
 
     def to_steps(self, axis: str, value: float) -> int:
         """Convert micrometers (degrees for A) into hardware steps."""
-        return int(round(value * self.scale_for_axis(axis)))
+        return round(value * self.scale_for_axis(axis))
 
     def to_units(self, axis: str, steps: float) -> float:
         """Convert hardware steps into micrometers (degrees for A)."""
@@ -168,7 +169,7 @@ class UC2CanBus:
                 )  # normal exit (never happens today, pump is endless)
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - whatever ended the link: it is said, and retried
                 self.state.last_error = str(exc)
                 self._broker.publish(BusError(message=str(exc)))
                 logger.warning("UC2 CAN bus error: %s — reconnecting in %.0f s", exc, backoff)
@@ -257,7 +258,10 @@ class UC2CanBus:
         `position_update_min_interval_s`. One of an axis at rest always is (it stopped there, or
         it changed while standing still)."""
         now = asyncio.get_running_loop().time()
-        if running and now - self._last_passed.get(axis, -1e9) < self.config.position_update_min_interval_s:
+        if (
+            running
+            and now - self._last_passed.get(axis, -1e9) < self.config.position_update_min_interval_s
+        ):
             return False
         self._last_passed[axis] = now
         return True
@@ -277,11 +281,11 @@ class UC2CanBus:
         self._known_steps[axis] = steps
         return True
 
-    async def _require_client(self, timeout: float = 30.0) -> "AsyncUC2Client":
+    async def _require_client(self, timeout: float = 30.0) -> AsyncUC2Client:
         """Wait for the background connection and return the async client."""
         try:
             await asyncio.wait_for(self._connected.wait(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             raise RuntimeError(
                 "UC2 CAN bus is not connected — the background task is not "
                 "running, or the CAN adapter/hardware is unreachable "
@@ -297,8 +301,8 @@ class UC2CanBus:
         axis: str,
         target: float,
         is_absolute: bool = False,
-        speed: Optional[float] = None,
-        acceleration: Optional[float] = None,
+        speed: float | None = None,
+        acceleration: float | None = None,
     ) -> float:
         """Move one axis (event-driven wait on the TPDO done edge)."""
         self._may_move("amove_axis")
@@ -321,19 +325,17 @@ class UC2CanBus:
             self._known_steps[axis.upper()] = final_steps
         return self.to_units(axis, final_steps)
 
-    def _resting_at(self, client: "AsyncUC2Client", axis: str, steps: int) -> bool:
+    def _resting_at(self, client: AsyncUC2Client, axis: str, steps: int) -> bool:
         """Whether `axis` stands still at `steps`: where it is believed to be (`_believed`), its
         node seen not running."""
         if self._known_steps.get(axis.upper()) != steps:
             return False
-        motor = client.sync._listener.get_motor(  # noqa: SLF001 - TPDO cache
-            self.node_for_axis(axis), self.sub_for_axis(axis)
-        )
+        motor = client.sync._listener.get_motor(self.node_for_axis(axis), self.sub_for_axis(axis))
         return bool(motor is not None and motor.seen and not motor.running)
 
     async def _move_and_wait(
         self,
-        client: "AsyncUC2Client",
+        client: AsyncUC2Client,
         node: int,
         sub: int,
         steps: int,
@@ -367,7 +369,7 @@ class UC2CanBus:
         seen_running = False
         try:
             while True:
-                motor = client.sync._listener.get_motor(node, sub)  # noqa: SLF001 - TPDO cache
+                motor = client.sync._listener.get_motor(node, sub)
                 running = bool(motor is not None and motor.seen and motor.running)
                 if running:
                     seen_running = True
@@ -378,14 +380,16 @@ class UC2CanBus:
                 ):
                     break
                 if loop.time() - started > self.config.move_timeout_s:
-                    raise TimeoutError(f"node {node} still moving after {self.config.move_timeout_s:.0f} s")
+                    raise TimeoutError(
+                        f"node {node} still moving after {self.config.move_timeout_s:.0f} s"
+                    )
                 await asyncio.sleep(0.02)
         except asyncio.CancelledError:
             await asyncio.shield(client.stop(axis=sub, node_id=node))
             raise
         if is_absolute:
             return steps
-        motor = client.sync._listener.get_motor(node, sub)  # noqa: SLF001
+        motor = client.sync._listener.get_motor(node, sub)
         return int(motor.position) if motor is not None else 0
 
     async def astop_axis(self, axis: str) -> None:
@@ -413,7 +417,7 @@ class UC2CanBus:
             raise RuntimeError(f"Homing axis {axis} failed or timed out")
 
     @staticmethod
-    async def _homed(client: "AsyncUC2Client", node: int, sub: int, timeout: float) -> bool:
+    async def _homed(client: AsyncUC2Client, node: int, sub: int, timeout: float) -> bool:
         """Whether the homing just started ends done (not timed out), as the node broadcasts it.
 
         A node keeps saying "done" of its last homing until the next one starts: so first its
@@ -425,7 +429,7 @@ class UC2CanBus:
         started = loop.time()
         seen_homing = False
         while loop.time() - started < timeout:
-            motor = client.sync._listener.get_motor(node, sub)  # noqa: SLF001 - the TPDO cache
+            motor = client.sync._listener.get_motor(node, sub)
             status = None if motor is None or not motor.seen else motor.homing_status
             if status == homing:
                 seen_homing = True
@@ -438,12 +442,12 @@ class UC2CanBus:
 
     @staticmethod
     async def _write_homing(
-        client: "AsyncUC2Client", node: int, sub: int, homing: AxisHoming
+        client: AsyncUC2Client, node: int, sub: int, homing: AxisHoming
     ) -> None:
         """Write the endstop's polarity and the back-off to the node, where they are given."""
         from uc2canopen.od import OD
 
-        sdo = client.sync._sdo  # noqa: SLF001 - uc2canopen has no call for these two
+        sdo = client.sync._sdo
         if homing.polarity is not None:
             await asyncio.to_thread(
                 sdo.write_u8, node, OD.HOMING_ENDSTOP_POLARITY, sub + 1, homing.polarity
@@ -484,21 +488,19 @@ class UC2CanBus:
 
         return await asyncio.to_thread(identities)
 
-    async def aidentify(self) -> Optional[UC2Node]:
+    async def aidentify(self) -> UC2Node | None:
         """None: on socketcan no board is on a port, only CAN nodes."""
         return None
 
     # -- firmware ----------------------------------------------------------------
 
-    async def aflash_board(self, image: "fw.FirmwareImage", report: "fw.Report") -> None:
+    async def aflash_board(self, image: fw.FirmwareImage, report: fw.Report) -> None:
         """No board is on a port of a CAN bus: flash a master over its own USB (transport rest)."""
         raise RuntimeError(
             "a canopen bus has no board on a port: flash the master over its USB (transport: rest)"
         )
 
-    async def aflash_node(
-        self, can_id: int, image: "fw.FirmwareImage", report: "fw.Report"
-    ) -> None:
+    async def aflash_node(self, can_id: int, image: fw.FirmwareImage, report: fw.Report) -> None:
         """Send `image` to a node's OTA over SDO; it reboots into it."""
         client = await self._require_client()
         loop = asyncio.get_running_loop()
@@ -560,7 +562,7 @@ class UC2CanBus:
 
     # -- illumination -----------------------------------------------------------------
 
-    async def aset_laser(self, channel: int, value: int, node: Optional[int] = None) -> None:
+    async def aset_laser(self, channel: int, value: int, node: int | None = None) -> None:
         """Set a laser PWM channel on `node`, by default the laser node (the illumination board's
         white LED is a laser channel of its own node)."""
         client = await self._require_client()

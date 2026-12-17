@@ -13,6 +13,10 @@ from pydantic import ValidationError
 
 from newswitch.calibration.models import CalibratedMount
 from newswitch.calibration.store import CalibrationStore, Stored
+from newswitch.instrument import hardware, spec
+from newswitch.instrument.errors import SpecError
+from newswitch.instrument.options import DriverOptions, OtherOptions, PositiveInt
+from newswitch.instrument.predictions import PREDICTIONS, Predictions, load_predictions
 from newswitch.managers.drivers.base import Context, build_driver, register_driver
 from newswitch.managers.drivers.uc2.replies import (
     EmergencyStop,
@@ -24,10 +28,6 @@ from newswitch.managers.drivers.uc2.replies import (
     positions_of,
     scan_of,
 )
-from newswitch.instrument import hardware, spec
-from newswitch.instrument.errors import SpecError
-from newswitch.instrument.options import DriverOptions, OtherOptions, PositiveInt
-from newswitch.instrument.predictions import PREDICTIONS, Predictions, load_predictions
 from newswitch.models.light_path import CalibratedLightPath
 from newswitch.settings import CONFIGS_DIR
 

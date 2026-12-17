@@ -115,6 +115,14 @@ config-settings-package = { uc2-cam-py = { "cmake.define.MVS_ROOT" = "/opt/MVS" 
 # (newswitch.logging_setup, a tool's result through its `console` logger)
 extend-select = ["ANN", "D1", "F401", "T20"]
 
+[tool.ruff.lint.flake8-bugbear]
+# Declarations, made once where they stand, as both libraries mean them to be
+extend-immutable-calls = ["fastapi.Depends", "arkitekt.model_field"]
+
+[tool.ruff.lint.per-file-ignores]
+# A test's name says what it tests, and its stand-ins have the methods of what they stand for
+"tests/*" = ["D1"]
+
 [tool.ruff]
 
 

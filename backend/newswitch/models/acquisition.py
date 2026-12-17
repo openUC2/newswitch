@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
 
 from arkitekt import model_field, withValidator
 
@@ -40,7 +39,7 @@ class AcquisitionChannel:
         description="What to set for it, by variable (e.g., 'laser_488.power', 'filter.slot'). A "
         "source it does not name is off.",
     )
-    every_s: Optional[float] = model_field(
+    every_s: float | None = model_field(
         default=None,
         description="How often it is taken, in seconds, on the acquisition's clock; none: as the "
         "plan says (every_s).",
@@ -49,7 +48,7 @@ class AcquisitionChannel:
         default=0.0,
         description="When it is first taken, in seconds after the acquisition starts.",
     )
-    times: Optional[int] = model_field(
+    times: int | None = model_field(
         default=None,
         description="How often it is taken in all; none: as the plan says (times).",
     )
@@ -64,7 +63,7 @@ class AcquisitionChannel:
 class AcquisitionPosition:
     """One place to go: each is a dataset of its own."""
 
-    at: Optional[Position] = model_field(
+    at: Position | None = model_field(
         default=None,
         description="Where to look: a place in the sample, an image, a well; nothing: stay.",
     )

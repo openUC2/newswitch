@@ -11,10 +11,10 @@ import yaml
 from optismall.twin.parts import build_microscope, twin_parts
 
 from newswitch.instrument import spec
+from newswitch.managers.services.values import Values
 from newswitch.microscope import parts as microscope_parts
 from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquisitionChannel
-from newswitch.managers.services.values import Values
 from tests.conftest import run_settings
 from tests.test_acquire import RecordingStore, acquire, plan
 

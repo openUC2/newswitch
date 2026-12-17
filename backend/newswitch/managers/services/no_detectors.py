@@ -4,7 +4,7 @@ microscope is there all the same, empty, and asking it for a detector is asking 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from typing import TYPE_CHECKING, NoReturn, Optional
+from typing import TYPE_CHECKING, NoReturn
 
 import numpy as np
 
@@ -66,11 +66,11 @@ class NoDetectors:
     def update_detector(
         self,
         name: str,
-        exposure_ms: Optional[float] = None,
-        gain: Optional[float] = None,
-        frame_rate: Optional[float] = None,
-        binning: Optional[int] = None,
-        windows: Optional[list[AxisWindow]] = None,
+        exposure_ms: float | None = None,
+        gain: float | None = None,
+        frame_rate: float | None = None,
+        binning: int | None = None,
+        windows: list[AxisWindow] | None = None,
     ) -> Detector:
         """There is nothing to update."""
         self._none(name)
@@ -79,11 +79,11 @@ class NoDetectors:
         """There is no plane."""
         self._none(name)
 
-    def get_detector_state(self, name: str) -> Optional[Detector]:
+    def get_detector_state(self, name: str) -> Detector | None:
         """None: there is none."""
         return None
 
-    def get_image_info(self, name: str) -> Optional[DetectorSessionInfo]:
+    def get_image_info(self, name: str) -> DetectorSessionInfo | None:
         """None: there is none."""
         return None
 

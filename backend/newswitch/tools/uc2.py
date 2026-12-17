@@ -20,7 +20,6 @@ import asyncio
 import contextlib
 import os
 import sys
-from typing import Optional
 
 from newswitch.instrument.hardware import Firmware
 from newswitch.logging_setup import console, setup_logging
@@ -50,7 +49,7 @@ _EXPECTED_KINDS = {
 def _bus_of(args: argparse.Namespace) -> UC2BusManager:
     """The real bus: the description's board, with what the command line overrides."""
     state = UC2State()
-    firmware: Optional[Firmware] = None
+    firmware: Firmware | None = None
     if os.environ.get(CONFIG_ENV_VAR) and not args.no_description:
         from newswitch.microscope.parts import build_uc2_bus
         from newswitch.settings import load_devices, load_settings
@@ -81,7 +80,7 @@ def _bus_of(args: argparse.Namespace) -> UC2BusManager:
     return UC2CanBus(state, can, firmware=firmware)
 
 
-def _row(node: UC2Node, firmware: Optional[Firmware], board: bool = False) -> str:
+def _row(node: UC2Node, firmware: Firmware | None, board: bool = False) -> str:
     pin = None if firmware is None else firmware.pin_for(None if board else node.can_id)
     wanted = f"{node.wanted} {node.wanted_version}" if node.wanted else "-"
     mark = (
@@ -94,7 +93,7 @@ def _row(node: UC2Node, firmware: Optional[Firmware], board: bool = False) -> st
     ).rstrip()
 
 
-def _show(bus: UC2BusManager, board: Optional[UC2Node], nodes: list[UC2Node]) -> None:
+def _show(bus: UC2BusManager, board: UC2Node | None, nodes: list[UC2Node]) -> None:
     release = bus.firmware.release if bus.firmware is not None else None
     report.info("release: %s", release or "(the description names no firmware)")
     report.info(

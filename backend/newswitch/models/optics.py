@@ -1,7 +1,6 @@
 """What the optics found: for each detector and source, under the current values."""
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from newswitch.models.light_path import LightPath
 
@@ -31,7 +30,7 @@ class DetectorOptics:
     """How far what focuses it is from where it was last found in focus, or else where it starts."""
     plane_um: float = 0.0
     """Where along the axis what it sees is, in the sample."""
-    band_nm: Optional[float] = None
+    band_nm: float | None = None
     """The mean wavelength arriving, if any arrives."""
     path: LightPath = field(default_factory=lambda: LightPath(detector=""))
 
@@ -43,21 +42,21 @@ class SourceOptics:
     name: str
     shape: str
     """A field, a sheet, or a spot the scanner moves."""
-    side: Optional[str] = None
+    side: str | None = None
     """Where it comes from: epi, transmitted, orthogonal."""
-    field_um: Optional[float] = None
+    field_um: float | None = None
     """How wide it lands."""
-    thickness_um: Optional[float] = None
+    thickness_um: float | None = None
     """A sheet's, at its waist."""
-    reach_um: Optional[float] = None
+    reach_um: float | None = None
     """How far a sheet stays about that thin."""
-    along: Optional[str] = None
+    along: str | None = None
     """Which way of the image a sheet travels."""
-    edge_share: Optional[float] = None
+    edge_share: float | None = None
     """How much of a sheet's strength is left at the edge of what is seen."""
-    band_nm: Optional[float] = None
+    band_nm: float | None = None
     """The mean wavelength it makes arrive at a detector, if it makes any arrive."""
-    band_color: Optional[str] = None
+    band_color: str | None = None
     """The colour of the theme that reads as."""
 
 
@@ -86,7 +85,7 @@ class OpticalChannel:
     """The whole of what its light path does, as `channel_names.yml` puts it."""
     sample: str
     """What it is of: which sample its light comes from."""
-    band_nm: Optional[float] = None
+    band_nm: float | None = None
     swaps: list[ChannelSwap] = field(default_factory=list)
     field_width_um: float = 0.0
     """What the detector sees of the sample, its swaps set."""

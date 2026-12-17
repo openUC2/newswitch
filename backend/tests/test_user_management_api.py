@@ -5,8 +5,8 @@ already has a valid session token and checks the role/ownership rules on top of 
 """
 
 import base64
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 from fastapi import FastAPI

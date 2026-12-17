@@ -3,8 +3,8 @@
 import asyncio
 import threading
 import time
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
-from typing import Callable, Iterator
 
 import numpy as np
 import pytest
@@ -62,15 +62,15 @@ def unpack(message: bytes) -> tuple[dict[str, int | float], np.ndarray]:
     dtype = {1: "<u1", 2: "<u2"}[sample]
     pixels = np.frombuffer(payload, dtype=dtype).reshape(height, width)
     return (
-        dict(
-            factor=factor,
-            reserved=reserved,
-            sequence=sequence,
-            low=low,
-            high=high,
-            time_s=time_s,
-            compression=compression,
-        ),
+        {
+            "factor": factor,
+            "reserved": reserved,
+            "sequence": sequence,
+            "low": low,
+            "high": high,
+            "time_s": time_s,
+            "compression": compression,
+        },
         pixels,
     )
 
@@ -244,7 +244,7 @@ def test_a_detector_only_gets_its_own_frames(
 
     with client.websocket_connect("/stream/frames/cam") as websocket:
         websocket.send_json({"token": "any"})
-        header, pixels = unpack(websocket.receive_bytes())
+        _, pixels = unpack(websocket.receive_bytes())
 
     assert pixels[0, 0] == 1
 

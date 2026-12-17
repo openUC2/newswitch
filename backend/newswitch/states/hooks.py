@@ -14,4 +14,4 @@ class HookState:
     brightness after uint16→uint8 conversion for PNG output.
     """
 
-    registered_hooks: list[RegisteredHook] = field(default_factory=lambda: [])
+    registered_hooks: list[RegisteredHook] = field(default_factory=list)

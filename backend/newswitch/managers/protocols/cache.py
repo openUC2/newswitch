@@ -5,7 +5,7 @@ Defines the protocol for file I/O operations and associated state.
 """
 
 from pathlib import Path
-from typing import Optional, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 
@@ -21,7 +21,7 @@ class CacheManager(Manager, Protocol):
         self,
         array: np.ndarray,
         metadata: Metadata,
-        expanse_id: Optional[str] = None,
+        expanse_id: str | None = None,
     ) -> str:
         """
         Save a numpy array to storage.

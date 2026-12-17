@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 import newswitch.managers.drivers.uc2.actuators  # noqa: F401 - makes the uc2.* drivers available
 from newswitch import models, states
@@ -223,8 +223,8 @@ def build_detector_manager(
 
 def build_drivers(
     instrument: Instrument,
-    bus: Optional[UC2BusManager],
-    detector: Optional[DetectorManager],
+    bus: UC2BusManager | None,
+    detector: DetectorManager | None,
     parts: Parts | None = None,
 ) -> dict[str, Driver]:
     """Which driver reaches each variable; what is in none of them is held, or driven by what

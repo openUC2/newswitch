@@ -29,7 +29,7 @@ import urllib.request
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from newswitch.instrument.hardware import Firmware, FirmwarePin
 from newswitch.managers.drivers.uc2.replies import ScannedNode, board_state_of
@@ -73,7 +73,7 @@ def _kind_of_image(image: str) -> str:
     return found.group(2) or (f"bridge {found.group(3)}" if found.group(3) else found.group(1))
 
 
-def node_from_scan(node: ScannedNode, wanted: Optional[str] = None) -> UC2Node:
+def node_from_scan(node: ScannedNode, wanted: str | None = None) -> UC2Node:
     """A node, as the master's scan or the node itself says it is."""
     return UC2Node(
         can_id=node.can_id,
@@ -89,9 +89,9 @@ def node_from_scan(node: ScannedNode, wanted: Optional[str] = None) -> UC2Node:
 
 def board_from_state(
     reply: Any,  # noqa: ANN401
-    wanted: Optional[str] = None,
+    wanted: str | None = None,
     can_id: int = 1,
-) -> Optional[UC2Node]:
+) -> UC2Node | None:
     """The board on the port, from its ``/state_get`` reply; None if it says nothing of itself."""
     board = board_state_of(reply)
     if board is None:
@@ -108,7 +108,7 @@ def board_from_state(
     )
 
 
-def wanting(node: UC2Node, firmware: Optional[Firmware], board: bool = False) -> UC2Node:
+def wanting(node: UC2Node, firmware: Firmware | None, board: bool = False) -> UC2Node:
     """`node`, with what `firmware` pins it to (the board on the port with `board`)."""
     pin = None if firmware is None else firmware.pin_for(None if board else node.can_id)
     if pin is None or firmware is None:
@@ -139,7 +139,7 @@ def runs(node: UC2Node, pin: FirmwarePin, firmware: Firmware) -> bool:
 class Job:
     """One board to flash: the board on the port (``can_id`` None) or a CAN node, and its pin."""
 
-    can_id: Optional[int]
+    can_id: int | None
     pin: FirmwarePin
     version: str
     why: str
@@ -157,10 +157,10 @@ class Job:
 
 def plan(
     firmware: Firmware,
-    board: Optional[UC2Node],
+    board: UC2Node | None,
     nodes: Iterable[UC2Node],
     *,
-    only: Optional[Iterable[int]] = None,
+    only: Iterable[int] | None = None,
     with_board: bool = True,
     force: bool = False,
 ) -> list[Job]:
@@ -195,7 +195,7 @@ def plan(
 
 
 def _job(
-    can_id: Optional[int], node: UC2Node, pin: FirmwarePin, firmware: Firmware, force: bool
+    can_id: int | None, node: UC2Node, pin: FirmwarePin, firmware: Firmware, force: bool
 ) -> Job:
     version = firmware.version_of(pin)
     if force:
@@ -259,14 +259,14 @@ def app_version(data: bytes, full: bool = False) -> str:
 def _download(url: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(target.suffix + ".part")
-    with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as out:  # noqa: S310 - https URL of the description
+    with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as out:
         while chunk := response.read(1 << 16):
             out.write(chunk)
     partial.replace(target)
 
 
 async def fetch(
-    firmware: Firmware, pin: FirmwarePin, full: bool = False, cache: Optional[Path] = None
+    firmware: Firmware, pin: FirmwarePin, full: bool = False, cache: Path | None = None
 ) -> FirmwareImage:
     """An image of `pin`, from its release, downloaded once into the cache.
 
@@ -300,7 +300,7 @@ _WRITING = re.compile(rb"Writing at 0x[0-9a-fA-F]+.*?\(\s*(\d+)\s*%\)")
 
 
 async def esptool_flash(
-    port: str, image: FirmwareImage, report: Optional[Report] = None, baud: int = FLASH_BAUD
+    port: str, image: FirmwareImage, report: Report | None = None, baud: int = FLASH_BAUD
 ) -> None:
     """Write `image` to the board on `port` with esptool (``python -m esptool``).
 
@@ -335,15 +335,15 @@ async def esptool_flash(
 
 
 async def update(
-    bus: "UC2BusManager",
-    state: "UC2State",
+    bus: UC2BusManager,
+    state: UC2State,
     *,
-    only: Optional[Iterable[int]] = None,
+    only: Iterable[int] | None = None,
     with_board: bool = True,
     full: bool = False,
     force: bool = False,
-    report: Optional[Report] = None,
-    fetcher: Optional[Callable[[Firmware, FirmwarePin, bool], Awaitable[FirmwareImage]]] = None,
+    report: Report | None = None,
+    fetcher: Callable[[Firmware, FirmwarePin, bool], Awaitable[FirmwareImage]] | None = None,
     verify_timeout: float = VERIFY_TIMEOUT_S,
 ) -> list[UC2Node]:
     """Flash what the bus's description pins and it does not run yet; the nodes, as they then
@@ -404,8 +404,8 @@ async def update(
 
 
 async def scan(
-    bus: "UC2BusManager", state: "UC2State", timeout: float = 3.0
-) -> tuple[Optional[UC2Node], list[UC2Node]]:
+    bus: UC2BusManager, state: UC2State, timeout: float = 3.0
+) -> tuple[UC2Node | None, list[UC2Node]]:
     """The board on the port and the CAN nodes, as they report themselves, into `state`."""
     board = await bus.aidentify()
     nodes = await bus.ascan_nodes(timeout)
@@ -415,7 +415,7 @@ async def scan(
 
 
 async def _verify(
-    bus: "UC2BusManager", state: "UC2State", firmware: Firmware, jobs: list[Job], timeout: float
+    bus: UC2BusManager, state: UC2State, firmware: Firmware, jobs: list[Job], timeout: float
 ) -> list[UC2Node]:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout

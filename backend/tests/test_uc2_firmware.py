@@ -11,12 +11,12 @@ import pytest
 from optismall.twin.uc2_bus import VirtualUC2Bus
 from pydantic import TypeAdapter, ValidationError
 
-from newswitch.managers.drivers.uc2 import firmware as fw
-from newswitch.managers.drivers.uc2.replies import Scan, scan_of
-from newswitch.managers.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.instrument import spec
 from newswitch.instrument.hardware import Board, Firmware, FirmwarePin
 from newswitch.instrument.options import AxisHoming
+from newswitch.managers.drivers.uc2 import firmware as fw
+from newswitch.managers.drivers.uc2.replies import Scan, scan_of
+from newswitch.managers.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.models.uc2 import UC2Node
 from newswitch.states.uc2 import UC2State
 

@@ -1,7 +1,6 @@
 """The calibration states: the calibrated light paths, and the holder calibration as a panel shows it."""
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from newswitch.calibration.models import CalibratedMount, MeasuredMount
 from newswitch.models.light_path import CalibratedLightPath, LightPathSnapshot
@@ -13,18 +12,18 @@ class CalibrationState:
     light paths measured (how large a detector's pixels are on the sample, per setup) and how far
     each holder sits from its design's place."""
 
-    calibrated_light_paths: list[CalibratedLightPath] = field(default_factory=lambda: [])
-    mounts: list[CalibratedMount] = field(default_factory=lambda: [])
+    calibrated_light_paths: list[CalibratedLightPath] = field(default_factory=list)
+    mounts: list[CalibratedMount] = field(default_factory=list)
     design: str = ""
     """The design it is of (`Instrument.design_hash`)."""
     stale: bool = False
     """The store holds calibrations of another design: none of them is applied until they are
     measured again."""
-    stored_design: Optional[str] = None
+    stored_design: str | None = None
     """The design the store's calibrations are of, when it holds any."""
-    saved: Optional[str] = None
+    saved: str | None = None
     """When the store was last written, ISO 8601."""
-    store: Optional[str] = None
+    store: str | None = None
     """Where it is kept; None: nowhere, it lives as long as the run."""
 
     def get_calibrated_path(self, light_path_state: LightPathSnapshot) -> CalibratedLightPath:
@@ -54,7 +53,7 @@ class MountCalibrationState:
     busy: bool = False
     step: str = "idle"
     progress: int = 0
-    waiting: Optional[str] = None
+    waiting: str | None = None
     """What the running calibration holds for (a person to approve), while it does."""
-    error: Optional[str] = None
-    last: Optional[MeasuredMount] = None
+    error: str | None = None
+    last: MeasuredMount | None = None

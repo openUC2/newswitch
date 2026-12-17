@@ -84,7 +84,12 @@ def plate_glb() -> bytes:
         ],
         "buffers": [{"byteLength": len(binary)}],
         "bufferViews": [
-            {"buffer": 0, "byteOffset": 0, "byteLength": len(position_bytes), "target": _ARRAY_BUFFER},
+            {
+                "buffer": 0,
+                "byteOffset": 0,
+                "byteLength": len(position_bytes),
+                "target": _ARRAY_BUFFER,
+            },
             {
                 "buffer": 0,
                 "byteOffset": len(position_bytes),
@@ -108,7 +113,12 @@ def plate_glb() -> bytes:
                 "max": [1.0, 1.0, 0.0],
             },
             {"bufferView": 1, "componentType": _FLOAT, "count": vertices, "type": "VEC3"},
-            {"bufferView": 2, "componentType": _UNSIGNED_SHORT, "count": len(indices), "type": "SCALAR"},
+            {
+                "bufferView": 2,
+                "componentType": _UNSIGNED_SHORT,
+                "count": len(indices),
+                "type": "SCALAR",
+            },
         ],
     }
     json_chunk = _padded(json.dumps(gltf, separators=(",", ":")).encode("utf-8"), b" ")

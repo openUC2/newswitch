@@ -13,12 +13,11 @@ description stays the design, the same for every copy of the microscope.
 The stage's own 0 is where homing puts it: nothing of the sample is measured from anywhere else.
 """
 
-
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any, Iterator, Optional
+from typing import Any
 
 import numpy as np
 from arkitekt import AssignPrompt, Task
@@ -61,7 +60,7 @@ class Spot:
     cut: bool
 
 
-def bright_spot(image: np.ndarray) -> Optional[Spot]:
+def bright_spot(image: np.ndarray) -> Spot | None:
     """The bright disc in `image`, if there is one: what stands far above the rest."""
     gray = np.asarray(image, dtype=float)
     if gray.ndim == 3:
@@ -100,7 +99,9 @@ def spiral(radius_um: float, step_um: float) -> Iterator[tuple[float, float]]:
         yield from sorted(ring_offsets, key=lambda o: math.hypot(*o))
 
 
-def mount_from(stage_um: tuple[float, float], mark_mm: tuple[float, float], rotation: float) -> Mount:
+def mount_from(
+    stage_um: tuple[float, float], mark_mm: tuple[float, float], rotation: float
+) -> Mount:
     """The mount of a holder turned by `rotation` whose place `mark_mm` is at `stage_um`."""
     turn = math.radians(rotation)
     mx, my = mark_mm[0] * 1000.0, mark_mm[1] * 1000.0
@@ -141,7 +142,7 @@ def _detector(space: SpaceManager, calibration: Calibration, sample: str) -> str
         try:
             if space.sample_of(detector.name) == sample:
                 return detector.name
-        except Exception:  # noqa: BLE001 - one the switches keep dark: not this one
+        except Exception:  # noqa: BLE001, S112 - one the switches keep dark: not this one
             continue
     raise ValueError(f"no detector looks at {sample}: name one (calibration: detector)")
 
@@ -171,7 +172,7 @@ def calibrate_mount(
     calibration_manager: protocols.CalibrationManager,
     mount_calibration: MountCalibrationState,
     task: Task,
-    sample: Optional[str] = None,
+    sample: str | None = None,
     save: bool = True,
     confirm: bool = True,
 ) -> MeasuredMount:
@@ -208,7 +209,9 @@ def calibrate_mount(
     mark = holding.mark_on_holder()
     x_name, y_name = _moves_along(instrument, sample, "x"), _moves_along(instrument, sample, "y")
     detector = _detector(space, calibration, sample)
-    settings = {name: _quantity(instrument, name, text) for name, text in calibration.values.items()}
+    settings = {
+        name: _quantity(instrument, name, text) for name, text in calibration.values.items()
+    }
     before = values.snapshot()
     restore = {n: before[n] for n in settings if n not in (x_name, y_name)}
     board = _homing_board(uc2, calibration.home)
@@ -227,7 +230,7 @@ def calibrate_mount(
         def go(x: float, y: float) -> None:
             values.set({x_name: x, y_name: y}, task=task)
 
-        def look() -> Optional[Spot]:
+        def look() -> Spot | None:
             return bright_spot(detector_manager.capture_image(detector).data)
 
         expected = holder_to_stage(mounted.mount) @ np.array([mark[0] * 1e3, mark[1] * 1e3, 0, 1])
@@ -308,9 +311,7 @@ def calibrate_mount(
 
         mount = mount_from((x, y), mark, mounted.mount.rotation)
         space.set_mount(calibration.holder, mount, sample)
-        saved = (
-            calibration_manager.set_mount(sample, calibration.holder, mount) if save else None
-        )
+        saved = calibration_manager.set_mount(sample, calibration.holder, mount) if save else None
         pixel_um = 1.0 / math.sqrt(abs(np.linalg.det(follows)))
         shift = [(mount.x - mounted.mount.x) * 1e3, (mount.y - mounted.mount.y) * 1e3]
         logger.info(

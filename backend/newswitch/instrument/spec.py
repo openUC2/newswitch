@@ -55,7 +55,10 @@ def _in_unit(unit: str) -> Callable[[Any], Any]:
 
     def convert(value: Any) -> Any:  # noqa: ANN401 - raw input of any shape
         if not isinstance(value, str):
-            raise ValueError(f"{value!r} needs its unit: a quantity in {unit}, such as '1 {unit}'")
+            # ValueError, not TypeError: pydantic makes a finding of it
+            raise ValueError(  # noqa: TRY004
+                f"{value!r} needs its unit: a quantity in {unit}, such as '1 {unit}'"
+            )
         try:
             return float(_UNITS.Quantity(value).to(unit).magnitude)
         except (pint.errors.PintError, TypeError, ValueError, AttributeError, SyntaxError) as exc:
@@ -925,7 +928,9 @@ def _in_one_unit(data: Any) -> Any:  # noqa: ANN401 - raw input of any shape
     units = set()
     for key, value in stated.items():
         if not isinstance(value, str):
-            raise ValueError(f"{key}: {value!r} needs its unit, as the others have one")
+            raise ValueError(  # noqa: TRY004 - a finding, as above
+                f"{key}: {value!r} needs its unit, as the others have one"
+            )
         converted[key], unit = _variable_quantity(value)
         units.add(unit)
     if len(units) > 1:

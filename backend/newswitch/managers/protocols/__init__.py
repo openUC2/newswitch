@@ -32,9 +32,9 @@ __all__ = [
     "HookHandler",
     "HookManager",
     "IOManager",
-    "OpticsManager",
     "Manager",
     "MetadataManager",
+    "OpticsManager",
     "UC2BusManager",
     "UnsupportedHook",
 ]

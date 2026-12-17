@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cached_property
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from newswitch.instrument.spec import Instrument
 from newswitch.microscope.parts import Microscope, Parts, build_microscope
@@ -28,19 +28,19 @@ class Run:
 
     settings: Settings
     instrument: Instrument
-    mikro: Optional[MikroConnection] = (
+    mikro: MikroConnection | None = (
         None  # TODO: lets dicuss if we should overwrite this with services instead of passig it int an use
     )
     """Where a mikro is, in FastAPI mode (`newswitch.infra.mikro.app`)."""
-    parts: Optional[Parts] = None
+    parts: Parts | None = None
     """What a digital twin hands in instead of what the description wires (``just simulate``)."""
 
     @classmethod
     def of(
         cls,
         settings: Settings,
-        mikro: Optional[MikroConnection] = None,
-        parts: Optional[Parts] = None,
+        mikro: MikroConnection | None = None,
+        parts: Parts | None = None,
     ) -> Run:
         """The run of `settings`, on the instrument they came from, with what `parts` hand in.
 

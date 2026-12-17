@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -45,11 +45,11 @@ class Settings(BaseModel):
     """Folder the calibration store is kept in (`newswitch.calibration.store`): what was measured
     of this copy of the microscope, one file per microscope (``<name>.yml``), applied at every
     start while the design is the one it was measured on. Kept: never cleared."""
-    camera_recording_dir: Optional[Path]
+    camera_recording_dir: Path | None
     """Folder the cameras record into (see `drivers.uc2.uc2_detector`). null: the default of
     uc2_cam_py (``~/UC2_recordings``)."""
 
-    instrument: Optional[Path] = None
+    instrument: Path | None = None
     """The description these come from, set by `load_settings`. None: no devices, the core only."""
     test_pattern: bool = False
     """Whether each camera's stream sends the time it sends instead of its frames: to test the
@@ -58,12 +58,12 @@ class Settings(BaseModel):
 
     @field_validator("instrument")
     @classmethod
-    def _in_the_repository(cls, path: Optional[Path]) -> Optional[Path]:
+    def _in_the_repository(cls, path: Path | None) -> Path | None:
         return None if path is None else description_path(path)
 
     @field_validator("camera_recording_dir", "image_dir", "cache_dir", "calibration_dir")
     @classmethod
-    def _relative_to_backend(cls, path: Optional[Path]) -> Optional[Path]:
+    def _relative_to_backend(cls, path: Path | None) -> Path | None:
         if path is None or path.is_absolute():
             return path
         return BACKEND_DIR / path
@@ -80,7 +80,7 @@ def description_path(named: str | Path) -> Path:
     return in_configs if in_configs.exists() else CONFIGS_DIR.parent / path
 
 
-def load_settings(named: Optional[str] = None) -> Settings:
+def load_settings(named: str | None = None) -> Settings:
     """The ``settings`` of the instrument `named` (default: ``$NEWSWITCH_CONFIG``).
 
     Raises:

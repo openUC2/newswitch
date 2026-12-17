@@ -487,7 +487,7 @@ class UC2DetectorManager:
             cam.triggered = False
             try:
                 cam.camera.set_software_trigger(False)
-            except Exception:  # noqa: BLE001 - the camera is let go of regardless
+            except Exception:
                 logger.exception("%s: could not run free again", name)
         self._release(cam, TRIGGERED)
 

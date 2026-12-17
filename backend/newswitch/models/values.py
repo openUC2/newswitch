@@ -1,7 +1,6 @@
 """What can change on a microscope and what it is now: one entry per variable, by what it does."""
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
@@ -14,12 +13,12 @@ class MoveValue:
     unit: str
     along: str
     """Across the optical axis (x, y), or along it (axis)."""
-    minimum: Optional[float] = None
-    maximum: Optional[float] = None
-    step: Optional[float] = None
+    minimum: float | None = None
+    maximum: float | None = None
+    step: float | None = None
     does: list[str] = field(default_factory=list)
     """What changing it was found to change, on any detector: position, blur, scale, colour, light."""
-    speed: Optional[float] = None
+    speed: float | None = None
     """How fast it moves, in its unit a second, where the description says: what a move takes."""
 
 
@@ -54,9 +53,9 @@ class TuneValue:
     current: float
     """What it is set to now."""
     unit: str
-    minimum: Optional[float] = None
-    maximum: Optional[float] = None
-    step: Optional[float] = None
+    minimum: float | None = None
+    maximum: float | None = None
+    step: float | None = None
     does: list[str] = field(default_factory=list)
 
 
@@ -79,5 +78,5 @@ class LightSource:
     lit_power: float
     """What to come on at: the last power it was on at, or else its maximum."""
     on: bool
-    power_variable: Optional[str] = None
+    power_variable: str | None = None
     """The variable that tunes it; none: it is at its maximum, whatever anyone asks."""

@@ -6,17 +6,17 @@ content and that file operations (save, stream, delete) work correctly.
 """
 
 import os
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from newswitch.microscope.parts import Microscope
-from newswitch.models.io import FileFormat
 from newswitch.managers.protocols import DetectorManager
 from newswitch.managers.services.io import LocalFileConfig, LocalFileIOManager
+from newswitch.microscope.parts import Microscope
+from newswitch.models.io import FileFormat
 from newswitch.states.io import IOState
 
 # Type alias for the detector with IO fixture return type
@@ -110,7 +110,7 @@ class TestCaptureImagePNGOutput:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         # Capture image
         image = detector.capture_image("camera").data
@@ -131,7 +131,7 @@ class TestCaptureImagePNGOutput:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         # Capture and save
         image = detector.capture_image("camera").data
@@ -152,7 +152,7 @@ class TestCaptureImagePNGOutput:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         # Capture and save
         image = detector.capture_image("camera").data
@@ -177,7 +177,7 @@ class TestCaptureImagePNGOutput:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         # Capture and save
         image = detector.capture_image("camera").data
@@ -210,7 +210,7 @@ class TestCaptureImagePNGOutput:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, _io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         image = detector.capture_image("camera").data
 
@@ -236,7 +236,7 @@ class TestCaptureImagePNGOutput:
         Args:
             unlit_detector_with_io: The detector fixture with no illumination.
         """
-        detector, io_manager, io_state, output_dir = unlit_detector_with_io
+        detector, io_manager, _io_state, _output_dir = unlit_detector_with_io
 
         # With every source off
         image = detector.capture_image("camera").data
@@ -258,7 +258,7 @@ class TestCaptureImagePNGOutput:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         # Capture multiple images
         image1 = detector.capture_image("camera").data
@@ -291,7 +291,7 @@ class TestIOManagerFileOperations:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         # Capture and save
         image = detector.capture_image("camera").data
@@ -313,7 +313,7 @@ class TestIOManagerFileOperations:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         image = detector.capture_image("camera").data
         file_path = io_manager.save_numpy_array(image, format=FileFormat.PNG)
@@ -329,7 +329,7 @@ class TestIOManagerFileOperations:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, _io_state, _output_dir = illuminated_detector_with_io
 
         image = detector.capture_image("camera").data
         file_path = io_manager.save_numpy_array(image, format=FileFormat.PNG)
@@ -353,7 +353,7 @@ class TestIOManagerFileOperations:
         Args:
             illuminated_detector_with_io: The detector and IO manager fixture.
         """
-        detector, io_manager, io_state, output_dir = illuminated_detector_with_io
+        detector, io_manager, io_state, _output_dir = illuminated_detector_with_io
 
         image = detector.capture_image("camera").data
         file_path = io_manager.save_numpy_array(image, format=FileFormat.PNG)

@@ -4,7 +4,7 @@ What an action is asked to change is chosen from what its state lists (``withSta
 microscope without it lists nothing, and has nothing to choose.
 """
 
-from typing import Annotated, Optional
+from typing import Annotated
 
 from arkitekt import Task
 from arkitekt.widgets import withStateChoices
@@ -31,8 +31,8 @@ def move_one(
     values: Values,
     task: Task,
     name: Annotated[str, withStateChoices("self.move.names")],
-    to: Optional[float] = None,
-    by: Optional[float] = None,
+    to: float | None = None,
+    by: float | None = None,
 ) -> None:
     """Move one variable: to a value, or by one.
 

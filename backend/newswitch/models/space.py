@@ -7,7 +7,6 @@ colors are not, and a thermometer, which has no axes at all, is placed at one po
 """
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from newswitch.models.light_path import AffineMatrix
 
@@ -48,11 +47,11 @@ class DimensionPart:
     """IDENTITY, SCALE, TRANSLATION or AFFINE."""
     input_axes: list[str]
     output_axes: list[str]
-    scale: Optional[list[float]] = None
+    scale: list[float] | None = None
     """SCALE: one factor per input axis."""
-    translation: Optional[list[float]] = None
+    translation: list[float] | None = None
     """TRANSLATION: one offset per input axis."""
-    affine: Optional[list[list[float]]] = None
+    affine: list[list[float]] | None = None
     """AFFINE: a row per output axis, a column per input axis and then the offset."""
 
 
@@ -66,9 +65,9 @@ class Transformation:
     """IDENTITY, SCALE, TRANSLATION, AFFINE or BY_DIMENSION."""
     name: str = ""
     """What made it: mount, pixels, place, image."""
-    scale: Optional[list[float]] = None
-    translation: Optional[list[float]] = None
-    affine: Optional[list[list[float]]] = None
+    scale: list[float] | None = None
+    translation: list[float] | None = None
+    affine: list[list[float]] | None = None
     """A row per axis of `output`, a column per axis of `input` and then the offset."""
     parts: list[DimensionPart] = field(default_factory=list)
     """BY_DIMENSION: what it says, part by part; nothing else passes through."""
@@ -98,8 +97,8 @@ class PlaceShape:
     """Its place: well:stage:B3."""
     x: float
     y: float
-    diameter_um: Optional[float] = None
-    size_um: Optional[float] = None
+    diameter_um: float | None = None
+    size_um: float | None = None
 
 
 @dataclass
@@ -126,11 +125,11 @@ class SampleSpace:
     """Which mounting this is: a new one is a new sample, whose images are its own."""
     mounted_at: str = ""
     """When it was mounted, as ISO 8601: the start of its clock, on which every record of it is."""
-    holder: Optional[str] = None
+    holder: str | None = None
     """What is mounted, by the name the description gives it; None: the sample's frame is its stage's."""
     holders: list[str] = field(default_factory=list)
     """What can be mounted."""
-    shape: Optional[HolderShape] = None
+    shape: HolderShape | None = None
     """What is mounted, for a view to draw."""
 
 

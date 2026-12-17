@@ -99,12 +99,12 @@ def pixel_shift(reference: np.ndarray, moved: np.ndarray) -> tuple[float, float]
     mov = mov - ndimage.gaussian_filter(mov, sigma)
 
     plain = _correlation_peak(ref, mov, pad=True)
-    guesses = [(int(round(plain[0])), int(round(plain[1]))), _phase_peak(ref, mov)]
+    guesses = [(round(plain[0]), round(plain[1])), _phase_peak(ref, mov)]
     x_guess, y_guess = max(guesses, key=lambda guess: _agreement(ref, mov, *guess))
 
     x, y = float(x_guess), float(y_guess)
     for _ in range(_SHIFT_ROUNDS):
-        whole_x, whole_y = int(round(x)), int(round(y))
+        whole_x, whole_y = round(x), round(y)
         parts = _overlaps(ref, mov, whole_x, whole_y)
         if parts is None:
             break

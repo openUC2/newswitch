@@ -49,7 +49,9 @@ def test_the_plate_covers_the_travel_on_the_sample_just_below_the_focus() -> Non
     matrix = plate_matrix(MOUNT, (0.0, 100_000.0), (-20_000.0, 40_000.0), top_um=5.0)
     assert on_plate(matrix, 0, 0, 0) == pytest.approx(scene((1000.0, -18_000.0, 5.0)))
     assert on_plate(matrix, 1, 1, 0) == pytest.approx(scene((101_000.0, 42_000.0, 5.0)))
-    assert on_plate(matrix, 0, 0, -1) == pytest.approx(scene((1000.0, -18_000.0, 5.0 - PLATE_THICKNESS_UM)))
+    assert on_plate(matrix, 0, 0, -1) == pytest.approx(
+        scene((1000.0, -18_000.0, 5.0 - PLATE_THICKNESS_UM))
+    )
 
 
 def moves(**limits: tuple[float, float] | None) -> MoveState:

@@ -54,7 +54,7 @@ def test_duplicate_username_is_rejected(store: UserStore) -> None:
 
 def test_invalid_role_is_rejected_at_the_database_level(store: UserStore) -> None:
     """The CHECK constraint is a second line of defence behind the `Role` enum."""
-    with store._connect() as connection, pytest.raises(Exception):  # noqa: PT011
+    with store._connect() as connection, pytest.raises(sqlite3.IntegrityError):
         connection.execute(
             "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
             ("mallory", "hash", "superuser"),

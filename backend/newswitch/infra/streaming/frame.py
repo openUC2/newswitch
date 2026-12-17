@@ -11,7 +11,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from types import TracebackType
-from typing import Optional
+from typing import Self
 
 import numpy as np
 
@@ -37,18 +37,18 @@ class FrameSubscription:
         self._detector = detector
         self._loop = asyncio.get_running_loop()
         self._changed = asyncio.Event()
-        self._last_sequence: Optional[int] = None
+        self._last_sequence: int | None = None
 
-    def __enter__(self) -> "FrameSubscription":
+    def __enter__(self) -> Self:
         """Start watching."""
         self._broadcaster._add(self._detector, self)
         return self
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
-        exc: Optional[BaseException],
-        traceback: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
     ) -> None:
         """Stop watching."""
         self._broadcaster._remove(self._detector, self)
@@ -99,7 +99,7 @@ class FrameBroadcaster:
         with self._lock:
             return len(self._subscriptions.get(detector, ()))
 
-    def newest(self, detector: str) -> Optional[DetectorFrameMessage]:
+    def newest(self, detector: str) -> DetectorFrameMessage | None:
         """The newest frame of `detector`, or None before the first one."""
         with self._lock:
             return self._newest.get(detector)

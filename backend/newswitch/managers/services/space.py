@@ -35,7 +35,7 @@ import threading
 import uuid
 from collections.abc import Mapping
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
@@ -108,7 +108,7 @@ def _system_of(detector: Detector) -> CoordinateSystem:
 
 def _now_iso() -> str:
     """Now, as ISO 8601 in UTC."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _new_mount_id() -> str:

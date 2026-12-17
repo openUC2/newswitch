@@ -12,7 +12,7 @@ The dataclasses here do not depend on a camera library.
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import numpy as np
 from pydantic import ConfigDict
@@ -176,11 +176,11 @@ class DetectorManager(Manager, Protocol):
     def update_detector(
         self,
         name: str,
-        exposure_ms: Optional[float] = None,
-        gain: Optional[float] = None,
-        frame_rate: Optional[float] = None,
-        binning: Optional[int] = None,
-        windows: Optional[list[AxisWindow]] = None,
+        exposure_ms: float | None = None,
+        gain: float | None = None,
+        frame_rate: float | None = None,
+        binning: int | None = None,
+        windows: list[AxisWindow] | None = None,
     ) -> Detector:
         """Update detector settings; None keeps a setting.
 
@@ -207,7 +207,7 @@ class DetectorManager(Manager, Protocol):
         """The (y, x) size of its images, at `binning` or the one it has now."""
         ...
 
-    def get_detector_state(self, name: str) -> Optional[Detector]:
+    def get_detector_state(self, name: str) -> Detector | None:
         """Get the state of a detector: what it is and can do, with its current settings.
 
         Args:
@@ -218,7 +218,7 @@ class DetectorManager(Manager, Protocol):
         """
         ...
 
-    def get_image_info(self, name: str) -> Optional[DetectorSessionInfo]:
+    def get_image_info(self, name: str) -> DetectorSessionInfo | None:
         """Return the metadata of the current or last acquisition session.
 
         Args:

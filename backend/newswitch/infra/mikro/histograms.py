@@ -10,7 +10,7 @@ the percentiles from the exact counts, the counts over `BINS` bins between min a
 
 from __future__ import annotations
 
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
 
 import numpy as np
 from mikro.api.schema import AxisAnchorInput, CoordinateAnchorInput, ValueHistogramInput
@@ -69,7 +69,10 @@ def anchors(histograms: Mapping[tuple[int, int], np.ndarray]) -> list[Coordinate
             continue
         found.append(
             CoordinateAnchorInput(
-                axis_anchors=(AxisAnchorInput(axis="t", value=t), AxisAnchorInput(axis="c", value=c)),
+                axis_anchors=(
+                    AxisAnchorInput(axis="t", value=t),
+                    AxisAnchorInput(axis="c", value=c),
+                ),
                 value_histogram=summary,
             )
         )

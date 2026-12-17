@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from newswitch.managers.services.stage import stage_of
 from newswitch.microscope.parts import Microscope
 from newswitch.routines.autofocus import (
     SCORE_MAX_WIDTH,
@@ -12,7 +13,6 @@ from newswitch.routines.autofocus import (
     past_peak,
     peak_of,
 )
-from newswitch.managers.services.stage import stage_of
 
 
 def test_compute_focus_metric_prefers_sharp_images() -> None:

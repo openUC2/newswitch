@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, Literal, Type
+from typing import Literal
 
 from newswitch.managers.protocols.hook_manager import HookContext, HookHandler, UnsupportedHook
 from newswitch.models.hooks import Hook, SoftwareAutofocusHook
@@ -22,9 +22,9 @@ class PythonHookManager:
     def __init__(self, context: HookContext) -> None:
         """A manager with no handlers yet, running them with `context`."""
         self._context = context
-        self._hooks: Dict[str, HookHandler] = {}
+        self._hooks: dict[str, HookHandler] = {}
 
-    def register_hook(self, hook: Type[Hook], hook_handler: HookHandler) -> None:
+    def register_hook(self, hook: type[Hook], hook_handler: HookHandler) -> None:
         """Run `hook_handler` for hooks of type `hook`."""
         self._hooks[hook.__name__] = hook_handler
 

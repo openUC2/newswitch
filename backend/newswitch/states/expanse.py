@@ -10,5 +10,5 @@ class ExpanseState:
     """Shared state for stage position."""
 
     current_id: str = field(default_factory=lambda: "expanse_001")
-    current_images: list[Image] = field(default_factory=lambda: [])
-    current_frames: list[Frame] = field(default_factory=lambda: [])
+    current_images: list[Image] = field(default_factory=list)
+    current_frames: list[Frame] = field(default_factory=list)

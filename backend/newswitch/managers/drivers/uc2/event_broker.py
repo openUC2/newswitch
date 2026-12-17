@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import AsyncIterator, Optional
+from collections.abc import AsyncIterator
 
 from newswitch.models.uc2 import UC2Event
 
@@ -22,9 +22,9 @@ class UC2EventBroker:
         """Initialize the broker with a per-subscriber queue size."""
         self._queues: list[asyncio.Queue[UC2Event]] = []
         self._queue_size = queue_size
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
-    def bind_loop(self, loop: Optional[asyncio.AbstractEventLoop] = None) -> None:
+    def bind_loop(self, loop: asyncio.AbstractEventLoop | None = None) -> None:
         """Bind the broker to an event loop (defaults to the running loop)."""
         self._loop = loop or asyncio.get_running_loop()
 

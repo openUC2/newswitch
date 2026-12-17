@@ -3,17 +3,18 @@ uc2_cam_py's simulated camera, given a software trigger)."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import pytest
 
 uc2_cam_py = pytest.importorskip("uc2_cam_py")
 
-from newswitch.instrument import parts as instrument_parts  # noqa: E402
-from newswitch.instrument import spec  # noqa: E402
-from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager  # noqa: E402
-from newswitch.states.detector import DetectorState  # noqa: E402
+from newswitch.instrument import parts as instrument_parts
+from newswitch.instrument import spec
+from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager
+from newswitch.states.detector import DetectorState
 
 FRAME = Path(__file__).parents[2] / "configs" / "johannes-frame"
 
@@ -46,7 +47,11 @@ def manager(tmp_path: Path) -> Iterator[UC2DetectorManager]:
     assert found is not None
     detectors, _ = found
     detector = detectors[0]
-    detector.manufacturer, detector.serial_number, detector.connection_type = "Simulated", None, None
+    detector.manufacturer, detector.serial_number, detector.connection_type = (
+        "Simulated",
+        None,
+        None,
+    )
     made = UC2DetectorManager(
         detector_state=DetectorState(),
         cameras=[detector],

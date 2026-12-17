@@ -1,6 +1,7 @@
 """The store of a server that has none."""
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from newswitch.managers.protocols.dataset_store import AcquiredRecord
 from newswitch.models.acquisition import AcquiredDataset

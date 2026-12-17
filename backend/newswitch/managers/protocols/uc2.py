@@ -20,7 +20,8 @@ emergency stop, buttons) are exposed as a typed async event stream via
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, AsyncIterator, Optional, Protocol, runtime_checkable
+from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from newswitch.instrument.hardware import Firmware
 from newswitch.managers.protocols.base import BackgroundManager
@@ -56,7 +57,7 @@ class UC2BusManager(BackgroundManager, Protocol):
     """
 
     state: UC2State
-    firmware: Optional[Firmware]
+    firmware: Firmware | None
     keeps_firmware: bool
     """Whether what its boards run is checked against `firmware` (and flashed) on start: a real
     board's is; a virtual one runs no firmware."""
@@ -71,8 +72,8 @@ class UC2BusManager(BackgroundManager, Protocol):
         axis: str,
         target: float,
         is_absolute: bool = False,
-        speed: Optional[float] = None,
-        acceleration: Optional[float] = None,
+        speed: float | None = None,
+        acceleration: float | None = None,
     ) -> float:
         """Move one axis and wait until motion completes; returns the final position."""
         ...
@@ -95,17 +96,17 @@ class UC2BusManager(BackgroundManager, Protocol):
         """The reachable CAN nodes, each as it identifies itself (image, version, build, MAC)."""
         ...
 
-    async def aidentify(self) -> Optional[UC2Node]:
+    async def aidentify(self) -> UC2Node | None:
         """The board on the port, as it identifies itself; None when there is none (socketcan)."""
         ...
 
     # -- firmware (`newswitch.managers.drivers.uc2.firmware`) -----------------------------
 
-    async def aflash_board(self, image: "FirmwareImage", report: "Report") -> None:
+    async def aflash_board(self, image: FirmwareImage, report: Report) -> None:
         """Write `image` to the board on the port over USB, and reconnect to it."""
         ...
 
-    async def aflash_node(self, can_id: int, image: "FirmwareImage", report: "Report") -> None:
+    async def aflash_node(self, can_id: int, image: FirmwareImage, report: Report) -> None:
         """Send `image` (the app alone) to a CAN node, which reboots into it."""
         ...
 
@@ -119,13 +120,13 @@ class UC2BusManager(BackgroundManager, Protocol):
         """Home the objective changer and wait."""
         ...
 
-    async def aobjective_status(self) -> "ObjectiveStatus":
+    async def aobjective_status(self) -> ObjectiveStatus:
         """Read the objective changer status (current slot, homed, ...)."""
         ...
 
     # -- illumination (raw PWM counts) ----------------------------------------
 
-    async def aset_laser(self, channel: int, value: int, node: Optional[int] = None) -> None:
+    async def aset_laser(self, channel: int, value: int, node: int | None = None) -> None:
         """Set a laser/LED PWM channel to a raw hardware value. `node`: the CAN node it is on, for
         a bus that addresses nodes itself (canopen); a master routes channels on its own."""
         ...
@@ -163,7 +164,7 @@ class UC2BusManager(BackgroundManager, Protocol):
         """Stop any active galvo scan."""
         ...
 
-    async def agalvo_status(self) -> "GalvoFlags":
+    async def agalvo_status(self) -> GalvoFlags:
         """Read the galvo status flags."""
         ...
 

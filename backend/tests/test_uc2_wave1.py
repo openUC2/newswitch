@@ -6,13 +6,13 @@ import pytest
 from optismall.twin.drivers import unwired
 from optismall.twin.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 
+from newswitch.instrument import spec
 from newswitch.managers.drivers.base import Driver
 from newswitch.managers.drivers.uc2.actuators import Turret, Wheel, WheelConfig
 from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
-from newswitch.instrument import spec
+from newswitch.managers.services.values import Values
 from newswitch.models.uc2 import BusError
 from newswitch.reference import REFERENCE_INSTRUMENT
-from newswitch.managers.services.values import Values
 from newswitch.states.uc2 import UC2State
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 
@@ -206,9 +206,9 @@ def test_an_led_array_needs_a_full_scale_and_a_color_it_can_show() -> None:
 
     from pydantic import ValidationError
 
-    from newswitch.managers.drivers.base import Context, build_driver
     from newswitch.instrument.errors import SpecError
     from newswitch.instrument.options import LedArrayConfig
+    from newswitch.managers.drivers.base import Context, build_driver
 
     context = Context(RecordingLeds())  # type: ignore[arg-type]
     unbounded = SimpleNamespace(name="ring.power", max=None)

@@ -3,6 +3,7 @@
 import asyncio
 import time
 from pathlib import Path
+from typing import Self
 
 import pytest
 from arkitekt import App
@@ -16,8 +17,8 @@ from tests.conftest import CAM_TEST, run_settings, twin_app
 
 pytest.importorskip("mikro")
 
-from newswitch.infra.mikro import app as mikro_app  # noqa: E402  (needs the extra "mikro")
-from newswitch.infra.mikro.store import MikroDatasetStore  # noqa: E402
+from newswitch.infra.mikro import app as mikro_app
+from newswitch.infra.mikro.store import MikroDatasetStore
 
 
 class FakeClient:
@@ -27,7 +28,7 @@ class FakeClient:
         """Neither yet."""
         self.events: list[str] = []
 
-    async def __aenter__(self) -> "FakeClient":
+    async def __aenter__(self) -> Self:
         """Entered."""
         self.events.append("entered")
         return self

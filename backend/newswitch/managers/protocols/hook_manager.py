@@ -5,7 +5,7 @@ Defines the protocol for detector/camera control and associated state.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional, Protocol, Type, runtime_checkable
+from typing import TYPE_CHECKING, Optional, Protocol, runtime_checkable
 
 from newswitch.managers.protocols.base import Manager
 from newswitch.managers.protocols.optics import OpticsManager
@@ -26,7 +26,7 @@ class HookContext:
     """
 
     values: Optional["Values"]
-    detector_manager: Optional[DetectorManager]
+    detector_manager: DetectorManager | None
     io_manager: IOManager
     optics_manager: OpticsManager
 
@@ -47,7 +47,7 @@ class HookHandler(Protocol):
 class HookManager(Manager, Protocol):
     """Runs the hooks an acquisition asks for, with the handlers registered for them."""
 
-    def register_hook(self, hook: Type[Hook], hook_handler: HookHandler) -> None:
+    def register_hook(self, hook: type[Hook], hook_handler: HookHandler) -> None:
         """Register a hook implementation.
 
         The hook can be an instance or a class. If a class is provided, the

@@ -8,7 +8,6 @@ What a board moves, swaps or lights is a variable, driven like any other through
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
 from arkitekt import Task
 from koil import unkoil
@@ -52,7 +51,7 @@ async def _keep_firmware(uc2_bus: UC2BusManager, uc2_state: UC2State) -> None:
         await firmware.update(uc2_bus, uc2_state)
         pinned = len(spec.nodes) + (spec.board is not None and uc2_bus.has_port_board)
         logger.info("UC2 firmware: the %d pinned boards run what the description pins", pinned)
-    except Exception as exc:  # the bus is unreachable, or a pinned build cannot be had
+    except Exception as exc:  # noqa: BLE001 - no bus, or a pinned build cannot be had
         uc2_state.last_error = f"firmware: {exc}"
         logger.error("UC2 firmware not brought to the description: %s", exc)
 
@@ -92,7 +91,7 @@ async def update_firmware(
     uc2_state: UC2State,
     task: Task,
     board: BoardName,
-    nodes: Optional[list[int]] = None,
+    nodes: list[int] | None = None,
     port_board: bool = True,
     full: bool = False,
     force: bool = False,

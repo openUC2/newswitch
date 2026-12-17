@@ -19,10 +19,10 @@ import logging
 import os
 import random
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import numpy as np
 from arkitekt import Task
@@ -574,7 +574,7 @@ class _Stream:
     detector: Detector
     sample: str
     blocks: list[np.ndarray] = field(default_factory=list)
-    started: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    started: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 def _streams_of(
@@ -729,14 +729,16 @@ def _expose(
     timing = timing or Timing()
     for exposure in lighting.exposures:
         _activate(exposure, detector_manager)
-        started = datetime.now(timezone.utc)
+        started = datetime.now(UTC)
         name = exposure.detector.name
         if merge.records[exposure.record].stream is not None:
             capture = getattr(detector_manager, "capture_frame", None)
             frame_of = (
-                (lambda: capture(name))
+                (lambda capture=capture, name=name: capture(name))
                 if capture is not None
-                else (lambda: FrameMemory.of_array(detector_manager.capture_channels(name)))
+                else (
+                    lambda name=name: FrameMemory.of_array(detector_manager.capture_channels(name))
+                )
             )
             _stream_in(
                 merge, exposure, frame_of, time_index, z_index, started, store, timing, writes
@@ -821,7 +823,7 @@ def _stream_in(
         )
     else:
         raise RuntimeError(f"{exposure.detector.name}: no exposure held still long enough to copy")
-    ended = datetime.now(timezone.utc)
+    ended = datetime.now(UTC)
     with timing("bookkeeping"):
         now = store.state()
         for offset in range(len(exposure.detector.colors) or 1):
@@ -835,7 +837,9 @@ def _stream_in(
 def _light(targets: Mapping[str, Any], lit: dict[str, Any], values: Values) -> None:
     """Set the lights to `targets`, sending only what differs from what they were last set to
     here (`lit`): each is a write on the bus, and most exposures light as the last did."""
-    changed = {name: value for name, value in targets.items() if name not in lit or lit[name] != value}
+    changed = {
+        name: value for name, value in targets.items() if name not in lit or lit[name] != value
+    }
     if changed:
         values.set(changed)
         lit.update(changed)
@@ -877,7 +881,7 @@ def _keep(
 ) -> None:
     """One exposure (`capture_channels`: one per color, along what the detector delivers), into its
     detector's record, as it was delivered."""
-    ended = datetime.now(timezone.utc)
+    ended = datetime.now(UTC)
     now = store.state()
     record = merge.records[exposure.record]
     assert record.data is not None
@@ -1037,10 +1041,10 @@ def acquire(
 
     # One clock: every channel is due on it, and every stream starts with it.
     started_at = time.monotonic()
-    started_wall = datetime.now(timezone.utc)
+    started_wall = datetime.now(UTC)
     for stream in streams:
         detector_manager.start_stream(stream.detector.name)
-        stream.started = datetime.now(timezone.utc)
+        stream.started = datetime.now(UTC)
     opened: list[RecordStream] = []
     timing = Timing()
     writes = Writes()
@@ -1096,7 +1100,7 @@ def acquire(
                             _light(lighting.targets, lit, values)
                         exposure = lighting.exposures[0]
                         _activate(exposure, detector_manager)
-                        begun = datetime.now(timezone.utc)
+                        begun = datetime.now(UTC)
                         for z_index, images in enumerate(
                             detector_manager.capture_stack(
                                 exposure.detector.name, len(merge.offsets)
@@ -1104,12 +1108,17 @@ def acquire(
                         ):
                             if merge.records[exposure.record].stream is not None:
                                 _stream_in(
-                                    merge, exposure, lambda images=images: FrameMemory.of_array(images),
-                                    time_index, z_index, begun, store,
+                                    merge,
+                                    exposure,
+                                    lambda images=images: FrameMemory.of_array(images),
+                                    time_index,
+                                    z_index,
+                                    begun,
+                                    store,
                                 )
                             else:
                                 _keep(merge, exposure, images, time_index, z_index, begun, store)
-                            begun = datetime.now(timezone.utc)
+                            begun = datetime.now(UTC)
                             done += 1
                             timing.exposures += 1
                             with timing("bookkeeping"):
@@ -1132,8 +1141,14 @@ def acquire(
                         with timing("light"):
                             _light(lighting.targets, lit, values)
                         _expose(
-                            merge, lighting, time_index, z_index, store, detector_manager,
-                            timing, writes,
+                            merge,
+                            lighting,
+                            time_index,
+                            z_index,
+                            store,
+                            detector_manager,
+                            timing,
+                            writes,
                         )
                         done += 1
                         timing.exposures += 1
@@ -1170,7 +1185,9 @@ def acquire(
         )
         label = merge.position.name or f"P{merge.index + 1}"
         for key, record in merge.records.items():
-            assert (record.data is not None or record.stream is not None) and record.placed is not None
+            assert (
+                record.data is not None or record.stream is not None
+            ) and record.placed is not None
             assert record.cadence is not None
             parts = [plan.name, *([] if len(merges) == 1 else [label]), key]
             mounted_at = space.state.samples[record.sample].mounted_at
@@ -1217,7 +1234,7 @@ def acquire(
         scene = f"{plan.name or 'acquisition'} {started_wall.astimezone():%Y-%m-%d %H:%M}"
         try:
             show(scene, datasets)
-        except Exception:  # noqa: BLE001 - the datasets are stored; only the view is missing
+        except Exception:
             logger.exception("acquisition %s: no scene made of it", scene)
     logger.info("acquisition %s: %s", plan.name or "", timing.summary())
     task.progress(

@@ -33,7 +33,6 @@ deflate takes about 190. A frame that does not get smaller is sent as it is.
 
 import math
 import struct
-from typing import Optional
 
 import numpy as np
 import zstandard
@@ -88,7 +87,7 @@ def _compressed(pixels: bytes, bytes_per_sample: int) -> bytes:
     return zstandard.ZstdCompressor(level=ZSTD_LEVEL).compress(shuffled)
 
 
-def pack_frame(frame: DetectorFrameMessage, max_size: int) -> Optional[bytes]:
+def pack_frame(frame: DetectorFrameMessage, max_size: int) -> bytes | None:
     """`frame` as one message, its longer side at most `max_size` (<= 0: full size).
 
     Returns:

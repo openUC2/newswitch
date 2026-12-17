@@ -40,11 +40,11 @@ from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.infra.ui import declare_ui
 from newswitch.instrument.spec import Instrument
 from newswitch.logging_setup import setup_logging
+from newswitch.managers.protocols.dataset_store import DatasetStore
+from newswitch.managers.protocols.frame_sink import FrameSink
 from newswitch.microscope import registry
 from newswitch.microscope.parts import Parts
 from newswitch.microscope.run import Run
-from newswitch.managers.protocols.dataset_store import DatasetStore
-from newswitch.managers.protocols.frame_sink import FrameSink
 from newswitch.settings import Settings, load_settings
 
 logger = logging.getLogger(__name__)

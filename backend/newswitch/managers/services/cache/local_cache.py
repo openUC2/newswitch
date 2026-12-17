@@ -9,7 +9,7 @@ import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import zarr
 from numpy.typing import NDArray
@@ -40,7 +40,7 @@ class LocalCacheManager:
 
     def __init__(
         self,
-        config: Optional[LocalCacheConfig] = None,
+        config: LocalCacheConfig | None = None,
     ) -> None:
         """
         Initialize the local cache manager.
@@ -73,7 +73,7 @@ class LocalCacheManager:
         self,
         array: NDArray[Any],
         metadata: Metadata,
-        expanse_id: Optional[str] = None,
+        expanse_id: str | None = None,
     ) -> str:
         """
         Save a numpy array to the filesystem as a Zarr v3 store.

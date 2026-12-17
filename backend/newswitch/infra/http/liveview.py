@@ -56,7 +56,7 @@ async def authenticate_stream_websocket(websocket: WebSocket) -> bool:
         frame = AuthFrame.model_validate_json(
             await asyncio.wait_for(websocket.receive_text(), timeout=AUTH_FRAME_TIMEOUT)
         )
-    except (asyncio.TimeoutError, WebSocketDisconnect, KeyError, ValueError):
+    except (TimeoutError, WebSocketDisconnect, KeyError, ValueError):
         await _close_unauthorized(websocket)
         return False
 

@@ -139,7 +139,7 @@ class Frame:
     def snapshot(self) -> dict[str, float]:
         return {**self.position, **self.settings}
 
-    def set(self, targets: dict[str, float], relative: bool = False, task: Any = None) -> None:
+    def set(self, targets: dict[str, float], relative: bool = False, task: object = None) -> None:
         for name, value in targets.items():
             (self.position if name in self.position else self.settings)[name] = value
 
@@ -232,7 +232,10 @@ def test_the_mount_is_measured_used_and_kept(
     frame = Frame(mark_um=(18700.0, 41800.0))
     result, copy = run(frame, tmp_path, monkeypatch)
     assert frame.homed == ["Z", "X", "Y", "A"]
-    assert (result.x_mm, result.y_mm) == (pytest.approx(0.3, abs=0.002), pytest.approx(1.2, abs=0.002))
+    assert (result.x_mm, result.y_mm) == (
+        pytest.approx(0.3, abs=0.002),
+        pytest.approx(1.2, abs=0.002),
+    )
     described = frame.instrument.sample_holder("stage").holders["slides"].mount
     assert result.shift_um == [
         pytest.approx((0.3 - described.x) * 1e3, abs=2),
@@ -254,14 +257,21 @@ def test_the_mount_is_measured_used_and_kept(
     assert frame.position["stage.z"] == 0.0
 
 
-def test_a_mark_further_off_is_searched_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_mark_further_off_is_searched_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # 2.6 and 1.9 mm from where the description puts it: not in the first image
     frame = Frame(mark_um=(18400.0 + 2600.0, 40600.0 - 1900.0))
     result, _ = run(frame, tmp_path, monkeypatch)
-    assert (result.x_mm, result.y_mm) == (pytest.approx(2.6, abs=0.002), pytest.approx(-1.9, abs=0.002))
+    assert (result.x_mm, result.y_mm) == (
+        pytest.approx(2.6, abs=0.002),
+        pytest.approx(-1.9, abs=0.002),
+    )
 
 
-def test_no_mark_says_where_it_was_looked_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_mark_says_where_it_was_looked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     frame = Frame(mark_um=(90000.0, 10000.0))
     with pytest.raises(ValueError, match="no mark within 4 mm"):
         run(frame, tmp_path, monkeypatch)
@@ -280,10 +290,16 @@ def test_it_holds_once_homed_with_the_light_where_the_mark_should_be(
     assert "Homed (Z, X, Y, A)" in message and "slot:A1" in message
     assert prompt.title.startswith("Homed")
     described = frame.instrument.sample_holder("stage").holders["slides"].mount
-    assert where == (pytest.approx(18400 + described.x * 1e3), pytest.approx(40600 + described.y * 1e3))
+    assert where == (
+        pytest.approx(18400 + described.x * 1e3),
+        pytest.approx(40600 + described.y * 1e3),
+    )
     # the panel's state: done, with what it found
     assert (state.busy, state.waiting, state.error, state.progress) == (False, None, None, 100)
-    assert state.last == result and (state.mount_x_mm, state.mount_y_mm) == (result.x_mm, result.y_mm)
+    assert state.last == result and (state.mount_x_mm, state.mount_y_mm) == (
+        result.x_mm,
+        result.y_mm,
+    )
 
 
 def test_a_denied_hold_stops_it_before_anything_is_looked_for(
@@ -306,8 +322,15 @@ def test_the_frame_starts_with_its_calibration_in_the_state() -> None:
     from newswitch.microscope.startup import provide_mount_calibration
 
     instrument = spec.load(FRAME)
-    space = SimpleNamespace(mounted_holder=lambda holder, sample: instrument.sample_holder(sample).holders[holder])
+    space = SimpleNamespace(
+        mounted_holder=lambda holder, sample: instrument.sample_holder(sample).holders[holder]
+    )
     run = SimpleNamespace(instrument=instrument, microscope=SimpleNamespace(space=space))
     state = asyncio.run(provide_mount_calibration(run))  # type: ignore[arg-type]
-    assert (state.sample, state.holder, state.at, state.mark) == ("stage", "slides", "slot:A1", "pinhole:B1")
+    assert (state.sample, state.holder, state.at, state.mark) == (
+        "stage",
+        "slides",
+        "slot:A1",
+        "pinhole:B1",
+    )
     assert state.slide.startswith("openUC2's pinhole slide") and not state.busy

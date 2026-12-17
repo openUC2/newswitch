@@ -4,7 +4,7 @@ IO Manager Protocol
 Defines the protocol for file I/O operations and associated state.
 """
 
-from typing import Optional, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 
@@ -22,8 +22,8 @@ class IOManager(Manager, Protocol):
     def save_numpy_array(
         self,
         array: np.ndarray,
-        filename: Optional[str] = None,
-        format: Optional[FileFormat] = None,
+        filename: str | None = None,
+        format: FileFormat | None = None,
         rescale: bool = False,
     ) -> str:
         """

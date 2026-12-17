@@ -47,6 +47,6 @@ async def test_assign_and_get_result(virtual_microscope_app: FastAPI) -> None:
         assert events[-1].event_type == "COMPLETED"
 
         # Verify the final result contains a file handle
-        done_event = [event for event in events if event.is_yield()][0]
+        done_event = next(event for event in events if event.is_yield())
         result = done_event
         assert "return0" in result.data["returns"]
