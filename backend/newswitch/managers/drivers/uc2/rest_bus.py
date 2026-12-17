@@ -22,12 +22,14 @@ from newswitch.logging_setup import log_prints, route_to_root
 from newswitch.managers.drivers.uc2 import firmware as fw
 from newswitch.managers.drivers.uc2.event_broker import UC2EventBroker
 from newswitch.managers.drivers.uc2.replies import (
+    STEPPER_ID_TO_AXIS,
     EmergencyStop,
     GalvoFlags,
-    Homed,
     ObjectiveStatus,
     StepperPosition,
     accept,
+    homings_of,
+    positions_of,
     scan_of,
 )
 from newswitch.models.uc2 import (
@@ -47,8 +49,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 logger = logging.getLogger(__name__)
 
-# Firmware stepper ids: A=0, X=1, Y=2, Z=3 (uc2rest convention).
-STEPPER_ID_TO_AXIS = {0: "A", 1: "X", 2: "Y", 3: "Z"}
+#: How long a board may take beyond an axis' own homing timeout to say how it ended.
+HOMING_GRACE_S = 10.0
+#: How long a board may take to say where its motors are.
+POSITION_TIMEOUT_S = 1.0
 
 
 class UC2RestBus:
@@ -215,13 +219,11 @@ class UC2RestBus:
                                 axis, self.to_units(axis, found.position)
                             )
                 elif isinstance(event, HomeEvent):
-                    homed = accept(Homed, event.data)
-                    if homed is not None:
-                        self._broker.publish(
-                            HomingChanged(
-                                axis=homed.axis.upper() or "X", status=2 if homed.done else 1
+                    for homed in homings_of(event.data):
+                        if homed.letter is not None:
+                            self._broker.publish(
+                                HomingChanged(axis=homed.letter, status=homed.phase)
                             )
-                        )
                 elif isinstance(event, EmergencyEvent):
                     # One that makes no sense counts as pressed.
                     active = (accept(EmergencyStop, event.data) or EmergencyStop()).active
@@ -273,11 +275,17 @@ class UC2RestBus:
         speed: Optional[float] = None,
         acceleration: Optional[float] = None,
     ) -> float:
-        """Move one axis; the firmware-blocking wait runs in a worker thread."""
+        """Move one axis; the firmware-blocking wait runs in a worker thread.
+
+        Raises:
+            RuntimeError: The board does not say where the axis is, or says it is not where it was
+                sent: it is stopped.
+        """
         self._may_move("amove_axis")
         client = await self._require_client()
         speed_steps = int(abs((speed or self.config.default_speed) * self.scale_for_axis(axis)))
-        await client.move_axis(
+        expected = target if is_absolute else await self.aget_position(axis) + target
+        answer = await client.move_axis(
             axis=axis.upper(),
             steps=self.to_steps(axis, target),
             speed=max(speed_steps, 1),
@@ -286,7 +294,14 @@ class UC2RestBus:
             is_blocking=True,
             timeout=self.config.move_timeout_s,
         )
+        # UC2-REST returns the same way when the board went silent: what counts is where it is.
         position = await self.aget_position(axis)
+        if abs(position - expected) > 1 / abs(self.scale_for_axis(axis)):
+            await client.stop(axis=axis.upper())
+            raise RuntimeError(
+                f"axis {axis} is at {position:g}, not at {expected:g} where it was sent"
+                + (f" ({answer})" if isinstance(answer, str) else "")
+            )
         self._broker.publish(MotionDone(axis=axis.upper(), position=position))
         return position
 
@@ -296,24 +311,70 @@ class UC2RestBus:
         await client.stop(axis=axis.upper())
 
     async def ahome_axis(self, axis: str) -> None:
-        """Home one axis (blocking wait off-loop)."""
+        """Home one axis, and wait until the board says it is done: that it took the command, which
+        ends UC2-REST's own wait, is not that. Cancelled or overdue, the axis is stopped.
+
+        Raises:
+            RuntimeError: The board says the homing failed.
+            TimeoutError: It does not say how it ended.
+        """
         self._may_move("ahome_axis")
         client = await self._require_client()
-        await client.home_axis(
-            axis=axis.upper(), is_blocking=True, timeout=self.config.home_timeout_s
-        )
+        stepper = next(i for i, name in STEPPER_ID_TO_AXIS.items() if name == axis.upper())
+        allowed = self.config.home_timeout_s
+
+        async def ended() -> int:
+            async for event in self._broker.subscribe():
+                if isinstance(event, HomingChanged) and event.axis == axis.upper():
+                    if event.status in (2, 3):
+                        return event.status
+            raise RuntimeError("the board's messages ended")
+
+        end = asyncio.ensure_future(ended())
+        await asyncio.sleep(0)  # it listens before the command goes out
+        try:
+            async with asyncio.timeout(allowed + HOMING_GRACE_S):
+                # Not `client.home_axis`: it hands on the letter, where UC2-REST needs the number.
+                await client.call(
+                    client.sync.home.home,
+                    axis=stepper,
+                    isBlocking=False,
+                    endstoptimeout=int(allowed * 1000),
+                )
+                status = await end
+        except (asyncio.CancelledError, TimeoutError) as exc:
+            await asyncio.shield(client.stop(axis=axis.upper()))
+            if isinstance(exc, TimeoutError):
+                raise TimeoutError(
+                    f"axis {axis}: the board did not say within {allowed:g} s that it is homed"
+                ) from exc
+            raise
+        finally:
+            end.cancel()
+        if status == 3:
+            raise RuntimeError(f"Homing axis {axis} failed")
 
     async def aget_position(self, axis: str) -> float:
-        """Read one axis position from the firmware position table."""
+        """Where the board says one axis is.
+
+        Asked here, not through UC2-REST's ``get_position``: that one says 0 for every axis when
+        the board does not answer.
+
+        Raises:
+            RuntimeError: It does not say.
+        """
         client = await self._require_client()
-        axis_index = {"A": 0, "X": 1, "Y": 2, "Z": 3}[axis.upper()]
-        # get_position itself indexes the firmware reply, which degrades to
-        # non-list values on mock/absent hardware — treat any failure as 0.
-        try:
-            positions = await client.get_positions()
-            steps = positions[axis_index]
-        except (TypeError, IndexError, KeyError):
-            steps = 0.0
+        answer = await client.call(
+            client.sync.post_json,
+            "/motor_get",
+            {"task": "/motor_get", "position": True},
+            getReturn=True,
+            nResponses=1,
+            timeout=POSITION_TIMEOUT_S,
+        )
+        steps = positions_of(answer).get(axis.upper())
+        if steps is None:
+            raise RuntimeError(f"the board does not say where axis {axis} is")
         return self.to_units(axis, steps)
 
     # -- bus / fleet --------------------------------------------------------------

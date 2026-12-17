@@ -24,6 +24,10 @@ Text = Annotated[str, BeforeValidator(lambda value: "" if value is None else str
 Flag = Annotated[bool, BeforeValidator(bool)]
 
 
+#: The motors of a board, by their number in its firmware (UC2-REST's convention).
+STEPPER_ID_TO_AXIS = {0: "A", 1: "X", 2: "Y", 3: "Z"}
+
+
 class ScannedNode(Reply):
     """A node of the master's CAN scan (``/can_act {"scan": true}``), or the master itself. A node
     asked directly (`canopen_sdo.read_identity`) says the same of itself."""
@@ -63,17 +67,44 @@ class StepperPosition(Reply):
     position: float | None = None
 
 
-class Homed(Reply):
-    """A homing that ended, or goes on."""
+class Positions(Reply):
+    """Where every motor says it is (``/motor_get``)."""
 
+    steppers: tuple[StepperPosition, ...]
+
+
+class MotorReply(Reply):
+    """The answer to ``/motor_get``."""
+
+    motor: Positions
+
+
+class Homed(Reply):
+    """How far the homing of one motor is. Firmware names the motor by its number (``stepperid``,
+    or ``axis``) or by its letter, and says ``isDone``, ``isHomed`` or a phase (``state``)."""
+
+    stepper: int | None = Field(default=None, alias="stepperid")
     axis: Text = ""
+    is_done: Flag | None = Field(default=None, alias="isDone")
     is_homed: Flag | None = Field(default=None, alias="isHomed")
-    state: Flag = False
+    state: int = 1
 
     @property
-    def done(self) -> bool:
-        """Whether it ended."""
-        return self.state if self.is_homed is None else self.is_homed
+    def letter(self) -> str | None:
+        """The axis, as newswitch names it; None: the answer names none there is."""
+        if self.stepper is not None:
+            return STEPPER_ID_TO_AXIS.get(self.stepper)
+        if self.axis.isdigit():
+            return STEPPER_ID_TO_AXIS.get(int(self.axis))
+        return self.axis.upper() if self.axis.upper() in STEPPER_ID_TO_AXIS.values() else None
+
+    @property
+    def phase(self) -> int:
+        """1: it goes on, 2: it is done, 3: it failed (`newswitch.models.uc2.HomingChanged`)."""
+        done = self.is_homed if self.is_done is None else self.is_done
+        if done is None:
+            return self.state
+        return 2 if done else 1
 
 
 class EmergencyStop(Reply):
@@ -143,3 +174,26 @@ def board_state_of(reply: Any) -> BoardState | None:  # noqa: ANN401
         if isinstance(state, Mapping) and any(str(k).startswith("identifier_") for k in state):
             return accept(BoardState, state)
     return None
+
+
+def homings_of(data: Any) -> Iterator[Homed]:  # noqa: ANN401 - whatever came over the line
+    """The motors a ``home`` message is about: one, or those under ``steppers``."""
+    found = data.get("steppers", data) if isinstance(data, Mapping) else data
+    for one in found if isinstance(found, list) else [found]:
+        homed = accept(Homed, one)
+        if homed is not None:
+            yield homed
+
+
+def positions_of(answer: Any) -> dict[str, float]:  # noqa: ANN401 - likewise
+    """Axis -> steps, from UC2-REST's answer to ``/motor_get``: a list of messages, or a text when
+    the board did not answer. Empty when no position is in it."""
+    for message in answer if isinstance(answer, list) else []:
+        if isinstance(message, Mapping) and "motor" in message:
+            reply = accept(MotorReply, message)
+            return {
+                STEPPER_ID_TO_AXIS[one.stepper]: one.position
+                for one in (() if reply is None else reply.motor.steppers)
+                if one.stepper in STEPPER_ID_TO_AXIS and one.position is not None
+            }
+    return {}

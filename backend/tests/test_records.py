@@ -17,10 +17,11 @@ from newswitch.managers.drivers.base import Context, build_driver, register_driv
 from newswitch.managers.drivers.uc2.replies import (
     EmergencyStop,
     GalvoFlags,
-    Homed,
     ScannedNode,
     StepperPosition,
     accept,
+    homings_of,
+    positions_of,
     scan_of,
 )
 from newswitch.instrument import hardware, spec
@@ -148,17 +149,37 @@ def test_an_answer_that_makes_no_sense_ends_no_link() -> None:
 
 
 @pytest.mark.parametrize(
-    ("data", "done"),
+    ("data", "said"),
     [
-        ({"isHomed": 1}, True),
-        ({"isHomed": 0, "state": 1}, False),
-        ({"state": 1}, True),
-        ({}, False),
+        ({"steppers": [{"axis": 1, "pos": 0, "isDone": 1}]}, [("X", 2)]),
+        ({"steppers": {"axis": 0, "isDone": 0}}, [("A", 1)]),
+        ({"steppers": [{"stepperid": 2, "isDone": 1}, {"stepperid": 3}]}, [("Y", 2), ("Z", 1)]),
+        ({"axis": "z", "isHomed": 1}, [("Z", 2)]),
+        ({"stepperid": 1, "state": 3}, [("X", 3)]),
+        ({"stepperid": 9, "isDone": 1}, [(None, 2)]),
+        ({"isDone": 1}, [(None, 2)]),
+        ("nonsense", []),
     ],
 )
-def test_a_homing_says_it_is_done_in_either_way(data: dict[str, Any], done: bool) -> None:
-    """``isHomed`` where there is one, else ``state``."""
-    assert Homed.model_validate(data).done is done
+def test_a_homing_is_read_however_the_firmware_says_it(data: Any, said: list[Any]) -> None:  # noqa: ANN401
+    """The motor by number or letter, one or several; done, going on or failed."""
+    assert [(one.letter, one.phase) for one in homings_of(data)] == said
+
+
+@pytest.mark.parametrize(
+    ("answer", "positions"),
+    [
+        ([{"motor": {"steppers": [{"stepperid": 1, "position": 320}]}, "qid": 4}], {"X": 320.0}),
+        ([{"qid": 4}, {"motor": {"steppers": [{"stepperid": 0, "position": -5}]}}], {"A": -5.0}),
+        ([{"motor": {"steppers": [{"stepperid": 1}]}}], {}),
+        ([{"motor": {}}], {}),
+        ("No response received", {}),
+        (None, {}),
+    ],
+)
+def test_no_position_is_not_position_zero(answer: Any, positions: dict[str, float]) -> None:  # noqa: ANN401
+    """UC2-REST answers with a text when the board is silent."""
+    assert positions_of(answer) == positions
 
 
 @pytest.mark.parametrize(("data", "active"), [({}, True), ({"active": 0}, False), (None, True)])
