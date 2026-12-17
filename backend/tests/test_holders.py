@@ -7,12 +7,13 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
+from optismall.twin.parts import build_microscope
 
 from newswitch.actions.space import mount_holder
-from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.instrument import spec
 from newswitch.instrument.space import holder_to_stage
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
+from newswitch.reference import REFERENCE_INSTRUMENT
 from tests.conftest import run_settings
 from tests.test_space import at, bead_misses, lit_away, on_beads, placed_by_metadata
 

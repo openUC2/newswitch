@@ -1,7 +1,7 @@
 """What one run of newswitch has: the app context every startup hook takes.
 
 A hook is handed only the app context, and sees no other hook's result, yet the parts depend on each
-other (the simulated detector reads every variable;
+other (a twin's detector reads every variable;
 acquisition and hooks use several managers; the UC2 parts share one bus). So the context holds the
 one `build_microscope` they all hand out, made when the first hook asks. Every app has its own
 `Run`: two apps share nothing.
@@ -14,7 +14,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Optional
 
 from newswitch.instrument.spec import Instrument
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope, Parts, build_microscope
 from newswitch.settings import Settings, load_devices
 
 if TYPE_CHECKING:
@@ -28,19 +28,28 @@ class Run:
 
     settings: Settings
     instrument: Instrument
-    mikro: Optional[MikroConnection] = None  #TODO: lets dicuss if we should overwrite this with services instead of passig it int an use
+    mikro: Optional[MikroConnection] = (
+        None  # TODO: lets dicuss if we should overwrite this with services instead of passig it int an use
+    )
     """Where a mikro is, in FastAPI mode (`newswitch.infra.mikro.app`)."""
+    parts: Optional[Parts] = None
+    """What a digital twin hands in instead of what the description wires (``just simulate``)."""
 
     @classmethod
-    def of(cls, settings: Settings, mikro: Optional[MikroConnection] = None) -> Run:
-        """The run of `settings`, on the instrument they came from.
+    def of(
+        cls,
+        settings: Settings,
+        mikro: Optional[MikroConnection] = None,
+        parts: Optional[Parts] = None,
+    ) -> Run:
+        """The run of `settings`, on the instrument they came from, with what `parts` hand in.
 
         Raises:
             SpecError: They came from none.
         """
-        return cls(settings, load_devices(settings), mikro) # TODO: same here no of method
+        return cls(settings, load_devices(settings), mikro, parts)  # TODO: same here no of method
 
     @cached_property
     def microscope(self) -> Microscope:
         """The managers and states of this run, built on the first startup hook."""
-        return build_microscope(self.settings, self.instrument)
+        return build_microscope(self.settings, self.instrument, self.parts)

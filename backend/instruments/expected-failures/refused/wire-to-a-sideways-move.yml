@@ -74,7 +74,6 @@ hardware:
     laser-dac: {driver: uc2.laser, board: uc2, channel: 1, pwm_max: 1023}
 
 settings:
-  simulate: everything
   db_path: arkitekt_agent.db
   image_dir: /tmp/newswitch/images
   cache_dir: /tmp/newswitch/cache

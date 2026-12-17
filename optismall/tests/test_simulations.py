@@ -6,14 +6,15 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import compile_instrument, impacts
 from newswitch.instrument.predict import Compiled
-from newswitch.simulation import light
-from newswitch.simulation.simulator import SimulatedMicroscope
+from newswitch.settings import BACKEND_DIR
 
-INSTRUMENT = Path(__file__).parent.parent / "instruments" / "dual-camera"
+from optismall.compiler import compile_instrument, impacts
+from optismall.twin import light
+from optismall.twin.simulator import SimulatedMicroscope
+
+INSTRUMENT = BACKEND_DIR / "instruments" / "dual-camera"
 
 
 @pytest.fixture(scope="module")
@@ -77,7 +78,9 @@ def test_what_a_sample_does_decides_how_much_arrives(
     state = instrument.initial_state()
     beads = light.traced(instrument, "camera_green", state)
     empty = light.traced(instrument, "camera_green", state, "empty-slide")
-    assert beads["laser_488"]["electrons_per_mw_ms"] > 1e3 * empty["laser_488"]["electrons_per_mw_ms"]
+    assert (
+        beads["laser_488"]["electrons_per_mw_ms"] > 1e3 * empty["laser_488"]["electrons_per_mw_ms"]
+    )
 
 
 def test_impacts_are_those_of_the_design(instrument: spec.Instrument) -> None:

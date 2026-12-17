@@ -7,27 +7,28 @@ follows from what the variables are.
 import shutil
 import threading
 import time
+from collections.abc import Generator
 from pathlib import Path
-from typing import Callable, Generator
 
 import numpy as np
 import pytest
 import yaml
-
 from newswitch.drivers import readout
-from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import parts, spec
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.devices import AxisWindow
 from newswitch.protocols import DetectorManager
 from newswitch.protocols.detector import DetectorFrame
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.services.values import Values
-from newswitch.simulation.detector import SimulatedDetectorManager
+from newswitch.settings import BACKEND_DIR
 from newswitch.states.detector import DetectorState
-from tests.conftest import run_settings
 
-FAKE = Path(__file__).parent.parent / "instruments" / "fake-microscope"
+from optismall.twin.detector import SimulatedDetectorManager
+from optismall.twin.parts import build_microscope
+from tests.conftest import RecordingBroadcaster, run_settings, wait_until
+
+FAKE = BACKEND_DIR / "instruments" / "fake-microscope"
 
 
 @pytest.fixture
@@ -207,32 +208,6 @@ class TestFrameGeneration:
         frame_high_gain = manager.capture_image("camera").data
 
         assert frame_high_gain.mean() > frame_low_gain.mean()
-
-
-class RecordingBroadcaster(FrameBroadcaster):
-    """Frame broadcaster that keeps everything it is sent."""
-
-    def __init__(self) -> None:
-        """Start with nothing sent."""
-        super().__init__()
-        self.sent: list[tuple[str, np.ndarray]] = []
-
-    def broadcast_sync(self, detector: str, frame: np.ndarray) -> None:
-        """Keep the frame."""
-        self.sent.append((detector, frame))
-
-
-def wait_until(condition: Callable[[], bool], timeout: float = 5.0) -> None:
-    """Poll `condition` until it holds.
-
-    Raises:
-        TimeoutError: It did not hold within `timeout` seconds.
-    """
-    deadline = time.monotonic() + timeout
-    while not condition():
-        if time.monotonic() > deadline:
-            raise TimeoutError("condition not met in time")
-        time.sleep(0.005)
 
 
 class TestReadout:

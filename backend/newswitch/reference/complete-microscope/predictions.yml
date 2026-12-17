@@ -1,0 +1,233 @@
+# What the optics of complete-microscope do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
+# description, and commit both.
+spec: newswitch/predictions/v0
+design: 94047fb8b99013721163aa50d11d37e00dda1d66a8c542029d21f069e0612dce
+generator: optismall 0.1.0
+states:
+  filter_wheel.slot=1,objective.slot=1:
+    camera:
+      imaging:
+        magnification: -10.0
+        reflections: 0
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.59610388609e-12
+        spot_corner_um: 3.76559459192e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.59610388609e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 7.808
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 530.217232937
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: GFP · 488/>500
+          description: laser_488 488 nm · epi · >500 nm · camera · stage
+        led_625:
+          kind: direct
+          band_nm: 625.0
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield 625
+          description: led_625 625 nm · transmitted · >500 nm · camera · stage
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 24909514008.5
+          band_mean_nm: 530.217232937
+          direct_share: 0.0
+          field_um: 500.0
+        led_625:
+          electrons_per_mw_ms: 2202425998300.0
+          band_mean_nm: 625.0
+          direct_share: 1.0
+          field_um: 500.0
+  filter_wheel.slot=2,objective.slot=1:
+    camera:
+      imaging:
+        magnification: -10.0
+        reflections: 0
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.59610388609e-12
+        spot_corner_um: 3.76559459192e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.59610388609e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 8.4
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 526.036250866
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: GFP · 488/525
+          description: laser_488 488 nm · epi · 500–550 nm · camera · stage
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 18807473892.2
+          band_mean_nm: 526.036250866
+          direct_share: 0.0
+          field_um: 500.0
+        led_625:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          field_um: 500.0
+  filter_wheel.slot=1,objective.slot=2:
+    camera:
+      imaging:
+        magnification: -20.0
+        reflections: 0
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.61276187011e-12
+        spot_corner_um: 6.65143747673e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.61276187011e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.05
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 530.217232937
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: GFP · 488/>500
+          description: laser_488 488 nm · epi · >500 nm · camera · stage
+        led_625:
+          kind: direct
+          band_nm: 625.0
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield 625
+          description: led_625 625 nm · transmitted · >500 nm · camera · stage
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 65489595346.8
+          band_mean_nm: 530.217232937
+          direct_share: 0.0
+          field_um: 500.0
+        led_625:
+          electrons_per_mw_ms: 2202425998300.0
+          band_mean_nm: 625.0
+          direct_share: 1.0
+          field_um: 500.0
+  filter_wheel.slot=2,objective.slot=2:
+    camera:
+      imaging:
+        magnification: -20.0
+        reflections: 0
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.61276187011e-12
+        spot_corner_um: 6.65143747673e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.61276187011e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.28125
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 526.036250866
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: GFP · 488/525
+          description: laser_488 488 nm · epi · 500–550 nm · camera · stage
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 49446723620.5
+          band_mean_nm: 526.036250866
+          direct_share: 0.0
+          field_um: 500.0
+        led_625:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          field_um: 500.0
+influences:
+  camera:
+  - camera.binning
+  - objective.slot
+roles:
+  camera@stage:
+    laser_488.power:
+    - light
+    led_625.power: []
+    stage.x:
+    - position
+    stage.y:
+    - position
+    stage.z:
+    - blur
+    objective.slot:
+    - light
+    - scale
+    filter_wheel.slot:
+    - colour
+    - light
+    camera.frame_rate: []
+    camera.exposure:
+    - light
+    camera.gain:
+    - light
+    camera.binning:
+    - blur
+    - pixels
+apart_by:
+- detector
+- sample
+- swaps
+- source

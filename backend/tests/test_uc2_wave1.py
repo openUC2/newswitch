@@ -3,6 +3,8 @@
 import asyncio
 
 import pytest
+from optismall.twin.drivers import unwired
+from optismall.twin.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 
 from newswitch.drivers.base import Driver
 from newswitch.drivers.uc2.actuators import Turret, Wheel, WheelConfig
@@ -11,8 +13,6 @@ from newswitch.instrument import spec
 from newswitch.models.uc2 import BusError
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.services.values import Values
-from newswitch.simulation.drivers import unwired
-from newswitch.simulation.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 from newswitch.states.uc2 import UC2State
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 

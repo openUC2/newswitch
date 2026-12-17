@@ -1,7 +1,7 @@
 """What a simulated sample does with the light landing on it: sends some back, emits some.
 
 The optics say what reaches the sample and what the way to a detector lets through
-(`newswitch.instrument.tracing.transfer`), for any sample; what a sample on the stage does with it
+(`optismall.tracing.transfer`), for any sample; what a sample on the stage does with it
 is the simulation's (`Simulation`: what it reflects, lets through, and its fluorophore).
 """
 
@@ -11,9 +11,9 @@ from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
-
 from newswitch.instrument.spec import Fluorophore, Instrument, Simulation
-from newswitch.instrument.tracing import Transfer, couple, gaussian, transfer, wavelengths
+
+from optismall.tracing import Transfer, couple, gaussian, transfer, wavelengths
 
 
 def emitted(

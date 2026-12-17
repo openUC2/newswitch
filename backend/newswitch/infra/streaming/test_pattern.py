@@ -1,6 +1,6 @@
 """What a stream sends when the network is tested, not the camera: the time it was sent.
 
-Under ``simulate: debug`` (`newswitch.infra.streaming.lovekit.publish_camera_streams`) each camera's
+With `Settings.test_pattern` (`newswitch.infra.streaming.lovekit.publish_camera_streams`) each camera's
 stream carries this instead of the camera's frames: the wall-clock time the frame was sent
 (``HH:MM:SS.mmm``), its number, and a bar sweeping across once a second, drawn straight at the
 stream's size as the RGBA a video track takes. Nothing of it runs through a camera, the optics or a

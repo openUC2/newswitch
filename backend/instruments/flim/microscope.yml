@@ -83,7 +83,7 @@ drives:
   - {from: laser_488.sync, to: spad.sync}
 
 # Example wiring: no rig stands behind this file, and the board, axes and steps_per_um are made up.
-# `simulate: everything` below never builds it; for a real rig, state what is really there.
+# Its twin (just simulate) never builds it; for a real rig, state what is really there.
 hardware:
   boards:
     uc2: {transport: canopen, interface: socketcan, channel: can0}
@@ -94,7 +94,6 @@ hardware:
     laser-dac: {driver: uc2.laser, board: uc2, channel: 1, pwm_max: 1023}
 
 settings:
-  simulate: everything
   db_path: arkitekt_agent.db
   image_dir: /tmp/newswitch/images
   cache_dir: /tmp/newswitch/cache

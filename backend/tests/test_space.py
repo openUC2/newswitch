@@ -5,6 +5,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 from arkitekt import Task
+from optismall.twin.detector import SimulatedDetectorManager
 from scipy import ndimage
 
 from newswitch.instrument.space import (
@@ -24,7 +25,6 @@ from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.models.devices import AxisWindow
 from newswitch.models.space import Axis, CoordinateSystem, DimensionPart, Position, Transformation
 from newswitch.routines.acquire import acquire as run_plan
-from newswitch.simulation.detector import SimulatedDetectorManager
 from tests.conftest import acquisition
 from tests.test_acquire import RecordingStore, sample_of
 

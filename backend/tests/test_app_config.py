@@ -34,7 +34,7 @@ def test_they_come_from_the_description() -> None:
     """Everything, with relative folders below backend/ and the description remembered."""
     settings = load_settings(str(FAKE))
     assert settings.instrument == FAKE
-    assert settings.simulate == "everything"
+    assert settings.test_pattern is False  # no description states it: a run asks for it
     assert settings.db_path == "arkitekt_agent.db"
     assert settings.image_dir == Path("/tmp/newswitch/images")
     assert settings.camera_recording_dir == BACKEND_DIR / "data" / "recordings"
@@ -46,7 +46,6 @@ def test_the_environment_names_the_instrument(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.chdir("/")
     settings = load_settings()
     assert settings.instrument == BACKEND_DIR / "instruments" / "cam-test" / "microscope.yml"
-    assert settings.simulate == "unwired"
     instrument = load_devices(settings)
     assert instrument is not None and instrument.name == "cam-test"
 
@@ -82,14 +81,13 @@ def test_no_recording_folder_can_be_stated(tmp_path: Path) -> None:
 
 def test_unknown_key_is_an_error(tmp_path: Path) -> None:
     """A misspelled key is reported instead of silently ignored."""
-    with pytest.raises(spec.SpecError, match="simulatee"):
-        load_settings(str(edited(tmp_path, simulatee="everything")))
+    with pytest.raises(spec.SpecError, match="db_pth"):
+        load_settings(str(edited(tmp_path, db_pth="agent.db")))
 
 
 @pytest.mark.parametrize(
     "key",
     [
-        "simulate",
         "db_path",
         "image_dir",
         "cache_dir",
@@ -103,10 +101,10 @@ def test_missing_key_is_an_error(tmp_path: Path, key: str) -> None:
         load_settings(str(edited(tmp_path, **{key: None})))
 
 
-def test_what_to_simulate_is_one_of_three(tmp_path: Path) -> None:
-    """``true`` is no way to say what has no hardware."""
+def test_a_description_says_nothing_of_simulating(tmp_path: Path) -> None:
+    """What to simulate is no part of a description: its twin is optismall's (``just simulate``)."""
     with pytest.raises(spec.SpecError, match="simulate"):
-        load_settings(str(edited(tmp_path, simulate=True)))
+        load_settings(str(edited(tmp_path, simulate="everything")))
 
 
 @pytest.mark.parametrize(

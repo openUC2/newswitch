@@ -11,19 +11,22 @@ from typing import Any
 
 import pytest
 import yaml
+from optismall.twin.detector import SimulatedDetectorManager
+from optismall.twin.drivers import Simulated, SimulatedMove
+from optismall.twin.parts import build_microscope
+from optismall.twin.uc2_bus import VirtualUC2Bus
 from pydantic import ValidationError
 
 from newswitch.drivers.uc2.actuators import Laser, Stepper, Turret, Wheel
 from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 from newswitch.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
 from newswitch.instrument import hardware, parts, spec
-from newswitch.microscope.parts import build_drivers, build_microscope, build_uc2_bus, bus_options
+from newswitch.microscope.parts import build_drivers, build_uc2_bus, bus_options
+from newswitch.microscope.parts import build_microscope as build_real
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.settings import Settings
-from newswitch.simulation.detector import SimulatedDetectorManager
-from newswitch.simulation.drivers import Simulated, SimulatedMove
-from newswitch.simulation.uc2_bus import VirtualUC2Bus
 from newswitch.states.uc2 import UC2State
+from tests.conftest import real as real_parts
 from tests.conftest import run_settings, wired_only
 
 README = Path(__file__).parent.parent / "instruments" / "README.md"
@@ -32,13 +35,14 @@ README = Path(__file__).parent.parent / "instruments" / "README.md"
 @pytest.fixture
 def real(tmp_path: Path) -> Settings:
     """Real hardware, with every folder under `tmp_path` and no debug window."""
-    return run_settings(tmp_path, simulate="nothing")
+    return run_settings(tmp_path)
 
 
 @pytest.fixture
 def wired(tmp_path: Path) -> Settings:
-    """What is wired is real, for what is about actuators: no camera library is needed for those."""
-    return run_settings(tmp_path, simulate="unwired")
+    """What is wired is real, for what is about actuators: no camera library is needed for those
+    (built on a twin run beside what is wired: ``"unwired"``)."""
+    return run_settings(tmp_path)
 
 
 def rewired(tmp_path: Path, **changes: Any) -> spec.Instrument:  # noqa: ANN401
@@ -172,15 +176,17 @@ def test_an_actuator_that_is_named_must_be_declared(tmp_path: Path) -> None:
         spec.load(copy)
 
 
-def test_every_control_must_be_wired(tmp_path: Path, real: Settings) -> None:
-    """Everything missing is said at once, before anything talks to a board."""
+def test_every_detector_must_be_wired(tmp_path: Path, real: Settings) -> None:
+    """Said before anything talks to a board; a control no actuator drives is no problem (it is
+    held where it is set, as a part turned by hand)."""
     instrument = rewired(
         tmp_path, actuators=actuators(**{"stg-x": None, "laser-dac": None}), cameras=None
     )
     with pytest.raises(spec.SpecError) as info:
-        build_microscope(real, instrument)
-    for finding in ("stage.x", "laser_488.power", "the detector camera"):
-        assert finding in str(info.value)
+        build_real(real, instrument, real_parts(instrument))
+    assert "the detector camera has no camera" in str(info.value)
+    for held in ("stage.x", "laser_488.power"):
+        assert held not in str(info.value)
 
 
 def test_a_wheel_needs_its_positions(tmp_path: Path, wired: Settings) -> None:
@@ -192,7 +198,7 @@ def test_a_wheel_needs_its_positions(tmp_path: Path, wired: Settings) -> None:
         ),
     )
     with pytest.raises(spec.SpecError, match="a position for each of the slots"):
-        build_microscope(wired, instrument)
+        build_microscope(wired, instrument, "unwired")
 
 
 def test_each_source_has_its_own_pwm_scale(tmp_path: Path, wired: Settings) -> None:
@@ -203,7 +209,7 @@ def test_each_source_has_its_own_pwm_scale(tmp_path: Path, wired: Settings) -> N
             **{"led-dac": {"driver": "uc2.laser", "board": "uc2", "channel": 2, "pwm_max": 255}}
         ),
     )
-    built = build_microscope(wired, instrument)
+    built = build_microscope(wired, instrument, "unwired")
     assert built.values.drivers["laser_488.power"].config.pwm_max == 1023
     assert built.values.drivers["led_625.power"].config.pwm_max == 255
 
@@ -215,21 +221,21 @@ def test_a_power_with_no_max_has_no_full_scale(tmp_path: Path, wired: Settings) 
         data["cubes"]["laser_488"]["tunes"]["power"].pop("max")
 
     with pytest.raises(spec.SpecError, match="a laser's power needs a max"):
-        build_microscope(wired, spec.load(edited(tmp_path, change)))
+        build_microscope(wired, spec.load(edited(tmp_path, change)), "unwired")
 
 
 def test_a_rest_board_keeps_its_own_objective_positions(tmp_path: Path, wired: Settings) -> None:
     """Saying them would be ignored, so it is refused."""
     instrument = rewired(tmp_path, boards={"uc2": {"transport": "rest"}})
     with pytest.raises(spec.SpecError, match="only a canopen board takes positions"):
-        build_microscope(wired, instrument)
+        build_microscope(wired, instrument, "unwired")
 
 
 def test_an_option_the_driver_does_not_have_is_refused(tmp_path: Path, real: Settings) -> None:
     """A misspelled option is an error, not ignored."""
     instrument = rewired(tmp_path, boards={"uc2": {"transport": "canopen", "bitrte": 500000}})
     with pytest.raises(spec.SpecError, match="bitrte"):
-        build_microscope(real, instrument)
+        build_real(real, instrument, real_parts(instrument))
 
 
 def test_a_board_has_no_stage_of_its_own(tmp_path: Path, real: Settings) -> None:
@@ -239,11 +245,11 @@ def test_a_board_has_no_stage_of_its_own(tmp_path: Path, real: Settings) -> None
         boards={"uc2": {"transport": "canopen", "stage": {"home_axes": ["Z", "X", "Y"]}}},
     )
     with pytest.raises(spec.SpecError, match="stage"):
-        build_microscope(real, instrument)
+        build_real(real, instrument, real_parts(instrument))
 
 
 def test_what_is_not_wired_can_be_simulated_beside_what_is(tmp_path: Path) -> None:
-    """``simulate: unwired`` takes a real stepper beside a simulated stage axis."""
+    """A twin run ``unwired`` takes a real stepper beside a simulated stage axis."""
     instrument = rewired(
         tmp_path,
         actuators={
@@ -251,7 +257,7 @@ def test_what_is_not_wired_can_be_simulated_beside_what_is(tmp_path: Path) -> No
         },
         cameras=None,
     )
-    built = build_microscope(run_settings(tmp_path, simulate="unwired"), instrument)
+    built = build_microscope(run_settings(tmp_path), instrument, "unwired")
     assert isinstance(built.uc2["uc2"], UC2CanBus)
     assert isinstance(built.values.drivers["stage.x"], Stepper)
     assert isinstance(built.values.drivers["stage.y"], SimulatedMove)
@@ -260,7 +266,7 @@ def test_what_is_not_wired_can_be_simulated_beside_what_is(tmp_path: Path) -> No
 
 def test_it_runs_on_what_the_description_wires(wired: Settings) -> None:
     """Every variable gets its UC2 driver, configured from the section and the optics."""
-    built = build_microscope(wired, spec.load(REFERENCE_INSTRUMENT))
+    built = build_microscope(wired, spec.load(REFERENCE_INSTRUMENT), "unwired")
 
     bus = built.uc2["uc2"]
     assert isinstance(bus, UC2CanBus)
@@ -311,7 +317,7 @@ def test_a_rest_board_opens_its_port(tmp_path: Path, real: Settings) -> None:
             }
         },
     )
-    bus = build_uc2_bus(real, instrument, UC2State())
+    bus = build_uc2_bus(instrument, UC2State())
     assert isinstance(bus, UC2RestBus)
     assert bus.config.serialport == "/dev/ttyUSB0"
     assert (bus.config.baudrate, bus.config.require_master) == (921600, True)
@@ -541,7 +547,7 @@ def test_real_and_simulated_detectors_are_refused_together(tmp_path: Path) -> No
     wired_only(data, {}, cameras={"camera_green": {"protocol": "usb3-vision"}})
     (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data))
     with pytest.raises(spec.SpecError, match="camera_red has no camera beside those that do"):
-        build_microscope(run_settings(tmp_path, simulate="unwired"), spec.load(tmp_path))
+        build_microscope(run_settings(tmp_path), spec.load(tmp_path), "unwired")
 
 
 @pytest.mark.parametrize(
@@ -559,9 +565,8 @@ def test_real_and_simulated_detectors_are_refused_together(tmp_path: Path) -> No
 def test_the_example_wiring_can_be_built(name: str, tmp_path: Path) -> None:
     """They all simulate everything, so nothing else would notice a wrong option."""
     instrument = spec.load(Path(__file__).parent.parent / "instruments" / name)
-    settings = run_settings(tmp_path, simulate="unwired")
-    bus = build_uc2_bus(settings, instrument, UC2State())
-    drivers = build_drivers(settings, instrument, bus, None)
+    bus = build_uc2_bus(instrument, UC2State())
+    drivers = build_drivers(instrument, bus, None)
     wired = [v.name for v in instrument.variables.values() if v.actuator is not None]
     assert wired and all(variable in drivers for variable in wired)
     assert all(not isinstance(drivers[variable], Simulated) for variable in wired)

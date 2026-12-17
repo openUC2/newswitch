@@ -2,7 +2,8 @@
 
 A driver is small: it takes a value somewhere and says where it got to. Which one a variable has is
 what ``hardware.actuators.<name>.driver`` says; third parties add their own with `register_driver`.
-What no driver reaches is simulated (`newswitch.simulation.drivers`).
+What no driver reaches is held where it is set, as a part turned by hand (`newswitch.drivers.held`);
+a digital twin hands in drivers of its own (optismall).
 """
 
 from __future__ import annotations

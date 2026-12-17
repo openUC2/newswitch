@@ -9,7 +9,6 @@ from collections.abc import Callable, Iterable
 from typing import Any, cast
 
 from arkitekt import Task
-
 from newswitch.drivers.base import Driver, Report
 from newswitch.instrument.spec import Variable
 

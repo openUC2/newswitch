@@ -9,12 +9,13 @@ import pytest
 import yaml
 from mikro import dataset_arrays
 from mikro.api import schema
+from optismall.twin.parts import build_microscope
+from optismall.twin.simulator import SimulatedMicroscope
 
 from newswitch.infra.mikro.store import dataset_axes, instrument_graph
 from newswitch.instrument import spec
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquisitionChannel
-from newswitch.simulation.simulator import SimulatedMicroscope
 from tests.conftest import run_settings
 from tests.test_acquire import acquire, plan
 

@@ -10,9 +10,9 @@ from __future__ import annotations
 from typing import Any
 
 import yaml
-
 from newswitch.instrument.spec import Instrument
-from newswitch.instrument.tracing import Errors
+
+from optismall.tracing import Errors
 
 #: The hidden errors, in an instrument's folder.
 TRUTH = "truth.yml"

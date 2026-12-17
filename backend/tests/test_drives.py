@@ -8,10 +8,11 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
+from optismall.twin.parts import build_microscope, twin_parts
 
 from newswitch.instrument import spec
 from newswitch.microscope import parts as microscope_parts
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.services.values import Values
 from tests.conftest import run_settings
@@ -90,7 +91,6 @@ BASE = {
     ],
     "drives": [{"from": "camera.frame", "to": "stage.z", "by": "2 um"}],
     "settings": {
-        "simulate": "everything",
         "db_path": "agent.db",
         "image_dir": "/tmp/newswitch/images",
         "cache_dir": "/tmp/newswitch/cache",
@@ -202,7 +202,7 @@ def test_every_component_problem_is_listed_at_once(tmp_path: Path) -> None:
 def test_a_wire_is_refused_on_real_hardware(tmp_path: Path) -> None:
     """A rig really wired so, with the software stepping too, would move twice per plane."""
     with pytest.raises(spec.SpecError, match="no driver can arm this wire"):
-        microscope_parts.check_wired(spec.load(described(tmp_path)), "nothing")
+        microscope_parts.check_wired(spec.load(described(tmp_path)))
 
 
 def test_a_wire_from_a_real_camera_is_refused_with_the_rest_simulated(tmp_path: Path) -> None:
@@ -213,13 +213,14 @@ def test_a_wire_from_a_real_camera_is_refused_with_the_rest_simulated(tmp_path: 
 
     instrument = spec.load(described(tmp_path, change))
     with pytest.raises(spec.SpecError, match="no driver can arm this wire"):
-        microscope_parts.check_wired(instrument, "unwired")
-    microscope_parts.check_wired(instrument, "everything")
+        microscope_parts.check_wired(instrument, twin_parts(instrument, "unwired"))
+    microscope_parts.check_wired(instrument, twin_parts(instrument, "everything"))
 
 
 def test_a_wire_between_what_is_simulated_is_simulated(tmp_path: Path) -> None:
     """Nothing real on either end: there is nothing to arm."""
-    microscope_parts.check_wired(spec.load(described(tmp_path)), "unwired")
+    instrument = spec.load(described(tmp_path))
+    microscope_parts.check_wired(instrument, twin_parts(instrument, "unwired"))
 
 
 # --- the logical detectors

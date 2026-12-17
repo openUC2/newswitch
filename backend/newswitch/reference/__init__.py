@@ -1,4 +1,4 @@
-"""The complete reference microscope: one of every part, simulated.
+"""The complete reference microscope: one of every part, run on its twin (optismall).
 
 What the tests run on (``tests/conftest.py``): a microscope with every part exercises every action.
 What is registered does not depend on it (`newswitch.microscope.registry`).

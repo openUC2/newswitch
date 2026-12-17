@@ -66,14 +66,16 @@ class Values:
         drivers: Mapping[str, Driver] | None = None,
         *,
         unwired: Unwired,
+        roles: Roles | None = None,
     ) -> None:
         """The values of `instrument`, at what its `drivers` say they start at.
 
         A variable with no driver here gets the one `unwired` builds: what the composition root
-        chose for what no hardware reaches (`newswitch.simulation.drivers.unwired`).
+        chose for what no hardware reaches (`newswitch.drivers.held`, or a twin's). What each
+        variable is for is `roles`' (the predictions'); without them, nothing was found.
         """
         self.instrument = instrument
-        self.roles = Roles(instrument)
+        self.roles = roles if roles is not None else Roles(instrument, {})
         self.move_state = move_state
         self.swap_state = swap_state
         self.tune_state = tune_state

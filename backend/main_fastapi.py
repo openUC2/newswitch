@@ -31,20 +31,21 @@ from newswitch.infra.accounts.auth import (
 )
 from newswitch.infra.accounts.auth import router as auth_router
 from newswitch.infra.accounts.routes import router as users_router
-from newswitch.infra.ui import declare_ui
-from newswitch.infra.streaming import FrameBroadcaster
-from newswitch.instrument.spec import Instrument
-from newswitch.microscope import registry
 from newswitch.infra.http.cache import router as cache_router
 from newswitch.infra.http.files import router as files_router
 from newswitch.infra.http.liveview import router as liveview_router
+from newswitch.infra.mikro.connection import MikroConnection
+from newswitch.infra.mikro.none import NoDatasetStore
+from newswitch.infra.streaming import FrameBroadcaster
+from newswitch.infra.ui import declare_ui
+from newswitch.instrument.spec import Instrument
+from newswitch.logging_setup import setup_logging
+from newswitch.microscope import registry
+from newswitch.microscope.parts import Parts
 from newswitch.microscope.run import Run
 from newswitch.protocols.dataset_store import DatasetStore
 from newswitch.protocols.frame_sink import FrameSink
-from newswitch.infra.mikro.none import NoDatasetStore
-from newswitch.infra.mikro.connection import MikroConnection
-from newswitch.logging_setup import setup_logging
-from newswitch.settings import SIMULATE_ENV_VAR, Settings, load_settings
+from newswitch.settings import Settings, load_settings
 
 logger = logging.getLogger(__name__)
 
@@ -84,11 +85,14 @@ def create_fastapi_registry(instrument: Instrument | None, with_mikro: bool = Fa
 def create_app(
     config: Settings,
     authenticator: Authenticator | None = None,
+    parts: Parts | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
     Args:
         config: The app context handed to every registered function.
+        parts: What a digital twin hands in instead of what the description wires (optismall's
+            ``just simulate``); None: all of it real.
         authenticator: Overrides the credentials file. Tests pass
             `AllowAllAuthenticator()`; production leaves this unset. Injected as an
             argument rather than read from the environment so that authentication
@@ -125,7 +129,7 @@ def create_app(
 
     # The registry this app serves: created here, everything registered on it, with the
     # views of the instrument
-    run = Run.of(config, MikroConnection.from_env())
+    run = Run.of(config, MikroConnection.from_env(), parts)
     served = create_fastapi_registry(run.instrument, with_mikro=run.mikro is not None)
 
     # Serve everything registered (actions, states, contexts, hooks, bloks)
@@ -158,7 +162,7 @@ def create() -> FastAPI:
     their apps with that, and write no log files.
     """
     setup_logging()
-    return create_app(load_settings(simulate=os.environ.get(SIMULATE_ENV_VAR)))
+    return create_app(load_settings())
 
 
 def main() -> None:

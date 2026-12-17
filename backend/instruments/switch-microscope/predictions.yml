@@ -1,0 +1,482 @@
+# What the optics of switch-microscope do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
+# description, and commit both.
+spec: newswitch/predictions/v0
+design: 6e412f1001948536a4c83804d6bf4410c914551d6ce310b046556adc84020f46
+generator: optismall 0.1.0
+states:
+  filter_wheel.slot=1,port.slot=1,selector.slot=1:
+    cam_color:
+      imaging:
+        magnification: -10.0
+        reflections: 0
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.61814325039e-12
+        spot_corner_um: 3.78976158609e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.61814325039e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 8.4
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 526.036250866
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: GFP · 488/525
+          description: laser_488 488 nm · epi · 500–550 nm · cam_color · stage_a
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 18807473892.2
+          band_mean_nm: 526.036250866
+          direct_share: 0.0
+          field_um: 500.0
+          colors:
+            r: 281597662.32
+            g: 16746628773.7
+            b: 2293342522.12
+        white_led:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          colors:
+            r: 0.0
+            g: 0.0
+            b: 0.0
+  filter_wheel.slot=1,port.slot=2,selector.slot=1:
+    cam_mono:
+      imaging:
+        magnification: -10.0
+        reflections: 1
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.61814325039e-12
+        spot_corner_um: 3.78976158609e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.61814325039e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 8.4
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 526.036250866
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: GFP · 488/525
+          description: laser_488 488 nm · epi · 500–550 nm · cam_mono · stage_a
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 18807473892.2
+          band_mean_nm: 526.036250866
+          direct_share: 0.0
+          field_um: 500.0
+        white_led:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+  filter_wheel.slot=1,port.slot=1,selector.slot=2:
+    cam_color:
+      imaging:
+        magnification: -20.0
+        reflections: 1
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.60469844267e-12
+        spot_corner_um: 6.67929021526e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.60469844267e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.375
+      reach:
+        white_led:
+          kind: direct
+          band_nm: 556.43959111
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield RGB
+          description: white_led · transmitted · cam_color · stage_b
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          colors:
+            r: 0.0
+            g: 0.0
+            b: 0.0
+        white_led:
+          electrons_per_mw_ms: 1902896062530.0
+          band_mean_nm: 556.43959111
+          direct_share: 1.0
+          field_um: 2000.0
+          colors:
+            r: 318839555419.0
+            g: 341457975500.0
+            b: 318839517113.0
+  filter_wheel.slot=1,port.slot=2,selector.slot=2:
+    cam_mono:
+      imaging:
+        magnification: -20.0
+        reflections: 2
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.60469844267e-12
+        spot_corner_um: 6.67929021526e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.60469844267e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.375
+      reach:
+        white_led:
+          kind: direct
+          band_nm: 556.43959111
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield white
+          description: white_led · transmitted · cam_mono · stage_b
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+        white_led:
+          electrons_per_mw_ms: 1902896062530.0
+          band_mean_nm: 556.43959111
+          direct_share: 1.0
+          field_um: 2000.0
+  filter_wheel.slot=2,port.slot=1,selector.slot=1:
+    cam_color:
+      imaging:
+        magnification: -10.0
+        reflections: 0
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.61814325039e-12
+        spot_corner_um: 3.78976158609e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.61814325039e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 10.0
+      reach: {}
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          field_um: 500.0
+          colors:
+            r: 0.0
+            g: 0.0
+            b: 0.0
+        white_led:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          colors:
+            r: 0.0
+            g: 0.0
+            b: 0.0
+  filter_wheel.slot=2,port.slot=2,selector.slot=1:
+    cam_mono:
+      imaging:
+        magnification: -10.0
+        reflections: 1
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.61814325039e-12
+        spot_corner_um: 3.78976158609e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.61814325039e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 10.0
+      reach: {}
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          field_um: 500.0
+        white_led:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+  filter_wheel.slot=2,port.slot=1,selector.slot=2:
+    cam_color:
+      imaging:
+        magnification: -20.0
+        reflections: 1
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.60469844267e-12
+        spot_corner_um: 6.67929021526e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.60469844267e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.375
+      reach:
+        white_led:
+          kind: direct
+          band_nm: 556.43959111
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield RGB
+          description: white_led · transmitted · cam_color · stage_b
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          colors:
+            r: 0.0
+            g: 0.0
+            b: 0.0
+        white_led:
+          electrons_per_mw_ms: 1902896062530.0
+          band_mean_nm: 556.43959111
+          direct_share: 1.0
+          field_um: 2000.0
+          colors:
+            r: 318839555419.0
+            g: 341457975500.0
+            b: 318839517113.0
+  filter_wheel.slot=2,port.slot=2,selector.slot=2:
+    cam_mono:
+      imaging:
+        magnification: -20.0
+        reflections: 2
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.60469844267e-12
+        spot_corner_um: 6.67929021526e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.60469844267e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.375
+      reach:
+        white_led:
+          kind: direct
+          band_nm: 556.43959111
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield white
+          description: white_led · transmitted · cam_mono · stage_b
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+        white_led:
+          electrons_per_mw_ms: 1902896062530.0
+          band_mean_nm: 556.43959111
+          direct_share: 1.0
+          field_um: 2000.0
+influences:
+  cam_color:
+  - cam_color.binning
+  - port.slot
+  - selector.slot
+  cam_mono:
+  - cam_mono.binning
+  - port.slot
+  - selector.slot
+roles:
+  cam_color@stage_a:
+    laser_488.power:
+    - colour
+    - light
+    stage_a.x:
+    - position
+    stage_a.y:
+    - position
+    stage_a.z:
+    - blur
+    filter_wheel.slot: []
+    white_led.power: []
+    stage_b.x: []
+    stage_b.y: []
+    stage_b.z: []
+    selector.slot:
+    - colour
+    - light
+    - sample
+    - scale
+    port.slot:
+    - sample
+    cam_color.frame_rate: []
+    cam_color.exposure: []
+    cam_color.gain: []
+    cam_color.binning:
+    - blur
+    - pixels
+    cam_mono.frame_rate: []
+    cam_mono.exposure: []
+    cam_mono.gain: []
+    cam_mono.binning: []
+  cam_color@stage_b:
+    laser_488.power: []
+    stage_a.x: []
+    stage_a.y: []
+    stage_a.z: []
+    filter_wheel.slot: []
+    white_led.power:
+    - light
+    stage_b.x:
+    - position
+    stage_b.y:
+    - position
+    stage_b.z:
+    - blur
+    selector.slot:
+    - colour
+    - light
+    - sample
+    - scale
+    port.slot:
+    - sample
+    cam_color.frame_rate: []
+    cam_color.exposure:
+    - light
+    cam_color.gain:
+    - light
+    cam_color.binning:
+    - blur
+    - pixels
+    cam_mono.frame_rate: []
+    cam_mono.exposure: []
+    cam_mono.gain: []
+    cam_mono.binning: []
+  cam_mono@stage_a:
+    laser_488.power:
+    - colour
+    - light
+    stage_a.x:
+    - position
+    stage_a.y:
+    - position
+    stage_a.z:
+    - blur
+    filter_wheel.slot: []
+    white_led.power: []
+    stage_b.x: []
+    stage_b.y: []
+    stage_b.z: []
+    selector.slot:
+    - colour
+    - light
+    - sample
+    - scale
+    port.slot:
+    - sample
+    cam_color.frame_rate: []
+    cam_color.exposure: []
+    cam_color.gain: []
+    cam_color.binning: []
+    cam_mono.frame_rate: []
+    cam_mono.exposure: []
+    cam_mono.gain: []
+    cam_mono.binning:
+    - blur
+    - pixels
+  cam_mono@stage_b:
+    laser_488.power: []
+    stage_a.x: []
+    stage_a.y: []
+    stage_a.z: []
+    filter_wheel.slot: []
+    white_led.power:
+    - light
+    stage_b.x:
+    - position
+    stage_b.y:
+    - position
+    stage_b.z:
+    - blur
+    selector.slot:
+    - colour
+    - light
+    - sample
+    - scale
+    port.slot:
+    - sample
+    cam_color.frame_rate: []
+    cam_color.exposure: []
+    cam_color.gain: []
+    cam_color.binning: []
+    cam_mono.frame_rate: []
+    cam_mono.exposure:
+    - light
+    cam_mono.gain:
+    - light
+    cam_mono.binning:
+    - blur
+    - pixels
+apart_by:
+- detector
+- sample
+- swaps
+- source

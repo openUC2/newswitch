@@ -46,7 +46,6 @@ detection:
   - {from: lens_b, to: sim_cam, distance: focus}
 
 settings:
-  simulate: unwired
   db_path: arkitekt_agent.db
   image_dir: /tmp/newswitch/images
   cache_dir: /tmp/newswitch/cache

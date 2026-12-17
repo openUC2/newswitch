@@ -6,12 +6,13 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from optismall.twin.parts import build_microscope
 from scipy import ndimage
 
 from newswitch.calibration.affine import calibrate_pixel_to_stage, pixel_shift
 from newswitch.calibration.light_path import _measure, calibrate_light_path
 from newswitch.instrument import spec
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.light_path import CalibratedLightPath, LightPathSnapshot
 from tests.conftest import run_settings
 

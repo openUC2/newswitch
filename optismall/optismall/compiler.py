@@ -1,24 +1,25 @@
 """Work out what the microscope does, from what it is made of.
 
-A server does this when it starts, and keeps the result in memory: nothing is written, so a changed
-description only takes a restart. Traces every combination of what the swaps can put in place, for
-each detector. Nudging every variable to see what changes (`impacts`) says what impacts what, with a
-size, and nothing declares it; only `newswitch.tools.check_instrument` asks that.
+Traces every combination of what the swaps can put in place, for each detector: what newswitch
+answers from (`optismall.predictions` writes it into ``predictions.yml``), and what the twin
+renders from (`Traced`, with what each source's light goes through, for any sample). Nudging every
+variable to see what changes (`impacts`) says what impacts what, with a size, and nothing declares
+it; only `optismall.check` asks that.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
-from dataclasses import asdict
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import numpy as np
-
-from newswitch.instrument import tracing
-from newswitch.instrument.naming import Naming, library_naming
-from newswitch.instrument.predict import Answer, Compiled, assemble, state_key
+from newswitch.instrument.predict import Answer, Channel, Compiled, assemble, state_key
 from newswitch.instrument.spec import Instrument, Source, Variable
+
+from optismall import tracing
+from optismall.naming import Naming, library_naming, named
 
 #: How much of a change counts: below these, a nudge did not matter.
 TOLERANCES = {
@@ -125,7 +126,9 @@ def reach(
     assert isinstance(emitter, Source)
     wide = np.arange(rules.spectrum[0], rules.spectrum[1] + 1.0, 1.0)
     passed = _passed(instrument, detector, state, wide)
-    own = np.sum([tracing.gaussian(wide, line.center, line.width) for line in emitter.spectrum], axis=0)
+    own = np.sum(
+        [tracing.gaussian(wide, line.center, line.width) for line in emitter.spectrum], axis=0
+    )
     own = own / own.sum()
     sides = {side for side, _ in found.lit}
     if sides & {"epi", "transmitted"} and float((own * passed).sum()) >= rules.blocked_below:
@@ -144,9 +147,7 @@ def reach(
         dye
         for dye in rules.dyes
         if any(dye.excitation[0] <= line.center <= dye.excitation[1] for line in emitter.spectrum)
-        and float(
-            passed[(wide >= dye.emission[0]) & (wide <= dye.emission[1])].max(initial=0.0)
-        )
+        and float(passed[(wide >= dye.emission[0]) & (wide <= dye.emission[1])].max(initial=0.0))
         >= EMISSION_PASSES
     ]
     if not dyes:
@@ -359,11 +360,59 @@ def influences(instrument: Instrument) -> dict[str, frozenset[str]]:
     return {detector: frozenset(names) for detector, names in found.items()}
 
 
+#: Builds a source's coupling at a detector from what its light goes through: what a sample does.
+Couple = Callable[[tracing.Transfer], Mapping[str, Any]]
+
+
+@dataclass(frozen=True)
+class Traced(Compiled):
+    """What the compiler found, as a run answers from it, and besides what each source's light
+    goes through on its way to each detector (`transfer`, on the spectrum `grid`): so that a
+    simulator can say what its sample does with it (`answer`'s ``couple``)."""
+
+    transfer: Mapping[str, Mapping[str, Mapping[str, tracing.Transfer]]] = field(
+        default_factory=dict, compare=False, repr=False
+    )
+    grid: np.ndarray = field(default_factory=lambda: np.zeros(0), compare=False, repr=False)
+
+    def answer(
+        self,
+        detector: str,
+        state: Mapping[str, Any],
+        *,
+        couple: Couple | None = None,
+        coupling: Mapping[str, Mapping[str, Any]] | None = None,
+        depth_um: float | None = None,
+    ) -> Answer:
+        """What `detector` sees under `state`: on the reference sample, or on one that does what
+        `couple` says with the light that lands on it."""
+        if couple is not None:
+            found = self.transfer[state_key(self.instrument, state)][detector]
+            coupling = {source: couple(transfer) for source, transfer in found.items()}
+        return super().answer(detector, state, coupling=coupling, depth_um=depth_um)
+
+
+def _named_reach(
+    instrument: Instrument,
+    detector: str,
+    state: Mapping[str, Any],
+    reached: Mapping[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """`reached`, each channel with its name and description (`naming.named`)."""
+    sample = instrument.seen_sample(detector, state)
+    found = {}
+    for source, reach in reached.items():
+        channel = Channel(source, detector, 0.0, reach["band_nm"], sample, {}, (0.0, 0.0))
+        name, description = named(instrument, channel, state)
+        found[source] = {**reach, "name": name, "description": description}
+    return found
+
+
 def compile_instrument(
     instrument: Instrument,
     errors: tracing.Errors | None = None,
     wavelengths: np.ndarray | None = None,
-) -> Compiled:
+) -> Traced:
     """What `instrument` does, for every combination of swaps: whatever is on its samples.
 
     With `errors`, what a microscope with those errors really does, so that a simulator can render
@@ -373,18 +422,27 @@ def compile_instrument(
     applied = errors or tracing.Errors()
     grid = tracing.wavelengths(instrument) if wavelengths is None else wavelengths
     states: dict[str, dict[str, Any]] = {}
+    transfer: dict[str, dict[str, dict[str, tracing.Transfer]]] = {}
     for state in instrument.swap_states():
         entry = {}
+        passing: dict[str, dict[str, tracing.Transfer]] = {}
         for detector in instrument.detectors():
             if instrument.sample_of(detector, state) is None:
                 continue  # the switches send its light elsewhere: it sees nothing to trace
             imaging, found, reached = _trace(instrument, detector, state, grid, applied)
             entry[detector] = {
                 "imaging": imaging,
-                "transfer": found,
-                "reach": reached,
                 "moves": _moves(instrument, detector, state, imaging, applied),
                 "focus": _focus_response(instrument, detector, state, applied),
+                "depth_of_field_um": tracing.depth_of_field_um(instrument, detector, state),
+                "reach": _named_reach(instrument, detector, state, reached),
+                "coupling": {
+                    source: tracing.reference_coupling(transfer, reached.get(source), grid)
+                    for source, transfer in found.items()
+                },
             }
-        states[state_key(instrument, state)] = entry
-    return Compiled(instrument, states, grid)
+            passing[detector] = found
+        key = state_key(instrument, state)
+        states[key] = entry
+        transfer[key] = passing
+    return Traced(instrument, states, transfer=transfer, grid=grid)

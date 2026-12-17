@@ -10,10 +10,12 @@ import numpy as np
 import pytest
 import yaml
 from arkitekt import Task
+from optismall.twin.parts import build_microscope
 from scipy import ndimage
 
+from newswitch.infra.mikro.none import NoDatasetStore
 from newswitch.instrument import spec
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import (
     AcquiredDataset,
     AcquisitionChannel,
@@ -23,7 +25,6 @@ from newswitch.models.acquisition import (
 )
 from newswitch.protocols.dataset_store import AcquiredRecord
 from newswitch.routines.acquire import acquire as run_plan
-from newswitch.infra.mikro.none import NoDatasetStore
 from tests.conftest import acquisition as plan
 from tests.conftest import run_settings
 

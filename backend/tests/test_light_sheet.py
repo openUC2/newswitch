@@ -9,14 +9,16 @@ import numpy as np
 import pytest
 import yaml
 from arkitekt import Task
+from optismall.check import _stage_moves
+from optismall.compiler import compile_instrument, impacts
+from optismall.roles import roles_of
+from optismall.tracing import transfer, wavelengths
+from optismall.twin.parts import build_microscope
+from optismall.twin.simulator import SimulatedMicroscope, _add_blurred, _beads
 
 from newswitch.calibration.affine import calibrate_pixel_to_stage
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import compile_instrument, impacts
 from newswitch.instrument.predict import Compiled
-from newswitch.instrument.roles import Roles
-from newswitch.instrument.tracing import transfer, wavelengths
-from newswitch.microscope.parts import build_microscope
 from newswitch.models.acquisition import (
     AcquisitionChannel,
     AcquisitionPlan,
@@ -25,9 +27,7 @@ from newswitch.models.acquisition import (
 )
 from newswitch.routines.acquire import acquire as run_plan
 from newswitch.routines.autofocus import run_autofocus
-from newswitch.simulation.simulator import SimulatedMicroscope, _add_blurred, _beads
 from newswitch.states.autofocus import AutofocusState
-from newswitch.tools.check_instrument import _stage_moves
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import RecordingStore, sample_of
 
@@ -164,7 +164,9 @@ def test_a_sheet_is_in_the_table_only_where_there_is_one(instrument: spec.Instru
 
     def shapes(of: spec.Instrument, detector: str) -> dict[str, Any]:
         grid = wavelengths(of)
-        return {s: found.shape for s, found in transfer(of, detector, of.initial_state(), grid).items()}
+        return {
+            s: found.shape for s, found in transfer(of, detector, of.initial_state(), grid).items()
+        }
 
     assert "sheet" in shapes(instrument, "camera")["laser_488"]
     other = spec.load(INSTRUMENT.parent / "dual-camera")
@@ -210,7 +212,7 @@ def test_in_a_volume_the_sheet_focuses_and_the_stage_goes_through(
     instrument: spec.Instrument,
 ) -> None:
     """Found by moving them: nothing says so."""
-    roles = Roles(instrument)
+    roles = roles_of(instrument)
     assert sorted(roles.found["camera", "stage"]["sheet_lens.z"]) == ["blur"]
     assert sorted(roles.found["camera", "stage"]["stage.z"]) == []
     assert [move.name for move in roles.focuses("camera")] == ["sheet_lens.z"]
@@ -219,7 +221,7 @@ def test_in_a_volume_the_sheet_focuses_and_the_stage_goes_through(
 def test_in_a_thin_section_the_stage_focuses(tmp_path: Path) -> None:
     """The same law: the sheet can only miss it, and it is the section that leaves focus."""
 
-    roles = Roles(spec.load(edited(tmp_path, thin)))
+    roles = roles_of(spec.load(edited(tmp_path, thin)))
     assert {"blur", "light"} <= set(roles.found["camera", "stage"]["stage.z"])
     assert sorted(roles.found["camera", "stage"]["sheet_lens.z"]) == ["light"]
     assert [move.name for move in roles.focuses("camera")] == ["stage.z"]

@@ -1,20 +1,19 @@
 """The app registry holds every part, whatever the instrument has: one static app."""
 
 import time
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 import pytest
-from fastapi import FastAPI
 from arkitekt_fastapi.testing import AsyncAgentTestClient
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from main_fastapi import create_app
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
 from newswitch.instrument import spec
-from newswitch.settings import Settings
 from newswitch.reference import REFERENCE_INSTRUMENT
-from tests.conftest import collect_until_completed, registry_names, run_settings
+from newswitch.settings import Settings
+from tests.conftest import collect_until_completed, registry_names, run_settings, twin_app
 
 INSTRUMENTS = Path(__file__).parent.parent / "instruments"
 CAM_TEST = INSTRUMENTS / "cam-test"
@@ -33,7 +32,7 @@ CORE_STATES = {
 
 def app_for(instrument: Path, tmp_path: Path) -> FastAPI:
     """The simulated app of an instrument, writing into `tmp_path`."""
-    return create_app(
+    return twin_app(
         run_settings(tmp_path, instrument=instrument),
         AllowAllAuthenticator(),
     )
@@ -103,7 +102,7 @@ def test_the_committed_schema_export_is_current(tmp_path: Path) -> None:
 
 def test_without_a_board_there_are_no_boards(tmp_path: Path) -> None:
     """A part the instrument lacks is built all the same, empty: no board to choose."""
-    from newswitch.microscope.parts import build_microscope
+    from optismall.twin.parts import build_microscope
 
     built = build_microscope(run_settings(tmp_path), spec.load(CAM_TEST))
     assert not built.uc2.buses and built.uc2_state.boards == []
@@ -120,8 +119,9 @@ def test_a_camera_alone_acquires(settings: Settings) -> None:
     (Called directly: the in-process agent test client can stall on this action's result,
     which a real server delivers; see the serving tests for the agent path.)
     """
+    from optismall.twin.parts import build_microscope
+
     from newswitch.actions.detector import capture_image
-    from newswitch.microscope.parts import build_microscope
 
     built = build_microscope(settings, spec.load(CAM_TEST))
     assert built.detector is not None and built.acquisition is not None

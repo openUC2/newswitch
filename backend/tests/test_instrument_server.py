@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from arkitekt_spec.declare.catalogs import CatalogWarning
+from optismall.twin.parts import build_microscope
 
 from main_fastapi import create_fastapi_registry
 from newswitch.calibration.affine import pixel_shift
@@ -15,7 +16,7 @@ from newswitch.calibration.light_path import calibrate_light_path
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.infra.ui import UI_TOLERATED
 from newswitch.instrument import spec
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.devices import AxisWindow
 from newswitch.settings import Settings, load_devices, load_settings
 from tests.conftest import run_settings
@@ -78,11 +79,18 @@ def test_it_loads_as_the_devices_of_a_server(settings: Settings) -> None:
     assert isinstance(load_devices(settings), spec.Instrument)
 
 
-def test_real_hardware_needs_it_wired(settings: Settings) -> None:
-    """The fake microscope's tube lens has no axis left on the board: it says so at start."""
-    real = settings.model_copy(update={"simulate": "nothing"})
-    with pytest.raises(spec.SpecError, match="tube_a.dz has no wired actuator"):
-        build_microscope(real, spec.load(INSTRUMENT))
+def test_on_real_hardware_what_nothing_wires_is_held() -> None:
+    """The fake microscope's tube lens has no axis left on the board: a real run does not refuse
+    it, and holds it where it is set, as a part turned by hand."""
+    from newswitch.drivers.held import HeldMove, held
+    from newswitch.microscope.parts import check_wired
+
+    instrument = spec.load(INSTRUMENT)
+    try:
+        check_wired(instrument)
+    except spec.SpecError as refused:
+        assert "tube_a.dz" not in str(refused)
+    assert isinstance(held(instrument.variables["tube_a.dz"], lambda: 0.0), HeldMove)
 
 
 # --- what it has
@@ -92,7 +100,7 @@ def test_it_has_the_parts_its_elements_say(tmp_path: Path) -> None:
     """Which parts it builds follows from the description (what is registered does not)."""
     built = build_microscope(run_settings(tmp_path / "it"), spec.load(INSTRUMENT))
     assert built.values is not None and built.detector is not None
-    assert built.uc2.buses  # it describes a board, and simulated that is a virtual one
+    assert built.uc2.buses  # it describes a board, and on its twin that is a virtual one
     camera = INSTRUMENT.parent / "cam-test"
     assert not build_microscope(run_settings(tmp_path / "camera"), spec.load(camera)).uc2.buses
 

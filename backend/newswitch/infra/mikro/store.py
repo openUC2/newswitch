@@ -204,14 +204,14 @@ def instrument_graph(instrument: Instrument) -> InstrumentInput:
     return InstrumentInput(elements=tuple(elements), edges=tuple(edges), groups=tuple(groups))
 
 
-def path_ids(instrument: Instrument, channel: AcquiredChannel, state: Mapping[str, Any]) -> set[str]:
+def path_ids(
+    instrument: Instrument, channel: AcquiredChannel, state: Mapping[str, Any]
+) -> set[str]:
     """The elements light took to `channel` under `state`: its sources to the sample, the sample
     to its detector."""
     edges = instrument.edges_to(channel.detector, state, channel.sources)
     return {
-        engaged_id(instrument, cube, state)
-        for edge in edges
-        for cube in (edge.source, edge.target)
+        engaged_id(instrument, cube, state) for edge in edges for cube in (edge.source, edge.target)
     }
 
 
@@ -533,7 +533,10 @@ class MikroDatasetStore:
         return self._budget
 
     def _create_dataset(
-        self, acquired: AcquiredRecord, data: Any, anchors: list[Any]  # noqa: ANN401
+        self,
+        acquired: AcquiredRecord,
+        data: Any,
+        anchors: list[Any],  # noqa: ANN401
     ) -> Any:  # noqa: ANN401 - mikro's ArrayDataset
         """The dataset of `acquired`: of `data` uploaded now, or of the store it was streamed
         into (`acquired.stream`), declared against a placeholder of its shape so mikro checks its

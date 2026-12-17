@@ -4,11 +4,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from optismall.twin.detector import SimulatedDetectorManager
+from optismall.twin.parts import build_microscope
 
 from newswitch.instrument import spec
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.devices import AxisWindow
-from newswitch.simulation.detector import SimulatedDetectorManager
 from tests.conftest import run_settings
 
 INSTRUMENTS = Path(__file__).parent.parent / "instruments"

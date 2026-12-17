@@ -1,6 +1,6 @@
 """What is really there, and the images it really makes.
 
-It alone takes in ``truth.yml`` (`newswitch.simulation.truth`): how the real thing differs from its
+It alone takes in ``truth.yml`` (`optismall.twin.truth`): how the real thing differs from its
 description. An instrument without one is exactly what it says. It renders from what the compiler finds: errors the
 optics can express go in there, and it adds what the description has no notion of. Everything else
 has to find those out from the images, as with a real instrument.
@@ -13,9 +13,6 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
-from scipy import ndimage
-
-from newswitch.instrument.compiler import compile_instrument
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.predict import Answer
 from newswitch.instrument.space import holder_to_stage
@@ -29,9 +26,12 @@ from newswitch.instrument.spec import (
     Stain,
     place_of,
 )
-from newswitch.instrument.tracing import depth_of_field_um, gaussian
-from newswitch.simulation import light
-from newswitch.simulation.truth import load_truth, optical_errors
+from scipy import ndimage
+
+from optismall.compiler import compile_instrument
+from optismall.tracing import depth_of_field_um, gaussian
+from optismall.twin import light
+from optismall.twin.truth import load_truth, optical_errors
 
 #: What the air beside the sample is, unless the truth says otherwise.
 AIR_TEMPERATURE_C = 22.0

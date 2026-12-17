@@ -1,0 +1,155 @@
+# What the optics of dual-sample do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
+# description, and commit both.
+spec: newswitch/predictions/v0
+design: 8f200a736e46b8997777214959e6e74267218fff0da3c3be10d514cdddd9d746
+generator: optismall 0.1.0
+states:
+  ? ''
+  : cam_a:
+      imaging:
+        magnification: -10.0
+        reflections: 0
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.59610388609e-12
+        spot_corner_um: 3.76559459192e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.59610388609e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 8.4
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 526.036250866
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: GFP · 488/525
+          description: laser_488 488 nm · epi · 500–550 nm · cam_a · stage_a
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 18807473892.2
+          band_mean_nm: 526.036250866
+          direct_share: 0.0
+          field_um: 500.0
+        white_led:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+    cam_b:
+      imaging:
+        magnification: -20.0
+        reflections: 0
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.59585871161e-12
+        spot_corner_um: 6.64351432271e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.59585871161e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.375
+      reach:
+        white_led:
+          kind: direct
+          band_nm: 540.0
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield RGB
+          description: white_led · transmitted · cam_b · stage_b
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 0.0
+          band_mean_nm: null
+          direct_share: 0.0
+          colors:
+            r: 0.0
+            g: 0.0
+            b: 0.0
+        white_led:
+          electrons_per_mw_ms: 1902896062530.0
+          band_mean_nm: 540.0
+          direct_share: 1.0
+          field_um: 2000.0
+          colors:
+            r: 340668232753.0
+            g: 364835219067.0
+            b: 340668232753.0
+influences:
+  cam_a:
+  - cam_a.binning
+  cam_b:
+  - cam_b.binning
+roles:
+  cam_a@stage_a:
+    laser_488.power:
+    - colour
+    - light
+    stage_a.x:
+    - position
+    stage_a.y:
+    - position
+    stage_a.z:
+    - blur
+    cam_a.frame_rate: []
+    cam_a.exposure: []
+    cam_a.gain: []
+    cam_a.binning:
+    - blur
+    - pixels
+    white_led.power: []
+    stage_b.x: []
+    stage_b.y: []
+    stage_b.z: []
+    cam_b.frame_rate: []
+    cam_b.exposure: []
+    cam_b.gain: []
+    cam_b.binning: []
+  cam_b@stage_b:
+    laser_488.power: []
+    stage_a.x: []
+    stage_a.y: []
+    stage_a.z: []
+    cam_a.frame_rate: []
+    cam_a.exposure: []
+    cam_a.gain: []
+    cam_a.binning: []
+    white_led.power:
+    - light
+    stage_b.x:
+    - position
+    stage_b.y:
+    - position
+    stage_b.z:
+    - blur
+    cam_b.frame_rate: []
+    cam_b.exposure:
+    - light
+    cam_b.gain:
+    - light
+    cam_b.binning:
+    - blur
+    - pixels
+apart_by:
+- detector
+- sample
+- swaps
+- source

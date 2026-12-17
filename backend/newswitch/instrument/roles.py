@@ -1,8 +1,9 @@
 """What each variable is for: found by nudging it, and never stated.
 
-The compiler can tell what changing a variable does to what a detector sees. That answers everything
-the description used to have to say about its parts: what moves the image sideways changes where it
-looks, what focuses it changes its blur but not its size.
+What changing a variable does to what a detector sees answers everything the description used to
+have to say about its parts: what moves the image sideways changes where it looks, what focuses it
+changes its blur but not its size. optismall finds that, by nudging every variable and tracing
+again, and writes it into the predictions (`newswitch.instrument.predictions`); `Roles` reads it.
 
 Finding never guesses. Asked for the one thing that does something, it refuses when there are none or
 several, and lists them, so that a second focus motor stops an autofocus with a clear message rather
@@ -11,13 +12,10 @@ than silently changing which motor it drives. A call can name the one it means.
 
 from __future__ import annotations
 
-from typing import Any
-
 from collections.abc import Mapping
 from dataclasses import dataclass
-from functools import cached_property
+from typing import Any
 
-from newswitch.instrument.compiler import changes_between, nudge_of, traced_or_dark
 from newswitch.instrument.spec import Instrument, Move
 
 
@@ -30,42 +28,13 @@ class Roles:
     """
 
     instrument: Instrument
+    found: Mapping[tuple[str, str], Mapping[str, frozenset[str]]]
+    """By detector and sample, then by variable: what changing it changes (the predictions')."""
 
     def start_seeing(self, detector: str, sample: str) -> dict[str, Any]:
         """The state nearest where the instrument starts in which `detector` sees `sample`: as it
         starts, with as few of the switches on the way changed as will do."""
-        start = self.instrument.initial_state()
-        states = [
-            state
-            for state in self.instrument.switch_states(detector)
-            if self.instrument.sample_of(detector, state) == sample
-        ]
-        return min(states, key=lambda state: sum(state[k] != start[k] for k in start))
-
-    @cached_property
-    def found(self) -> Mapping[tuple[str, str], Mapping[str, frozenset[str]]]:
-        """By detector and sample, then by variable: what changing it changes."""
-        table: dict[tuple[str, str], dict[str, frozenset[str]]] = {}
-        for detector in self.instrument.detectors():
-            for sample in self.instrument.samples_of(detector):
-                state = self.start_seeing(detector, sample)
-                before = traced_or_dark(self.instrument, detector, state)
-                row: dict[str, frozenset[str]] = {}
-                for name, variable in self.instrument.variables.items():
-                    if variable.verb == "swaps":
-                        nudges = [slot for slot in variable.slots if slot != state[name]]
-                    else:
-                        nudges = [state[name] + nudge_of(variable)]
-                    changes: set[str] = set()
-                    for nudge in nudges:
-                        changes |= set(
-                            changes_between(
-                                self.instrument, detector, state, before, {**state, name: nudge}
-                            )
-                        )
-                    row[name] = frozenset(changes)
-                table[detector, sample] = row
-        return table
+        return start_seeing(self.instrument, detector, sample)
 
     def does(self, variable: str) -> list[str]:
         """What changing `variable` changes on any detector."""
@@ -147,3 +116,15 @@ class Roles:
     def y(self, detector: str, named: str | None = None, sample: str | None = None) -> Move:
         """The one thing that moves `detector`'s view of `sample` along y, or the one `named`."""
         return self.one(f"sideways move of {detector}", self.sideways(detector, "y", sample), named)
+
+
+def start_seeing(instrument: Instrument, detector: str, sample: str) -> dict[str, Any]:
+    """The state nearest where `instrument` starts in which `detector` sees `sample`: as it starts,
+    with as few of the switches on the way changed as will do."""
+    start = instrument.initial_state()
+    states = [
+        state
+        for state in instrument.switch_states(detector)
+        if instrument.sample_of(detector, state) == sample
+    ]
+    return min(states, key=lambda state: sum(state[k] != start[k] for k in start))

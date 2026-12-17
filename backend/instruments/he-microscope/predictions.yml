@@ -1,0 +1,113 @@
+# What the optics of he-microscope do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
+# description, and commit both.
+spec: newswitch/predictions/v0
+design: add075fdcd0081f98fc2ffc0f8ccb8e3b1f3432c8d946778c797dde6439ecefb
+generator: optismall 0.1.0
+states:
+  objective.slot=1:
+    camera:
+      imaging:
+        magnification: -20.0
+        reflections: 0
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 6.59585871161e-12
+        spot_corner_um: 6.64351432271e-12
+        numerical_aperture: 0.02
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 6.59585871161e-12
+        blur_um_per_um: 6.53143510287
+        blur_um_per_um_nearer: 6.53143510287
+      depth_of_field_um: 3.375
+      reach:
+        white_led:
+          kind: direct
+          band_nm: 540.0
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield RGB
+          description: white_led · transmitted · camera · stage
+      coupling:
+        white_led:
+          electrons_per_mw_ms: 1902896062530.0
+          band_mean_nm: 540.0
+          direct_share: 1.0
+          field_um: 2000.0
+          colors:
+            r: 340668232753.0
+            g: 364835219067.0
+            b: 340668232753.0
+  objective.slot=2:
+    camera:
+      imaging:
+        magnification: -40.0
+        reflections: 0
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 1.4409652165e-11
+        spot_corner_um: 1.44310593532e-11
+        numerical_aperture: 0.01875
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 1.4409652165e-11
+        blur_um_per_um: 33.9383323335
+        blur_um_per_um_nearer: 33.9383323335
+      depth_of_field_um: 0.96
+      reach:
+        white_led:
+          kind: direct
+          band_nm: 540.0
+          dyes: []
+          excitation: []
+          emission: []
+          name: Brightfield RGB
+          description: white_led · transmitted · camera · stage
+      coupling:
+        white_led:
+          electrons_per_mw_ms: 1902896062530.0
+          band_mean_nm: 540.0
+          direct_share: 1.0
+          field_um: 2000.0
+          colors:
+            r: 340668232753.0
+            g: 364835219067.0
+            b: 340668232753.0
+influences:
+  camera:
+  - camera.binning
+  - objective.slot
+roles:
+  camera@stage:
+    white_led.power:
+    - light
+    stage.x:
+    - position
+    stage.y:
+    - position
+    stage.z:
+    - blur
+    objective.slot:
+    - light
+    - scale
+    camera.frame_rate: []
+    camera.exposure:
+    - light
+    camera.gain:
+    - light
+    camera.binning:
+    - blur
+    - pixels
+apart_by:
+- detector
+- sample
+- swaps
+- source

@@ -1,19 +1,18 @@
-"""What a detector will see, from what the compiler found (`newswitch.instrument.compiler`).
+"""What a detector will see, from what optismall predicted (`newswitch.instrument.predictions`).
 
 `assemble` turns what the tracer found, and the current values, into an `Answer`: where a pixel
-looks, how sharp it is, what colour, and how much light.
+looks, how sharp it is, what colour, and how much light. Nothing here traces.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
-from newswitch.instrument import tracing
 from newswitch.instrument.spec import Instrument
 
 
@@ -238,18 +237,14 @@ def assemble(
     )
 
 
-#: Builds a source's coupling at a detector from what its light goes through: what a sample does.
-Couple = Callable[[tracing.Transfer], Mapping[str, Any]]
-
-
 @dataclass(frozen=True)
 class Compiled:
-    """What the compiler found for every combination of swaps, on the spectrum `grid`: whatever is
-    on the samples (a simulator says that, with `answer`'s ``couple``)."""
+    """What was predicted for every combination of swaps (`predictions.Predictions.states`):
+    whatever is on the samples, the light on the reference sample's (a simulator passes what its
+    sample does, with `answer`'s ``coupling``)."""
 
     instrument: Instrument
     states: Mapping[str, Mapping[str, Any]]
-    grid: np.ndarray = field(default_factory=lambda: np.zeros(0), compare=False, repr=False)
     _rows: list[ChannelRow] = field(default_factory=list, compare=False, repr=False)
 
     def _reaching(self, state: Mapping[str, Any]) -> dict[tuple[str, str], tuple[Any, ...]]:
@@ -336,9 +331,9 @@ class Compiled:
 
     def channels(self, state: Mapping[str, Any]) -> list[Channel]:
         """Every channel, set as `state` sets everything but what decides it: each source whose
-        light the design says makes one at a detector (`compiler.reach`), and the swaps that make
-        it. Its electrons are the reference sample's (`tracing.reference_coupling`), at full
-        power: what the optics give, not what a real sample will.
+        light the design says makes one at a detector (optismall's ``reach``), and the swaps that
+        make it. Its electrons are the reference sample's, at full power: what the optics give, not
+        what a real sample will.
 
         Of the ways of setting those swaps that make one channel (two filters alike), the one
         nearest `state`.
@@ -366,12 +361,25 @@ class Compiled:
             )
         return found
 
-    def _moved(self, detector: str, state: Mapping[str, Any]) -> dict[str, float]:
-        """What the tracer found for `detector` under the swaps of `state`, with what has moved
-        since applied: each move through what the compiler measured it to do, added up."""
+    def entry(self, detector: str, state: Mapping[str, Any]) -> Mapping[str, Any]:
+        """What was predicted for `detector` under the swaps of `state`.
+
+        Raises:
+            Dark: The switches send no light to it under `state`.
+        """
         entry = self.states[state_key(self.instrument, state)].get(detector)
         if entry is None:
             raise self.instrument.dark(detector, state)
+        return entry
+
+    def depth_of_field_um(self, detector: str, state: Mapping[str, Any]) -> float:
+        """How deep what `detector` sees sharply under `state` is: wavelength x index / NA^2."""
+        return float(self.entry(detector, state)["depth_of_field_um"])
+
+    def _moved(self, detector: str, state: Mapping[str, Any]) -> dict[str, float]:
+        """What the tracer found for `detector` under the swaps of `state`, with what has moved
+        since applied: each move through what the compiler measured it to do, added up."""
+        entry = self.entry(detector, state)
         imaging = dict(entry["imaging"])
         for name, per_um in entry["moves"].items():
             moved = float(state[name]) - float(self.instrument.variables[name].initial)
@@ -389,7 +397,7 @@ class Compiled:
         detector: str,
         state: Mapping[str, Any],
         *,
-        couple: Couple | None = None,
+        coupling: Mapping[str, Mapping[str, Any]] | None = None,
         depth_um: float | None = None,
     ) -> Answer:
         """What `detector` sees under `state`, from the table: tracing nothing.
@@ -398,8 +406,8 @@ class Compiled:
         the compiler measured around the combination of swaps. Where focus is adds up with its
         sign, so one move can undo what another did.
 
-        The light is the reference sample's (`tracing.reference_coupling`), of a sample as deep as
-        its holder says; a simulator passes what its sample does (`couple`) and how deep it is.
+        The light is the reference sample's, of a sample as deep as its holder says; a simulator
+        passes what each source makes arrive on its sample (`coupling`) and how deep it is.
         """
         imaging = self._moved(detector, state)
         entry = self.states[state_key(self.instrument, state)][detector]
@@ -414,12 +422,5 @@ class Compiled:
         imaging["blur_um_per_um_nearer"] = focus["blur_um_per_um_nearer"]
         per_um = focus["blur_um_per_um" if defocus_um >= 0.0 else "blur_um_per_um_nearer"]
         imaging["spot_center_um"] = float(np.hypot(focus["in_focus_um"], per_um * defocus_um))
-        coupling = {
-            source: (
-                couple(found)
-                if couple is not None
-                else tracing.reference_coupling(found, entry["reach"].get(source), self.grid)
-            )
-            for source, found in entry["transfer"].items()
-        }
-        return assemble(self.instrument, detector, state, imaging, coupling, depth_um)
+        found = entry["coupling"] if coupling is None else coupling
+        return assemble(self.instrument, detector, state, imaging, found, depth_um)

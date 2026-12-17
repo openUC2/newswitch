@@ -12,11 +12,12 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
+from optismall.tracing import collected
+from optismall.twin.parts import build_microscope
 
 from newswitch.calibration.light_path import calibrate_light_path
 from newswitch.instrument import spec
-from newswitch.instrument.tracing import collected
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import (
     AcquisitionChannel,
     AcquisitionPlan,

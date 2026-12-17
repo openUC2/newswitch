@@ -1452,7 +1452,6 @@ dependencies = [
     { name = "lz4" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "optiland" },
     { name = "pillow" },
     { name = "pint", version = "0.25.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "pint", version = "0.26.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1501,6 +1500,7 @@ dev = [
     { name = "autoflake" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "optismall" },
     { name = "pytest" },
     { name = "pytest-aiohttp" },
     { name = "pytest-asyncio" },
@@ -1533,7 +1533,6 @@ requires-dist = [
     { name = "mikro", marker = "extra == 'mikro'", specifier = "==16.1.0" },
     { name = "newswitch-native", marker = "python_full_version >= '3.12' and extra == 'native'", directory = "native" },
     { name = "numpy", specifier = ">=2.4.1" },
-    { name = "optiland", specifier = ">=0.6.3,<0.7" },
     { name = "pillow", specifier = ">=12.1.0" },
     { name = "pint", specifier = ">=0.25.2" },
     { name = "pydantic", specifier = ">=2.11.4" },
@@ -1558,6 +1557,7 @@ dev = [
     { name = "autoflake", specifier = ">=1.7.7,<2" },
     { name = "fastapi", specifier = ">=0.128.0" },
     { name = "httpx", specifier = ">=0.28.1" },
+    { name = "optismall", editable = "../optismall" },
     { name = "pytest", specifier = ">=8.3.5" },
     { name = "pytest-aiohttp", specifier = ">=1.0.4,<2" },
     { name = "pytest-asyncio", specifier = ">=0.26.0" },
@@ -1841,6 +1841,31 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/48/dd/8d96a723e6ebd623517ed9d8c342f03bef5c14cffb363e756a6662c19eb1/optiland-0.6.3.tar.gz", hash = "sha256:72f4282ae3c147953630a1dc3fefc27c6d66d8d53d490f188509ecc029a0d0b6", size = 52849499, upload-time = "2026-10-11T13:47:51.71Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/65/93/ef7421029e82ddd5f2849a0bebfe98d1c270d84067050d05d90e5e5ba73e/optiland-0.6.3-py3-none-any.whl", hash = "sha256:65f5e284b1d61196160242c5753737760205c45a1f9e176d5ff51009f83c5483", size = 15243068, upload-time = "2026-10-11T13:47:48.675Z" },
+]
+
+[[package]]
+name = "optismall"
+version = "0.1.0"
+source = { editable = "../optismall" }
+dependencies = [
+    { name = "newswitch" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "optiland" },
+    { name = "pillow" },
+    { name = "pyyaml" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "newswitch", editable = "." },
+    { name = "numpy", specifier = ">=2.4.1" },
+    { name = "optiland", specifier = ">=0.6.3,<0.7" },
+    { name = "pillow", specifier = ">=12.1.0" },
+    { name = "pyyaml", specifier = ">=6" },
+    { name = "scipy", specifier = ">=1.17.0" },
 ]
 
 [[package]]

@@ -4,6 +4,8 @@ import asyncio
 
 import pytest
 from koil import Koil
+from optismall.twin.drivers import unwired
+from optismall.twin.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 
 from newswitch.actions.values import home_objective
 from newswitch.drivers.uc2.actuators import Stepper, StepperConfig, Turret
@@ -14,8 +16,6 @@ from newswitch.models.uc2 import BusError, EStopChanged, MotionDone, NodeSeen, P
 from newswitch.protocols.uc2 import UC2BusManager
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.services.values import Values
-from newswitch.simulation.drivers import unwired
-from newswitch.simulation.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 from newswitch.states.uc2 import UC2State
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 
@@ -200,7 +200,9 @@ async def test_a_canopen_move_to_where_an_axis_rests_sends_nothing(
 
     bus = UC2CanBus(state=UC2State(), config=UC2CanBusConfig(steps_per_um_x=12.5))
     motor = MotorState(position=125, running=False, seen=True)
-    client = SimpleNamespace(sync=SimpleNamespace(_listener=SimpleNamespace(get_motor=lambda node, sub: motor)))
+    client = SimpleNamespace(
+        sync=SimpleNamespace(_listener=SimpleNamespace(get_motor=lambda node, sub: motor))
+    )
     moved: list[int] = []
 
     async def require_client(timeout: float = 30.0) -> SimpleNamespace:

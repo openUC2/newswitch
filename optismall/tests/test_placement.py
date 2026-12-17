@@ -11,13 +11,14 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
-
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import compile_instrument, traced_answer
-from newswitch.instrument.roles import Roles
-from newswitch.simulation.simulator import Simulator
+from newswitch.settings import BACKEND_DIR
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+from optismall.compiler import compile_instrument, traced_answer
+from optismall.roles import roles_of
+from optismall.twin.simulator import Simulator
+
+INSTRUMENTS = BACKEND_DIR / "instruments"
 
 #: dual-camera: a 20 mm objective and 200 mm tube lenses, so 10 times; 6.5 um pixels.
 MAGNIFICATION = 10.0
@@ -105,7 +106,7 @@ def test_a_camera_can_refocus_what_the_stage_took_out_of_focus(
 
 def test_what_a_move_is_for_is_found(instrument: spec.Instrument) -> None:
     """A camera's slide moves where it looks, as the stage does, so asking for the one refuses."""
-    roles = Roles(instrument)
+    roles = roles_of(instrument)
     sideways = {move.name for move in roles.sideways("camera_green", "x")}
     assert sideways == {"stage.x", "camera_green.x", "tube_green.x"}
     assert {move.name for move in roles.sideways("camera_red", "x")} == {"stage.x"}

@@ -7,14 +7,26 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
-
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import compile_instrument, impacts
 from newswitch.instrument.predict import Compiled
+from newswitch.settings import BACKEND_DIR
 
-BACKEND = Path(__file__).parent.parent
+from optismall.compiler import compile_instrument, impacts
+
+BACKEND = BACKEND_DIR
 INSTRUMENT = BACKEND / "instruments" / "fake-microscope"
-PREDICTORS = ("spec.py", "tracing.py", "compiler.py", "predict.py", "parts.py", "roles.py")
+OPTISMALL = Path(__file__).parent.parent / "optismall"
+#: What predicts: newswitch's design, and optismall's tracing and finding.
+PREDICTORS = (
+    *(
+        BACKEND / "newswitch" / "instrument" / f
+        for f in ("spec.py", "predict.py", "predictions.py", "parts.py", "roles.py")
+    ),
+    *(
+        OPTISMALL / f
+        for f in ("tracing.py", "compiler.py", "roles.py", "naming.py", "predictions.py")
+    ),
+)
 
 
 @pytest.fixture(scope="module")
@@ -73,10 +85,10 @@ def test_a_sensors_size_lives_on_its_axes_and_nowhere_else(instrument: spec.Inst
 # --- the wall between predictions and the truth
 
 
-@pytest.mark.parametrize("module", PREDICTORS)
-def test_nothing_that_predicts_can_see_the_truth(module: str) -> None:
+@pytest.mark.parametrize("module", PREDICTORS, ids=lambda path: f"{path.parent.name}/{path.name}")
+def test_nothing_that_predicts_can_see_the_truth(module: Path) -> None:
     """Comparing predictions with images only means something if the two are kept apart."""
-    source = (BACKEND / "newswitch" / "instrument" / module).read_text()
+    source = module.read_text()
     assert "truth.yml" not in source
     imported = {
         name
@@ -88,7 +100,7 @@ def test_nothing_that_predicts_can_see_the_truth(module: str) -> None:
             else [node.module or ""]
         )
     }
-    assert not {name for name in imported if "drivers" in name or "check_instrument" in name}
+    assert not {name for name in imported if "drivers" in name or "check" in name or "twin" in name}
 
 
 # --- the optics
@@ -104,7 +116,7 @@ def test_the_prescription_is_the_lens_it_says_it_is() -> None:
 
 def test_magnification_comes_from_the_pair_of_lenses(instrument: spec.Instrument) -> None:
     """Tube over objective, inverted: and each detector has its own tube lens."""
-    from newswitch.instrument.tracing import imaging
+    from optismall.tracing import imaging
 
     state = instrument.initial_state()
     assert imaging(instrument, "camera_a", state, 525.0).magnification == pytest.approx(
@@ -121,7 +133,7 @@ def test_magnification_comes_from_the_pair_of_lenses(instrument: spec.Instrument
 
 def test_a_reflection_is_counted_along_the_route(instrument: spec.Instrument) -> None:
     """Camera b sits behind the splitter's reflection, camera a behind its transmission."""
-    from newswitch.instrument.tracing import imaging
+    from optismall.tracing import imaging
 
     state = instrument.initial_state()
     assert imaging(instrument, "camera_a", state, 525.0).reflections == 0
@@ -130,7 +142,7 @@ def test_a_reflection_is_counted_along_the_route(instrument: spec.Instrument) ->
 
 def test_the_tube_lens_aperture_darkens_the_corners_it_clips(instrument: spec.Instrument) -> None:
     """A prediction nobody declared: only the camera behind the real lens's aperture is affected."""
-    from newswitch.instrument.tracing import imaging
+    from optismall.tracing import imaging
 
     state = instrument.initial_state()
     assert imaging(instrument, "camera_a", state, 525.0).relative_illumination < 0.95
@@ -158,7 +170,7 @@ def test_the_dichroic_keeps_the_laser_from_the_camera(
 ) -> None:
     """The laser's channel is of what is emitted, not of the laser: so the design says, and what
     arrives on the simulated beads is their emission."""
-    from newswitch.simulation import light
+    from optismall.twin import light
 
     [laser] = [
         c
@@ -218,7 +230,7 @@ def test_the_table_answers_what_a_trace_would(
     instrument: spec.Instrument, compiled: Compiled
 ) -> None:
     """What the microscope reads is what the tracer found."""
-    from newswitch.instrument.compiler import traced_answer
+    from optismall.compiler import traced_answer
 
     state = {**instrument.initial_state(), "objective.slot": 2, "filter_wheel.slot": 2}
     for detector in instrument.detectors():
@@ -232,7 +244,7 @@ def test_the_table_follows_a_move_along_the_axis(
     instrument: spec.Instrument, compiled: Compiled
 ) -> None:
     """Scale and blur through the sensitivities, close to tracing it."""
-    from newswitch.instrument.compiler import traced_answer
+    from optismall.compiler import traced_answer
 
     state = {**instrument.initial_state(), "tube_a.dz": 500.0}
     table = compiled.answer("camera_a", state)
@@ -247,7 +259,7 @@ def test_the_table_follows_a_move_along_the_axis(
 @pytest.fixture(scope="module")
 def microscope(instrument: spec.Instrument):  # noqa: ANN201
     """The fake hardware, with its hidden errors."""
-    from newswitch.simulation.simulator import SimulatedMicroscope
+    from optismall.twin.simulator import SimulatedMicroscope
 
     return SimulatedMicroscope(instrument)
 
@@ -259,10 +271,10 @@ def test_the_images_reveal_what_the_description_does_not_say(
     microscope,  # noqa: ANN001
     detector: str,
     nominal: float,
-    turn: float,  # noqa: ANN001
+    turn: float,
 ) -> None:
     """A 2% scale error and a turned camera, found from the images alone."""
-    from newswitch.tools.check_instrument import measure
+    from optismall.check import measure
 
     microscope.set({"filter_wheel.slot": 1})
     size, measured_turn = measure(microscope, detector)

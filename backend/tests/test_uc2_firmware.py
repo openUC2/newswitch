@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from optismall.twin.uc2_bus import VirtualUC2Bus
 from pydantic import TypeAdapter
 
 from newswitch.drivers.uc2 import firmware as fw
@@ -15,7 +16,6 @@ from newswitch.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.instrument import spec
 from newswitch.instrument.hardware import Board, Firmware, FirmwarePin
 from newswitch.models.uc2 import UC2Node
-from newswitch.simulation.uc2_bus import VirtualUC2Bus
 from newswitch.states.uc2 import UC2State
 
 FAKE = Path(__file__).parent.parent / "instruments" / "fake-microscope"
@@ -658,10 +658,9 @@ def test_johannes_frame_talks_canopen_on_can0_with_its_node_ids(tmp_path: Path) 
     """Its bus is the Pi's can0, with this frame's node map, not uc2canopen's defaults."""
     from newswitch.drivers.uc2.canopen_bus import UC2CanBus
     from newswitch.microscope.parts import build_uc2_bus
-    from tests.conftest import run_settings
 
     instrument = spec.load(Path(__file__).parent.parent / "instruments" / "johannes-frame")
-    bus = build_uc2_bus(run_settings(tmp_path, simulate="unwired"), instrument, UC2State())
+    bus = build_uc2_bus(instrument, UC2State())
     assert isinstance(bus, UC2CanBus) and not bus.has_port_board
     config = bus.config
     assert (config.interface, config.channel, config.bitrate) == ("socketcan", "can0", 500000)
@@ -756,7 +755,12 @@ def test_an_axis_homes_as_it_says_over_the_defaults() -> None:
     asyncio.run(bus.ahome_axis("Z"))
     assert calls[:2] == [("u8", 13, 0x2015, 1, 1), ("i32", 13, 0x2014, 1, -10000)]
     home = calls[2][1]
-    assert (home["direction"], home["speed"], home["timeout_ms"], home["node_id"]) == (1, 10000, 20000, 13)
+    assert (home["direction"], home["speed"], home["timeout_ms"], home["node_id"]) == (
+        1,
+        10000,
+        20000,
+        13,
+    )
     # it waited through the stale "done" for this homing's own end
     assert motor.statuses == [2] and len([c for c in calls if c[0] == "read"]) == 5
 

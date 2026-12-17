@@ -25,23 +25,29 @@ from arkitekt_fastapi.testing import AsyncAgentTestClient
 
 pytest.importorskip("mikro")
 
-from mikro import Mikro, timelapse_3d  # noqa: E402
 from datetime import datetime  # noqa: E402
 
-from main_fastapi import create_app  # noqa: E402
+from mikro import Mikro, timelapse_3d  # noqa: E402
+from optismall.twin.parts import build_microscope  # noqa: E402
+
 from newswitch.infra.accounts.auth import AllowAllAuthenticator  # noqa: E402
+from newswitch.infra.mikro.connection import MikroConnection  # noqa: E402
+from newswitch.infra.mikro.store import MikroDatasetStore  # noqa: E402
 from newswitch.instrument import spec  # noqa: E402
-from newswitch.microscope.parts import Microscope, build_microscope  # noqa: E402
+from newswitch.microscope.parts import Microscope  # noqa: E402
 from newswitch.models.acquisition import (  # noqa: E402
     AcquiredDataset,
     AcquisitionChannel,
     AcquisitionPlan,
 )
 from newswitch.routines.acquire import acquire  # noqa: E402
-from newswitch.infra.mikro.connection import MikroConnection  # noqa: E402
-from newswitch.infra.mikro.store import MikroDatasetStore  # noqa: E402
+from tests.conftest import (  # noqa: E402
+    acquisition,
+    collect_until_completed,
+    run_settings,
+    twin_app,  # noqa: E402
+)
 from tests.test_acquire import assert_same_beads, bead_pixels
-from tests.conftest import acquisition, collect_until_completed, run_settings  # noqa: E402
 
 INSTRUMENTS = Path(__file__).parent.parent / "instruments"
 
@@ -402,7 +408,7 @@ def test_a_camera_and_a_stream_land_on_one_timeline(mikro: Mikro, tmp_path: Path
 async def test_a_served_agent_acquires_into_mikro(tmp_path: Path) -> None:
     """The action through a real agent: the client lives on the loop, the action on its thread."""
     settings = run_settings(tmp_path, instrument=INSTRUMENTS / "dual-camera")
-    app = create_app(settings, AllowAllAuthenticator())
+    app = twin_app(settings, AllowAllAuthenticator())
     name = f"served {uuid.uuid4().hex[:8]}"
     config = {
         "channels": [

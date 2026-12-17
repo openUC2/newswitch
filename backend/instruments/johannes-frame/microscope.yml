@@ -58,7 +58,7 @@ cubes:
   stage:
     element:
       kind: sample
-      simulation: calibration-slide   # what a simulated run (simulate: virtual) has on the stage
+      simulation: calibration-slide   # what its twin (just twin johannes-frame) has on the stage
       simulations:
         calibration-slide:   # what is on the frame: the pinhole slide in slot 1, black but for its holes
           transmit: 0.9
@@ -204,7 +204,6 @@ hardware:
              vendor_options: {pixel_format: RGB8, white_balance: {red: 1.0, green: 1.0, blue: 1.0}}}
 
 settings:
-  simulate: unwired
   db_path: arkitekt_agent.db
   image_dir: /tmp/newswitch/images
   cache_dir: /tmp/newswitch/cache

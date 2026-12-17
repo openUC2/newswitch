@@ -1,6 +1,7 @@
 """The whole loop: what the design predicts, what the images measure, and what was really there.
 
-    uv run python -m newswitch.tools.check_instrument instruments/fake-microscope
+    just check-instrument fake-microscope      # at the repository root
+    uv run python -m optismall check instruments/fake-microscope   # in backend/
 
 Images land in the instrument's ``out/``.
 """
@@ -12,15 +13,15 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-
 from newswitch.calibration.affine import calibrate_pixel_to_stage, pixel_shift
-from newswitch.instrument.compiler import compile_instrument, difference, impacts
-from newswitch.instrument.naming import channel_names
-from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import load
 from newswitch.logging_setup import console, setup_logging
-from newswitch.simulation.simulator import SimulatedMicroscope
+from PIL import Image
+
+from optismall.compiler import compile_instrument, difference, impacts
+from optismall.naming import channel_names
+from optismall.roles import roles_of
+from optismall.twin.simulator import SimulatedMicroscope
 
 #: How far apart prediction and measurement may be before it is worth saying so.
 SCALE_TOLERANCE_PERCENT = 0.5
@@ -44,7 +45,7 @@ def _stage_moves(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """An image, one after moving what moves its view in x, and one after moving it in y."""
     instrument = microscope.simulator.instrument
-    roles = Roles(instrument)
+    roles = roles_of(instrument)
     sample = instrument.seen_sample(detector, microscope.state)
     move_x = roles.x(detector, sample=sample).name
     move_y = roles.y(detector, sample=sample).name
@@ -152,7 +153,7 @@ def main(argv: list[str] | None = None) -> None:
                 answer.relative_illumination,
             )
 
-    roles = Roles(instrument)
+    roles = roles_of(instrument)
     microscope = SimulatedMicroscope(instrument)
     # One light: what emits from a bead and what a bead shadows would cancel out.
     powers = [f"{source}.power" for source in instrument.sources()]

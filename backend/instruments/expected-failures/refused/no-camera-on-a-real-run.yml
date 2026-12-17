@@ -1,5 +1,6 @@
 # A real run with a detector that has no camera.
 # expected: the detector camera has no camera
+# run: real
 
 spec: newswitch/instrument/v0
 name: no-camera-on-a-real-run
@@ -66,7 +67,6 @@ hardware:
     laser-dac: {driver: uc2.laser, board: uc2, channel: 1, pwm_max: 1023}
 
 settings:
-  simulate: nothing
   db_path: arkitekt_agent.db
   image_dir: /tmp/newswitch/images
   cache_dir: /tmp/newswitch/cache

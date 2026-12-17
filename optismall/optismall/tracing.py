@@ -27,7 +27,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-
 from newswitch.instrument.spec import (
     BandPass,
     Curve,
@@ -279,7 +278,10 @@ def transfer(
         shape: dict[str, Any] = {}
         for edges in instrument.routes(instrument.illumination, source, stage):
             lit.append(
-                (edges[-1].side, photons * spectrum * _route_transmission(instrument, edges, state, grid))
+                (
+                    edges[-1].side,
+                    photons * spectrum * _route_transmission(instrument, edges, state, grid),
+                )
             )
             if edges[-1].side == "orthogonal":
                 lens = instrument.cubes[edges[-1].source].element_at(state)
@@ -288,9 +290,7 @@ def transfer(
                 shape["field_um"] = edges[-1].field * 1000.0
             else:
                 shape["spot"] = True
-        found[source] = Transfer(
-            tuple(lit), through, element.readout.qe, gathered, bands, shape
-        )
+        found[source] = Transfer(tuple(lit), through, element.readout.qe, gathered, bands, shape)
     return found
 
 
@@ -300,9 +300,7 @@ Direct = Callable[[str | None], float]
 Emits = Callable[[np.ndarray], np.ndarray]
 
 
-def couple(
-    found: Transfer, grid: np.ndarray, direct: Direct, emits: Emits
-) -> dict[str, Any]:
+def couple(found: Transfer, grid: np.ndarray, direct: Direct, emits: Emits) -> dict[str, Any]:
     """How many electrons a source makes at the detector, per milliwatt and millisecond, on a
     sample that sends back `direct` of what lands on it and emits what `emits` says.
 

@@ -7,13 +7,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from arkitekt import Task
+from optismall.twin.parts import build_microscope
 
 from newswitch.actions.space import mount_holder, move_to
 from newswitch.instrument import spec
 from newswitch.instrument.predict import state_key
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import (
     AcquisitionChannel,
     AcquisitionPlan,
@@ -72,7 +72,7 @@ def test_it_has_two_samples_each_seen_by_its_own_camera(instrument: spec.Instrum
 def test_each_sample_says_what_is_on_it(instrument: spec.Instrument) -> None:
     """The simulator keeps what is on each, apart; the state, and what the optics compile, hold
     the variables alone."""
-    from newswitch.simulation.simulator import Simulator
+    from optismall.twin.simulator import Simulator
 
     simulator = Simulator(instrument)
     assert simulator.on == {"stage_a": "gfp-beads", "stage_b": "he-section"}

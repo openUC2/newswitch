@@ -608,8 +608,12 @@ class SampleHolder:
             if simulation.slide is None:
                 continue
             if self.mounted is None:
-                raise ValueError(f"simulations: {name}: a slide lies in a holder, and none is mounted")
-            place_of(self.holders[self.mounted].holder, simulation.slide.at, f"simulations: {name}: at")
+                raise ValueError(
+                    f"simulations: {name}: a slide lies in a holder, and none is mounted"
+                )
+            place_of(
+                self.holders[self.mounted].holder, simulation.slide.at, f"simulations: {name}: at"
+            )
         return self
 
     @model_validator(mode="after")
@@ -822,7 +826,7 @@ class Probe:
     It sits `at` a point on a stage insert, beside the sample, and moves with that stage; or it
     `reads` a grid of what the sample is mounted on (an electrode array's electrodes), and is where
     those are. With `sampling`, each reading is a block of samples in time. What a simulated one
-    reads, its `model` says, and the simulator knows (`newswitch.simulation.simulator`).
+    reads, its `model` says, and the simulator knows (optismall's ``twin.simulator``).
     """
 
     kind: Literal["probe"]

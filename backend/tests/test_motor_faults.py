@@ -14,15 +14,16 @@ from typing import Any
 import numpy as np
 import pytest
 from arkitekt import Task
+from optismall.twin.drivers import Simulated
+from optismall.twin.parts import build_microscope
 
 from newswitch.drivers.base import Report, register_driver
 from newswitch.instrument import spec
 from newswitch.instrument.spec import Variable
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.routines.acquire import acquire
 from newswitch.routines.autofocus import run_autofocus
-from newswitch.simulation.drivers import Simulated
 from newswitch.states.autofocus import AutofocusState
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import RecordingStore
@@ -86,7 +87,7 @@ register_driver("test.faulty", _faulty)
 def built(tmp_path: Path, fault: str) -> Microscope:
     """The microscope of the file `fault`, with what its motor is really doing."""
     instrument = spec.load(MOTORS / f"{fault}.yml")
-    return build_microscope(run_settings(tmp_path, simulate="unwired"), instrument)
+    return build_microscope(run_settings(tmp_path), instrument, "unwired")
 
 
 def defocus(m: Microscope) -> float:

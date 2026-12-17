@@ -8,11 +8,11 @@ import pytest
 from arkitekt import App
 from fastapi.testclient import TestClient
 
-from main_fastapi import create_app, create_fastapi_registry
+from main_fastapi import create_fastapi_registry
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
-from newswitch.microscope.run import Run
 from newswitch.infra.mikro.connection import MikroConnection
-from tests.conftest import CAM_TEST, run_settings
+from newswitch.microscope.run import Run
+from tests.conftest import CAM_TEST, run_settings, twin_app
 
 pytest.importorskip("mikro")
 
@@ -67,7 +67,7 @@ def test_a_started_agent_enters_and_leaves_it(
     monkeypatch.setattr(MikroConnection, "from_env", classmethod(lambda cls, *_: connection))
     monkeypatch.setattr(MikroConnection, "client", lambda self: client)
 
-    app = create_app(run_settings(tmp_path, instrument=CAM_TEST), AllowAllAuthenticator())
+    app = twin_app(run_settings(tmp_path, instrument=CAM_TEST), AllowAllAuthenticator())
     with TestClient(app):
         for _ in range(250):
             if client.events:

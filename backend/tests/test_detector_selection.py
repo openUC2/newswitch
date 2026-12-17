@@ -1,7 +1,7 @@
 """Tests for choosing the detector manager (`build_detector_manager`) and closing it.
 
-Cameras through uc2_cam_py are used on real hardware only, for what the description's
-``hardware.cameras`` names. The test with a real (simulated) uc2_cam_py camera is skipped without
+Cameras through uc2_cam_py are used on real hardware, for what the description's
+``hardware.cameras`` names; a twin (optismall) hands in rendered detectors instead. The test with a real (simulated) uc2_cam_py camera is skipped without
 the extra "camera".
 """
 
@@ -11,20 +11,20 @@ import logging
 import sys
 import threading
 from pathlib import Path
-from typing import Literal
+from typing import Optional
 
 import pytest
 import yaml
+from optismall.twin import parts as twin
+from optismall.twin.detector import SimulatedDetectorManager
 
 from newswitch import sys_config
 from newswitch.actions.detector import close_detector
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
-from newswitch.microscope import parts as microscope
 from newswitch.microscope.parts import build_detector_manager
 from newswitch.protocols import DetectorManager
 from newswitch.settings import Settings
-from newswitch.simulation.detector import SimulatedDetectorManager
 from newswitch.states.detector import DetectorState
 from tests.conftest import run_settings
 
@@ -44,31 +44,35 @@ def camera_instrument() -> spec.Instrument:
     return spec.load(CAM_TEST)
 
 
-def _build(config: Settings, instrument: spec.Instrument) -> DetectorManager:
-    """Call `build_detector_manager` with a fresh state, at the instrument's initial values."""
+def _build(
+    config: Settings, instrument: spec.Instrument, mode: Optional[twin.Mode] = None
+) -> DetectorManager:
+    """Call `build_detector_manager` with a fresh state, at the instrument's initial values: on the
+    twin run as `mode` says, or real (None)."""
     return build_detector_manager(
         config,
         instrument,
         DetectorState(),
         instrument.initial_state,
         lambda name, value: None,
+        None if mode is None else twin.twin_parts(instrument, mode),
     )
 
 
-def _settings(tmp_path: Path, *, simulate: Literal["everything", "unwired", "nothing"]) -> Settings:
+def _settings(tmp_path: Path) -> Settings:
     """Settings of `CAM_TEST`, recording into `tmp_path`.
 
     The debug window is off (``sys_config.yaml``, see the autouse fixture `log_dir`): no window
     may pop up during the tests.
     """
-    return run_settings(tmp_path, simulate=simulate, instrument=CAM_TEST)
+    return run_settings(tmp_path, instrument=CAM_TEST)
 
 
 def test_simulated_it_renders_from_the_optics(
     tmp_path: Path, camera_instrument: spec.Instrument
 ) -> None:
-    """Simulated, a wired camera is not opened: newswitch renders what it would see."""
-    manager = _build(_settings(tmp_path, simulate="everything"), camera_instrument)
+    """On its twin, a wired camera is not opened: the twin renders what it would see."""
+    manager = _build(_settings(tmp_path), camera_instrument, "everything")
     assert isinstance(manager, SimulatedDetectorManager)
     assert [detector.name for detector in manager.state.detectors] == ["sim_cam"]
 
@@ -79,17 +83,18 @@ def test_missing_camera_library_falls_back(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Wired cameras without uc2_cam_py: the optics stand in, with a warning."""
+    """Wired cameras without uc2_cam_py, on a twin run beside what is wired: the optics stand in,
+    with a warning."""
     for name in CAMERA_MODULES:
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setitem(sys.modules, "uc2_cam_py", None)  # makes the import fail
-    with caplog.at_level(logging.WARNING, logger=microscope.logger.name):
-        manager = _build(_settings(tmp_path, simulate="unwired"), camera_instrument)
+    with caplog.at_level(logging.WARNING, logger=twin.logger.name):
+        manager = _build(_settings(tmp_path), camera_instrument, "unwired")
     assert isinstance(manager, SimulatedDetectorManager)
     assert "uv sync --extra camera" in caplog.text
 
 
-def test_with_nothing_to_simulate_a_missing_library_stops_the_start(
+def test_on_a_real_run_a_missing_library_stops_the_start(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     camera_instrument: spec.Instrument,
@@ -99,7 +104,7 @@ def test_with_nothing_to_simulate_a_missing_library_stops_the_start(
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setitem(sys.modules, "uc2_cam_py", None)  # makes the import fail
     with pytest.raises(spec.SpecError, match="uv sync --extra camera"):
-        _build(_settings(tmp_path, simulate="nothing"), camera_instrument)
+        _build(_settings(tmp_path), camera_instrument)
 
 
 def test_real_hardware_opens_the_cameras(
@@ -109,7 +114,7 @@ def test_real_hardware_opens_the_cameras(
     pytest.importorskip("uc2_cam_py")
     from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager
 
-    manager = _build(_settings(tmp_path, simulate="nothing"), camera_instrument)
+    manager = _build(_settings(tmp_path), camera_instrument)
     try:
         assert isinstance(manager, UC2DetectorManager)
         assert isinstance(manager, DetectorManager)
@@ -141,7 +146,7 @@ def test_camera_debug_window_is_passed_on(
     monkeypatch.setattr(sys_config, "SYS_CONFIG_FILE", switched_on)
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    manager = _build(_settings(tmp_path, simulate="nothing"), camera_instrument)
+    manager = _build(_settings(tmp_path), camera_instrument)
     try:
         assert isinstance(manager, UC2DetectorManager)
         assert manager._cameras["sim_cam"].camera._debug_window is not None
@@ -154,7 +159,7 @@ def test_close_detector_ends_the_simulated_live_loop(
     tmp_path: Path, camera_instrument: spec.Instrument
 ) -> None:
     """The shutdown hook closes any detector manager; a simulated one ends its live loop."""
-    manager = _build(_settings(tmp_path, simulate="everything"), camera_instrument)
+    manager = _build(_settings(tmp_path), camera_instrument, "everything")
     live = threading.Thread(target=manager.acquire_live, args=(FrameBroadcaster(),), daemon=True)
     live.start()
     close_detector(manager)

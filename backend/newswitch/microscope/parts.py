@@ -1,15 +1,19 @@
 """The microscope newswitch runs: everything its description says it has, built once.
 
 Data and functions, no object with behaviour. `build_microscope` builds the states and managers of an
-instrument (a `Microscope` record). What a variable is reached through is what its actuator's driver
-is; what has none is simulated or refused, as ``settings.simulate`` says.
+instrument (a `Microscope` record), from what its ``hardware`` section wires and what its
+predictions say the optics do (``predictions.yml``). What a variable is reached through is what its
+actuator's driver is; what has none is held where it is set, as a part turned by hand.
+
+newswitch simulates nothing. A digital twin (optismall, ``just simulate``) hands in what it
+pretends to be instead (`Parts`): its drivers, its detectors, its UC2 bus, its predictions.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 import newswitch.drivers.uc2.actuators  # noqa: F401 - makes the uc2.* drivers available
@@ -17,13 +21,16 @@ from newswitch import models, protocols, states
 from newswitch.calibration.manager import CalibrationManager
 from newswitch.calibration.states import CalibrationState
 from newswitch.calibration.store import CalibrationStore
-from newswitch.drivers.base import Driver, Report, build_driver
+from newswitch.drivers.base import Driver, Report, Unwired, build_driver
+from newswitch.drivers.held import held
 from newswitch.drivers.uc2.boards import UC2Boards
 from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 from newswitch.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
 from newswitch.instrument import parts as instrument_parts
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.hardware import Hardware
+from newswitch.instrument.predictions import Predictions, load_predictions
+from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import Drive, Instrument
 from newswitch.models.devices import Detector
 from newswitch.protocols import DetectorManager
@@ -36,13 +43,11 @@ from newswitch.services.hooks.manager import PythonHookManager
 from newswitch.services.hooks.software_autofocus import software_autofocus_hook
 from newswitch.services.io import LocalFileConfig, LocalFileIOManager
 from newswitch.services.metadata import MetadataManager
+from newswitch.services.no_detectors import NoDetectors
 from newswitch.services.optics import OpticsManager
 from newswitch.services.space import SpaceManager
 from newswitch.services.values import Values
-from newswitch.settings import SIMULATED, Settings, Simulate
-from newswitch.simulation import drivers as simulated_drivers
-from newswitch.simulation.detector import SimulatedDetectorManager
-from newswitch.simulation.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
+from newswitch.settings import Settings
 from newswitch.states.autofocus import AutofocusState
 from newswitch.states.detector import DetectorState
 from newswitch.states.io import IOState
@@ -95,6 +100,37 @@ class DetectorTune:
             driver.set(value, report, task)
 
 
+#: What a twin builds a detector manager from: the instrument, the detectors' state, and the values
+#: and how to step one (asked only once it runs).
+DetectorFactory = Callable[
+    [Instrument, DetectorState, Callable[[], Mapping[str, Any]], Callable[[str, Any], None]],
+    DetectorManager,
+]
+
+
+@dataclass(frozen=True)
+class Parts:
+    """What a run is handed instead of what its description wires: a digital twin's (optismall).
+
+    Whatever is not handed is built from the description: real drivers, cameras and boards, and
+    the predictions beside it.
+    """
+
+    predictions: Predictions | None = None
+    """What the optics do; None: the description's ``predictions.yml``."""
+    detector: DetectorFactory | None = None
+    """The detectors and probes; None: the cameras ``hardware.cameras`` wires."""
+    bus: Callable[[Instrument, UC2State], UC2BusManager] | None = None
+    """The UC2 bus of the board; None: the REST or CANopen link the board states."""
+    wired: bool = True
+    """Whether the variables are driven by what ``hardware.actuators`` wires; False: none is, and
+    each is driven by `unwired`."""
+    unwired: Unwired | None = None
+    """What drives a variable nothing wires; None: it is held where it is set."""
+    built: Callable[[Microscope], None] | None = field(default=None, compare=False)
+    """Told the microscope once it is built (a twin's detectors follow its mounts)."""
+
+
 def _driver_config(cls: type, options: Mapping[str, Any], where: str) -> Any:  # noqa: ANN401
     """The driver's config from what the description states.
 
@@ -125,17 +161,15 @@ def bus_options(hardware: Hardware) -> dict[str, Any]:
     return options
 
 
-def build_uc2_bus(settings: Settings, instrument: Instrument, uc2_state: UC2State) -> UC2BusManager:
-    """The bus of the board: simulated when everything is, virtual like the board when the rig runs
-    as its twin, else REST or CANopen, as it says. Each is told the firmware the description names,
-    which is no option of its link."""
+def build_uc2_bus(
+    instrument: Instrument, uc2_state: UC2State, parts: Parts | None = None
+) -> UC2BusManager:
+    """The bus of the board: the one `parts` hand in, else REST or CANopen, as it says. Each is
+    told the firmware the description names, which is no option of its link."""
+    if parts is not None and parts.bus is not None:
+        return parts.bus(instrument, uc2_state)
     board = instrument.hardware.board
     assert board is not None
-    if settings.simulate in ("everything", "debug"):
-        return VirtualUC2Bus(state=uc2_state, firmware=board.firmware)
-    if settings.simulate == "virtual":
-        config = VirtualUC2BusConfig.from_board(bus_options(instrument.hardware), board.transport)
-        return VirtualUC2Bus(state=uc2_state, config=config, firmware=board.firmware)
     logger.info("UC2 transport: %s", board.transport)
     options = bus_options(instrument.hardware)
     where = f"boards.{board.name}"
@@ -148,10 +182,12 @@ def build_uc2_bus(settings: Settings, instrument: Instrument, uc2_state: UC2Stat
     return UC2CanBus(state=uc2_state, config=config, firmware=board.firmware)
 
 
-def build_uc2_boards(settings: Settings, instrument: Instrument, uc2_state: UC2State) -> UC2Boards:
+def build_uc2_boards(
+    instrument: Instrument, uc2_state: UC2State, parts: Parts | None = None
+) -> UC2Boards:
     """The board the description has, by its name (`build_uc2_bus`); none, when it has none."""
     board = instrument.hardware.board
-    buses = {} if board is None else {board.name: build_uc2_bus(settings, instrument, uc2_state)}
+    buses = {} if board is None else {board.name: build_uc2_bus(instrument, uc2_state, parts)}
     return UC2Boards(buses, uc2_state)
 
 
@@ -161,58 +197,46 @@ def build_detector_manager(
     detector_state: DetectorState,
     values: Any,  # noqa: ANN401 - what is built after it, and asked only once it runs
     step: Any,  # noqa: ANN401 - likewise
+    parts: Parts | None = None,
 ) -> DetectorManager:
-    """Real cameras through uc2_cam_py, as the description wires them, else rendering from the optics.
+    """The detectors `parts` hand in, else real cameras through uc2_cam_py, as the description wires
+    them; with no detector, a manager of none.
 
-    With ``simulate: everything`` or ``virtual`` a description's cameras are not opened. Without the extra "camera"
-    (uc2_cam_py not importable) the optics stand in with a warning on ``unwired``, and it is an error
-    on ``nothing``. A camera that cannot be opened is an error: startup fails.
-    ``camera_debug_window`` of ``sys_config.yaml`` opens uc2_cam_py's debug window per camera; it
-    is read only when cameras are opened.
+    A wired camera without uc2_cam_py (the extra "camera"), or one that cannot be opened, is an
+    error: startup fails. ``camera_debug_window`` of ``sys_config.yaml`` opens uc2_cam_py's debug
+    window per camera; it is read only when cameras are opened.
     """
-    found = None if settings.simulate in SIMULATED else instrument_parts.cameras(instrument)
-    if found:
-        cameras, vendor_options = found
-        try:
-            from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager
-        except ImportError as exc:
-            if settings.simulate == "nothing":
-                # Someone looking at rendered images would take them for what the camera sees.
-                raise SpecError(
-                    f"{len(cameras)} camera(s) are wired and nothing is to be simulated, but "
-                    f"uc2_cam_py cannot be imported ({exc}). Install the extra: uv sync --extra "
-                    "camera"
-                ) from exc
-            logger.warning(
-                "%d camera(s) configured, but uc2_cam_py cannot be imported (%s); "
-                "rendering from the optics. Install the extra: uv sync --extra camera",
-                len(cameras),
-                exc,
-            )
-        else:
-            return UC2DetectorManager(
-                detector_state=detector_state,
-                cameras=cameras,
-                vendor_options=vendor_options,
-                recording_dir=settings.camera_recording_dir,
-                debug_window=load_sys_config().camera_debug_window,
-            )
-    return SimulatedDetectorManager(
-        instrument=instrument,
+    if parts is not None and parts.detector is not None:
+        return parts.detector(instrument, detector_state, values, step)
+    found = instrument_parts.cameras(instrument)
+    if not found:
+        return NoDetectors(detector_state)
+    cameras, vendor_options = found
+    try:
+        from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager
+    except ImportError as exc:
+        raise SpecError(
+            f"{len(cameras)} camera(s) are wired, but uc2_cam_py cannot be imported ({exc}). "
+            "Install the extra: uv sync --extra camera; or run its twin: just simulate"
+        ) from exc
+    return UC2DetectorManager(
         detector_state=detector_state,
-        detectors=instrument_parts.detectors(instrument),
-        values=values,
-        step=step,
+        cameras=cameras,
+        vendor_options=vendor_options,
+        recording_dir=settings.camera_recording_dir,
+        debug_window=load_sys_config().camera_debug_window,
     )
 
 
 def build_drivers(
-    settings: Settings,
     instrument: Instrument,
     bus: Optional[UC2BusManager],
     detector: Optional[DetectorManager],
+    parts: Parts | None = None,
 ) -> dict[str, Driver]:
-    """Which driver reaches each variable; what is in none of them is simulated."""
+    """Which driver reaches each variable; what is in none of them is held, or driven by what
+    `parts` hand in for it."""
+    wired = parts is None or parts.wired
     drivers: dict[str, Driver] = {}
     for name, variable in instrument.variables.items():
         short = name.split(".", 1)[1]
@@ -221,7 +245,7 @@ def build_drivers(
                 drivers[name] = DetectorTune(detector, variable.cube, short)
             continue
         actuator = instrument.hardware.actuators.get(variable.actuator or "")
-        if settings.simulate in ("everything", "debug") or actuator is None:
+        if not wired or actuator is None:
             continue
         drivers[name] = build_driver(actuator.driver, variable, actuator.options, {"bus": bus})
     return drivers
@@ -260,20 +284,29 @@ class Microscope:
 
 
 def build_microscope(
-    settings: Settings, instrument: Instrument
+    settings: Settings, instrument: Instrument, parts: Parts | None = None
 ) -> Microscope:  # TODO: shis should be actually inside the startup hook and not called by a method of the run, lets class based patterns
     """Build everything `instrument` has.
 
     Args:
-        settings: The app context: what to simulate, folders.
+        settings: The app context: folders.
         instrument: What to run.
+        parts: What a twin hands in instead of what the description wires; None: all of it real.
 
     Raises:
-        SpecError: The description does not say how to reach something it has to.
+        SpecError: The description does not say how to reach something it has to, or its
+            predictions are missing or of another design.
     """
-    check_wired(instrument, settings.simulate)
+    check_wired(instrument, parts)
+    predictions = (
+        parts.predictions
+        if parts is not None and parts.predictions is not None
+        else load_predictions(instrument)
+    )
     logger.info(
-        "Initializing a microscope with %s simulated: %s", settings.simulate, instrument.name
+        "Initializing a microscope%s: %s",
+        "" if parts is None else " with parts handed in",
+        instrument.name,
     )
 
     move_state, swap_state, tune_state = MoveState(), SwapState(), TuneState()
@@ -281,7 +314,7 @@ def build_microscope(
     detector_state = DetectorState()
     uc2_state = UC2State()
 
-    uc2 = build_uc2_boards(settings, instrument, uc2_state)
+    uc2 = build_uc2_boards(instrument, uc2_state, parts)
     # The detectors read the values, which are built after them: asked only once it runs.
     values: Values
     detector = build_detector_manager(
@@ -290,6 +323,7 @@ def build_microscope(
         detector_state,
         lambda: values.snapshot(),
         lambda name, value: values.stepped(name, value),
+        parts,
     )
     values = Values(
         instrument,
@@ -297,8 +331,9 @@ def build_microscope(
         swap_state,
         tune_state,
         source_state,
-        build_drivers(settings, instrument, next(iter(uc2), None), detector),
-        unwired=simulated_drivers.unwired,
+        build_drivers(instrument, next(iter(uc2), None), detector, parts),
+        unwired=(parts.unwired if parts is not None and parts.unwired is not None else held),
+        roles=Roles(instrument, predictions.roles),
     )
 
     io_state = IOState()
@@ -320,6 +355,7 @@ def build_microscope(
         instrument=instrument,
         values=values.snapshot,
         roles=values.roles,
+        predictions=predictions,
     )
     space_state = SpaceState()
     space = SpaceManager(
@@ -329,14 +365,6 @@ def build_microscope(
         detector_state=detector_state,
         calibration=calibration,
     )
-
-    if isinstance(detector, SimulatedDetectorManager):
-        # What it renders is on what each sample is mounted on now.
-        detector.follow_mounts(
-            lambda sample: (
-                space_state.samples[sample].holder if sample in space_state.samples else None
-            )
-        )
 
     def refresh() -> None:
         """What the optics find, then where that puts every pixel."""
@@ -375,7 +403,7 @@ def build_microscope(
         space=space,
     )
 
-    return Microscope(
+    built = Microscope(
         move_state=move_state,
         swap_state=swap_state,
         tune_state=tune_state,
@@ -402,55 +430,46 @@ def build_microscope(
         detector=detector,
         acquisition=acquisition,
     )
+    if parts is not None and parts.built is not None:
+        parts.built(built)
+    return built
 
 
-def check_wired(instrument: Instrument, simulate: Simulate) -> None:
-    """Check that what is not to be simulated can be reached.
+def check_wired(instrument: Instrument, parts: Parts | None = None) -> None:
+    """Check that what `parts` do not hand in can be reached.
 
-    With nothing to simulate, a variable with no driver has nothing to take it anywhere, and a
-    detector with no camera nothing to deliver its images. A wire with a real end cannot be armed.
+    A detector with no camera has nothing to deliver its images, and no driver reads a probe yet;
+    a wire with a real end cannot be armed. A variable no actuator drives is no problem: it is held
+    where it is set, as a part turned by hand.
 
     Raises:
         SpecError: Something is not wired; every one is listed.
     """
-    problems = [
-        f"the probe {name}: no driver reads a probe yet, so it is simulated or nothing"
-        for name in instrument.probes()
-        if simulate not in SIMULATED
-    ]
-    if simulate == "nothing":
+    problems: list[str] = []
+    detectors = parts is not None and parts.detector is not None
+    if not detectors:
         problems += [
-            f"{variable.name} has no wired actuator (hardware.actuators)"
-            for variable in instrument.variables.values()
-            if not instrument_parts.keeps_itself(instrument, variable.cube)
-            and instrument.hardware.actuators.get(variable.actuator or "") is None
+            f"the probe {name}: no driver reads a probe yet (its twin does: just simulate)"
+            for name in instrument.probes()
         ]
         problems += [
             f"the detector {name} has no camera (hardware.cameras)"
             for name in instrument.detectors()
             if name not in instrument.hardware.cameras
         ]
-    if simulate == "unwired" and instrument.hardware.cameras:
-        # One manager runs all the detectors: it would leave these out without a word.
-        problems += [
-            f"the detector {name} has no camera beside those that do: real and simulated "
-            "detectors cannot run together yet"
-            for name in instrument.detectors()
-            if name not in instrument.hardware.cameras
-        ]
-    if simulate not in SIMULATED:
+    if parts is None or (parts.wired and parts.bus is None):
         # A rig really wired this way while the software steps too would move twice per plane.
         problems += [
             f"{drive.source} -> {drive.target}: no driver can arm this wire yet"
             for drive in instrument.drives
-            if simulate == "nothing" or _is_real(instrument, drive)
+            if parts is None or _is_real(instrument, drive)
         ]
     if problems:
         raise SpecError(f"{instrument.name}: {'; '.join(problems)}")
 
 
 def _is_real(instrument: Instrument, drive: Drive) -> bool:
-    """Whether either end of a wire is hardware, with what is unwired simulated."""
+    """Whether either end of a wire is hardware."""
     target = instrument.variables.get(drive.target)
     return drive.sender[0] in instrument.hardware.cameras or (
         target is not None and target.actuator in instrument.hardware.actuators

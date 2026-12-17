@@ -61,7 +61,6 @@ hardware:
     stg-z: {driver: test.faulty, stalls_from: 1, stops_at: 0.5}
 
 settings:
-  simulate: unwired
   db_path: arkitekt_agent.db
   image_dir: /tmp/newswitch/images
   cache_dir: /tmp/newswitch/cache

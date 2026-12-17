@@ -7,17 +7,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 from arkitekt import Task
-
 from newswitch.instrument import spec
-from newswitch.instrument.roles import Roles
-from newswitch.microscope.parts import build_microscope
 from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.routines.acquire import acquire as run_plan
-from newswitch.simulation.simulator import SimulatedMicroscope
-from tests.conftest import acquisition, run_settings
+from newswitch.settings import BACKEND_DIR
 from tests.test_acquire import RecordingStore
 
-INSTRUMENT = Path(__file__).parent.parent / "instruments" / "he-microscope"
+from optismall.roles import roles_of
+from optismall.twin.parts import build_microscope
+from optismall.twin.simulator import SimulatedMicroscope
+from tests.conftest import acquisition, run_settings
+
+INSTRUMENT = BACKEND_DIR / "instruments" / "he-microscope"
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +38,7 @@ def colors(microscope: SimulatedMicroscope) -> dict[str, np.ndarray]:
 def test_it_is_a_thin_section_the_stage_focuses(microscope: SimulatedMicroscope) -> None:
     """Thin, so that it leaves focus as a whole."""
     assert microscope.simulator.simulation_of("stage").pattern.depth == 4.0
-    roles = Roles(microscope.simulator.instrument)
+    roles = roles_of(microscope.simulator.instrument)
     assert [move.name for move in roles.focuses("camera")] == ["stage.z"]
 
 

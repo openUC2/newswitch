@@ -9,12 +9,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from arkitekt import Task
+from optismall.twin.parts import build_microscope
 
-from newswitch.microscope.parts import Microscope, build_microscope
-from newswitch.models.acquisition import AcquisitionChannel, AcquisitionPlan
 from newswitch.instrument import spec
+from newswitch.microscope.parts import Microscope
+from newswitch.models.acquisition import AcquisitionChannel, AcquisitionPlan
 from newswitch.routines.acquire import _Cadence, _events
 from newswitch.routines.acquire import acquire as run_plan
 from tests.conftest import run_settings

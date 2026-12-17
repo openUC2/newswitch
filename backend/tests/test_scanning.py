@@ -10,19 +10,19 @@ import numpy as np
 import pytest
 import yaml
 from arkitekt import Task
+from optismall.check import measure
+from optismall.compiler import compile_instrument
+from optismall.roles import roles_of
+from optismall.tracing import scan_um_per_degree
+from optismall.twin.parts import build_microscope
+from optismall.twin.simulator import SimulatedMicroscope
 
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import compile_instrument
-from newswitch.instrument.roles import Roles
-from newswitch.instrument.tracing import scan_um_per_degree
 from newswitch.microscope import parts as microscope_parts
-from newswitch.microscope.parts import build_microscope
 from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.routines.acquire import acquire as run_plan
 from newswitch.routines.autofocus import run_autofocus
-from newswitch.simulation.simulator import SimulatedMicroscope
 from newswitch.states.autofocus import AutofocusState
-from newswitch.tools.check_instrument import measure
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import RecordingStore
 
@@ -122,8 +122,8 @@ def test_a_thin_section_out_of_focus_blurs(instrument: spec.Instrument) -> None:
 
 def test_in_a_volume_the_stage_moves_through_it(instrument: spec.Instrument) -> None:
     """The spot sections it: a move is another plane, just as sharp, and so no focus."""
-    assert sorted(Roles(instrument).found["pmt", "stage"]["stage.z"]) == []
-    assert Roles(instrument).focuses("pmt") == []
+    assert sorted(roles_of(instrument).found["pmt", "stage"]["stage.z"]) == []
+    assert roles_of(instrument).focuses("pmt") == []
     table = compile_instrument(instrument)
     focused = table.answer("pmt", lit(instrument))
     moved = table.answer("pmt", {**lit(instrument), "stage.z": 50.0})
@@ -224,7 +224,7 @@ def test_a_scan_that_cannot_work_is_refused_when_parsed(
 def test_a_point_detector_is_refused_on_real_hardware(instrument: spec.Instrument) -> None:
     """Nothing can read one yet."""
     with pytest.raises(spec.SpecError, match="the detector pmt has no camera"):
-        microscope_parts.check_wired(instrument, "nothing")
+        microscope_parts.check_wired(instrument)
 
 
 def test_a_point_detector_is_no_camera(tmp_path: Path) -> None:

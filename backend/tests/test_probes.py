@@ -8,11 +8,13 @@ import numpy as np
 import pytest
 import yaml
 from arkitekt import Task
+from optismall.twin.detector import SimulatedDetectorManager
+from optismall.twin.parts import build_microscope
 
 from newswitch.instrument import spec
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.space import translation
-from newswitch.microscope.parts import Microscope, build_microscope, check_wired
+from newswitch.microscope.parts import Microscope, check_wired
 from newswitch.models.acquisition import (
     AcquisitionChannel,
     AcquisitionPlan,
@@ -21,10 +23,8 @@ from newswitch.models.acquisition import (
 )
 from newswitch.models.space import Position
 from newswitch.routines.acquire import acquire as run_plan
-from newswitch.simulation.detector import SimulatedDetectorManager
-from tests.conftest import acquisition, run_settings
+from tests.conftest import RecordingBroadcaster, acquisition, run_settings, wait_until
 from tests.test_acquire import RecordingStore, sample_of
-from tests.test_simulated_detector import RecordingBroadcaster, wait_until
 
 HE = Path(__file__).parents[1] / "instruments" / "he-microscope"
 #: Where the he-microscope's thermometer sits on the stage insert: 3 cm along x.
@@ -236,6 +236,6 @@ def test_an_image_of_whatever_is_on_is_never_the_thermometers(m: Microscope) -> 
 
 
 def test_no_driver_reads_a_real_thermometer_yet() -> None:
-    """Only a simulated one reads: anything else is refused, not left out."""
+    """Only its twin reads one: a real run is refused, not left out."""
     with pytest.raises(SpecError, match="no driver reads a probe"):
-        check_wired(spec.load(HE), "unwired")
+        check_wired(spec.load(HE))

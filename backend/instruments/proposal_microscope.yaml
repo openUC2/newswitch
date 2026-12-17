@@ -295,7 +295,6 @@ devices:
 
 # Settings for general behaviour (save dirs, simulation, ui-setting)
 settings:                           # how this run behaves
-  simulate: unwired                 # everything | unwired (simulate what has no hardware) | nothing
   image_dir: /tmp/newswitch/images
 
 

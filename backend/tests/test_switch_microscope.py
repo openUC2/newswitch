@@ -10,12 +10,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
-
 from arkitekt import Task
+from optismall.compiler import compile_instrument, influences
+from optismall.twin.parts import build_microscope
 
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import compile_instrument, influences
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import (
     AcquisitionChannel,
     AcquisitionPlan,

@@ -79,13 +79,15 @@ def test_what_moved_to_infra_is_gone(old: str) -> None:
     assert not (PACKAGE / old).exists()
 
 
-# --- runtime | simulation | calibration ------------------------------------------------------------
+# --- runtime | design | calibration, and the twin outside -----------------------------------------
 #
-# The design (`newswitch.instrument`) is pure: what follows from the description. The runtime
-# (services, drivers, routines, actions) runs it. The simulation pretends to be the microscope, and
-# hides how its copy differs from the design (``truth.yml``); the calibration measures how a copy
-# differs. Only the composition root (`newswitch.microscope`) chooses between them, and simulation
-# and calibration never meet in code: only in a test that calibrates the twin.
+# The design (`newswitch.instrument`) is pure: what follows from the description, and what optismall
+# predicted of it. The runtime (services, drivers, routines, actions) runs it; the calibration
+# measures how a copy differs. Nothing of newswitch traces or pretends to be the microscope: that is
+# optismall's (``../optismall``), which imports newswitch, never the reverse. Its twin hides how its
+# copy differs (``truth.yml``) and the calibration measures it: they meet only in a test.
+
+OPTISMALL = PACKAGE.parent.parent / "optismall" / "optismall"
 
 
 def _module_of(path: Path) -> str:
@@ -118,17 +120,15 @@ def _everything_but(*allowed: str) -> tuple[str, ...]:
 #: holds where this says it breaks fails too: strike it off here.
 PENDING: dict[str, set[str]] = {
     "design": set(),
-    "simulation": set(),
+    "optismall": set(),
     "calibration": set(),
-    "apart": set(),
 }
 
 RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    # The design imports nothing that runs it, pretends to be it or measures it.
+    # The design imports nothing that runs it or measures it.
     "design": (
         ("newswitch.instrument",),
         (
-            "newswitch.simulation",
             "newswitch.calibration",
             "newswitch.services",
             "newswitch.drivers",
@@ -138,24 +138,13 @@ RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "newswitch.settings",
         ),
     ),
-    # Only the root picks the simulation (and the tools, the reference and what serves it use it).
-    "simulation": (
-        _everything_but(
-            "newswitch.simulation",
-            "newswitch.microscope",
-            "newswitch.tools",
-            "newswitch.infra",
-            "newswitch.reference",
-        ),
-        ("newswitch.simulation",),
-    ),
+    # Nothing of newswitch imports what traces it or pretends to be it.
+    "optismall": (_everything_but(), ("optismall", "optiland")),
     # Only the root registers the calibration; the runtime reads it through its protocol.
     "calibration": (
         _everything_but("newswitch.calibration", "newswitch.microscope", "newswitch.tools"),
         ("newswitch.calibration",),
     ),
-    # The twin's hidden deviation and the measured one never meet in code.
-    "apart": (("newswitch.simulation", "newswitch.calibration"), ()),
 }
 
 
@@ -165,63 +154,79 @@ ALLOWED: set[str] = {"newswitch.instrument.spec -> newswitch.settings"}
 
 def _violations(rule: str) -> set[str]:
     importers, forbidden = RULES[rule]
-    if rule == "apart":
-        return _imports_of("newswitch.calibration", ("newswitch.simulation",)) | _imports_of(
-            "newswitch.simulation", ("newswitch.calibration",)
-        )
     return set().union(*(_imports_of(prefix, importers) for prefix in forbidden)) - ALLOWED
 
 
 @pytest.mark.parametrize("rule", sorted(RULES))
-def test_runtime_simulation_and_calibration_stay_apart(rule: str) -> None:
+def test_runtime_design_and_calibration_stay_apart(rule: str) -> None:
     """Each rule breaks exactly where `PENDING` says it still does."""
     assert _violations(rule) == PENDING[rule]
 
 
-def test_only_the_simulation_and_the_root_read_the_simulation_mode() -> None:
-    """``settings.simulate`` decides at the root; nothing else asks which mode it runs in."""
+def test_there_is_no_simulation_in_newswitch() -> None:
+    """No simulation package, and no mode to ask which simulation a run is in: a twin hands its
+    parts in from outside (`newswitch.microscope.parts.Parts`)."""
+    assert not (PACKAGE / "simulation").exists()
     readers = set()
     for path in sorted(PACKAGE.rglob("*.py")):
-        module = _module_of(path)
-        if module.startswith(("newswitch.microscope", "newswitch.tools")) or module in (
-            "newswitch.settings",
-        ):
-            continue
         tree = ast.parse(path.read_text(), filename=str(path))
         for node in ast.walk(tree):
             if (isinstance(node, ast.Attribute) and node.attr == "simulate") or (
                 isinstance(node, (ast.Name, ast.alias))
-                and getattr(node, "id", getattr(node, "name", None)) == "SIMULATED"
+                and getattr(node, "id", getattr(node, "name", None)) in ("SIMULATED", "Simulate")
             ):
-                readers.add(module)
+                readers.add(_module_of(path))
     assert readers == set()
 
 
-def test_only_the_simulation_reads_the_truth() -> None:
-    """``truth.yml``, how a copy differs from its design, is the simulation's alone."""
+def test_nothing_of_newswitch_reads_the_truth() -> None:
+    """``truth.yml``, how a copy differs from its design, is the twin's alone (optismall)."""
     readers = {
         _module_of(path)
         for path in PACKAGE.rglob("*.py")
-        if "truth.yml" in path.read_text() or "simulation.truth" in path.read_text()
+        if "truth.yml" in path.read_text() or "twin.truth" in path.read_text()
     }
-    assert {r for r in readers if not r.startswith("newswitch.simulation")} == set()
+    assert readers == set()
+
+
+def test_the_twin_and_the_calibration_never_meet() -> None:
+    """The twin's hidden deviation and the measured one meet only in a test."""
+    meeting = {
+        str(path.relative_to(OPTISMALL))
+        for path in (OPTISMALL / "twin").rglob("*.py")
+        for _, name in _runtime_imports(ast.parse(path.read_text()))
+        if name.startswith("newswitch.calibration")
+    }
+    assert meeting == set()
 
 
 #: What a description says of what the simulator draws on a sample: its schema stays in the
 #: description (`newswitch.instrument.spec`), and only the simulation reads it.
-SAMPLE_SIMULATION_NAMES = {"Simulation", "Fluorophore", "Pattern", "Stain", "Electrical", "SimulatedSlide"}
-SAMPLE_SIMULATION_FIELDS = {"simulation", "simulations", "fluorophore", "pattern", "stains", "electrical"}
+SAMPLE_SIMULATION_NAMES = {
+    "Simulation",
+    "Fluorophore",
+    "Pattern",
+    "Stain",
+    "Electrical",
+    "SimulatedSlide",
+}
+SAMPLE_SIMULATION_FIELDS = {
+    "simulation",
+    "simulations",
+    "fluorophore",
+    "pattern",
+    "stains",
+    "electrical",
+}
 
 
 def test_only_the_simulation_reads_what_is_simulated_on_a_sample() -> None:
     """The optics predict from the design alone: what a simulated sample emits, reflects or looks
-    like is the simulator's (`newswitch.simulation`), never what the runtime publishes."""
+    like is the twin's (optismall), never what the runtime publishes."""
     readers: set[str] = set()
     for path in sorted(PACKAGE.rglob("*.py")):
         module = _module_of(path)
-        if module.startswith(("newswitch.simulation", "newswitch.tools")) or module == (
-            "newswitch.instrument.spec"
-        ):
+        if module.startswith("newswitch.tools") or module == "newswitch.instrument.spec":
             continue
         tree = ast.parse(path.read_text(), filename=str(path))
         for node in ast.walk(tree):

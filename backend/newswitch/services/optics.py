@@ -1,7 +1,8 @@
 """What the optics find under the current values, and the light paths the description states.
 
 Nothing here decides what a microscope is made of. Which cubes are on the way, what is in place in
-them and what they are set to all come from the instrument; what they do comes from tracing it.
+them and what they are set to all come from the instrument; what they do, from what optismall
+predicted of it (`newswitch.instrument.predictions`): nothing here traces.
 """
 
 from __future__ import annotations
@@ -16,10 +17,10 @@ from typing import Any
 
 import numpy as np
 
-from newswitch.instrument import spec, tracing
-from newswitch.instrument.compiler import compile_instrument, influences
-from newswitch.instrument.naming import channel_names
+from newswitch.instrument import spec
+from newswitch.instrument.naming import apart
 from newswitch.instrument.predict import Answer, state_key
+from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import Instrument
 from newswitch.models.light_path import (
@@ -61,17 +62,23 @@ class OpticsManager:
         instrument: Instrument | None = None,
         values: Callable[[], Mapping[str, Any]] | None = None,
         roles: Roles | None = None,
+        predictions: Predictions | None = None,
     ) -> None:
-        """A manager of `instrument`'s optics, whose current values `values` gives; a detector's
-        pixels are where `calibration` measured them, where it did."""
+        """A manager of `instrument`'s optics, whose current values `values` gives, as
+        `predictions` say they do; a detector's pixels are where `calibration` measured them,
+        where it did."""
         self.state = state
         self.detector_state = detector_state
         self.calibration = calibration
         self.instrument = instrument
         self.values = values or dict
-        self.table = None if instrument is None else compile_instrument(instrument)
+        if instrument is not None and predictions is None:
+            raise ValueError(f"{instrument.name}: an optics manager answers from predictions")
+        self.predictions = predictions
+        self.table = (
+            None if instrument is None or predictions is None else predictions.table(instrument)
+        )
         self.roles = roles
-        self._influences: dict[str, frozenset[str]] | None = None
         self._in_focus: dict[str, float] = {}
         self._published: dict[str, str] = {}
         self._refreshing = threading.Lock()
@@ -112,9 +119,7 @@ class OpticsManager:
         self, path: LightPath, values: Mapping[str, Any] | None = None
     ) -> LightPathSnapshot:
         """`path` under `values`, or as things are now, keyed by what a calibration depends on."""
-        assert self.instrument is not None
-        if self._influences is None:
-            self._influences = influences(self.instrument)
+        assert self.instrument is not None and self.predictions is not None
         at = self.values() if values is None else values
         key = _digest(
             {
@@ -122,7 +127,7 @@ class OpticsManager:
                 "detector": path.detector,
                 **{
                     variable: self._to_step(variable, at[variable])
-                    for variable in self._influences[path.detector]
+                    for variable in sorted(self.predictions.influences.get(path.detector, ()))
                 },
             }
         )
@@ -180,8 +185,8 @@ class OpticsManager:
 
     def depth_of_field_um(self, detector: str) -> float:
         """How deep what `detector` sees sharply is, from its objective's NA."""
-        assert self.instrument is not None
-        return tracing.depth_of_field_um(self.instrument, detector, self.values())
+        assert self.table is not None
+        return self.table.depth_of_field_um(detector, self.values())
 
     def found_focus(self, detector: str) -> None:
         """What focuses `detector` is in focus where it is now: defocus counts from there."""
@@ -221,7 +226,7 @@ class OpticsManager:
             expected_counts=answer.light,
             read_noise_counts=answer.read_noise_counts,
             band_nm=answer.band_nm,
-            depth_of_field_um=tracing.depth_of_field_um(self.instrument, name, values),
+            depth_of_field_um=self.table.depth_of_field_um(name, values),
             defocus_um=self._defocus(name, values),
             plane_um=0.0 if self.roles is None else self.roles.plane_um(name, values),
             path=path,
@@ -242,13 +247,21 @@ class OpticsManager:
         seeing_it = [
             (detector, entry)
             for detector, entry in entries.items()
-            if name in entry["transfer"] and self.instrument.sample_of(detector, values) in lit
+            if name in entry["coupling"] and self.instrument.sample_of(detector, values) in lit
         ]
         seeing, entry = next(
             ((d, e) for d, e in seeing_it if name in e["reach"]),
             seeing_it[0] if seeing_it else (None, None),
         )
-        arriving = {} if entry is None else dict(entry["transfer"][name].shape)
+        arriving = (
+            {}
+            if entry is None
+            else {
+                key: value
+                for key, value in entry["coupling"][name].items()
+                if key in ("sheet", "field_um", "spot")
+            }
+        )
         reach = None if entry is None else entry["reach"].get(name)
         band = None if reach is None else reach["band_nm"]
         found = {
@@ -271,6 +284,13 @@ class OpticsManager:
         if "field_um" in arriving:
             return SourceOptics(shape="field", field_um=arriving["field_um"], **found)
         return SourceOptics(shape="spot", **found)
+
+    def _named(self, channel: Any, values: Mapping[str, Any]) -> tuple[str, str]:  # noqa: ANN401
+        """A channel's name and description, as predicted for its light path."""
+        assert self.table is not None
+        reach = self.table.entry(channel.detector, {**values, **channel.swaps})["reach"]
+        found = reach.get(channel.source, {})
+        return found.get("name", channel.source), found.get("description", "")
 
     def _slot_label(self, name: str, slot: int) -> str:
         """What a swap has in `slot`, as it reads: its name, an open filter as open, else its kind."""
@@ -335,7 +355,12 @@ class OpticsManager:
                 },
             )
             channels = self.table.channels(values)
-            named = channel_names(self.instrument, channels, values, self._slot_label)
+            named = apart(
+                [self._named(c, values) for c in channels],
+                channels,
+                self.predictions.apart_by if self.predictions is not None else (),
+                self._slot_label,
+            )
             self._publish(
                 "channels",
                 [
@@ -353,8 +378,8 @@ class OpticsManager:
                         ],
                         field_width_um=c.field_um[0],
                         field_height_um=c.field_um[1],
-                        depth_of_field_um=tracing.depth_of_field_um(
-                            self.instrument, c.detector, {**values, **c.swaps}
+                        depth_of_field_um=self.table.depth_of_field_um(
+                            c.detector, {**values, **c.swaps}
                         ),
                     )
                     for c, (name, description) in zip(channels, named)

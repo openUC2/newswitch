@@ -1,4 +1,4 @@
-"""johannes-frame as its digital twin (``simulate: virtual``), and the debug simulation (``debug``)."""
+"""johannes-frame as its digital twin (``just twin``: run ``virtual``), and its test pattern (``just debug-stream``)."""
 
 import asyncio
 import shutil
@@ -9,20 +9,20 @@ from typing import Any
 import koil
 import numpy as np
 import pytest
-
 from newswitch.calibration.mount import bright_spot, calibrate_mount
 from newswitch.calibration.states import MountCalibrationState
 from newswitch.drivers.uc2.actuators import Laser, LedArray, Stepper
 from newswitch.drivers.uc2.dispatch import dispatch_uc2_events
 from newswitch.instrument import spec
-from newswitch.instrument.errors import SpecError
-from newswitch.microscope.parts import build_microscope
-from newswitch.settings import CONFIG_ENV_VAR, SIMULATE_ENV_VAR, load_settings
-from newswitch.simulation.simulator import SimulatedMicroscope
-from newswitch.simulation.uc2_bus import VirtualUC2Bus
+from newswitch.settings import BACKEND_DIR, load_settings
+
+from optismall.simulate import Twin
+from optismall.twin.parts import build_microscope, twin_parts
+from optismall.twin.simulator import SimulatedMicroscope
+from optismall.twin.uc2_bus import VirtualUC2Bus
 from tests.conftest import run_settings
 
-FRAME = Path(__file__).parent.parent / "instruments" / "johannes-frame"
+FRAME = BACKEND_DIR / "instruments" / "johannes-frame"
 
 
 def pinhole_um(instrument: spec.Instrument) -> tuple[float, float]:
@@ -36,44 +36,42 @@ def pinhole_um(instrument: spec.Instrument) -> tuple[float, float]:
 # --- the run switch ------------------------------------------------------------------------------
 
 
-def test_the_switch_runs_a_description_otherwise_without_touching_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(CONFIG_ENV_VAR, str(FRAME))
-    assert load_settings().simulate == "unwired"  # as the file says
-    rig = load_settings()
-    twin = load_settings(simulate="virtual")
-    assert twin.simulate == "virtual"
-    # beside the rig, with files of its own: the rig's cache is not cleared by the twin's start
+def test_a_twin_runs_a_description_beside_its_rig_without_touching_it() -> None:
+    """Its files are its own, named after how it runs: the rig's cache is not cleared by the
+    twin's start, and what it calibrates is never taken for the rig's."""
+    rig = load_settings(str(FRAME))
+    twin = Twin(str(FRAME), "virtual").settings()
     assert twin.db_path.endswith("arkitekt_agent.virtual.db") and twin.db_path != rig.db_path
-    assert twin.cache_dir == rig.cache_dir / "virtual" and twin.image_dir == rig.image_dir / "virtual"
+    assert (
+        twin.cache_dir == rig.cache_dir / "virtual" and twin.image_dir == rig.image_dir / "virtual"
+    )
     assert twin.calibration_dir == rig.calibration_dir / "virtual"
-    assert load_settings(simulate="unwired") == rig  # what the file says: nothing changes
-    with pytest.raises(SpecError, match="no simulation mode"):
-        load_settings(simulate="sometimes")
+    assert not twin.test_pattern
+    debug = Twin(str(FRAME), "everything", test_pattern=True).settings()
+    assert debug.test_pattern and debug.cache_dir == rig.cache_dir / "debug"
+    assert load_settings(str(FRAME)) == rig  # what the file says: nothing changes
 
 
-def test_the_entry_files_take_the_switch_from_the_environment(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """``$NEWSWITCH_SIMULATE`` is read where newswitch starts, not by `load_settings`."""
-    import app
-
-    monkeypatch.setenv(CONFIG_ENV_VAR, str(FRAME))
-    monkeypatch.setenv(SIMULATE_ENV_VAR, "virtual")
-    assert load_settings().simulate == "unwired"
-    assert app.load_run().settings.simulate == "virtual"
+def test_a_twin_runs_one_of_three_ways() -> None:
+    with pytest.raises(ValueError, match="no way to run a twin"):
+        twin_parts(spec.load(FRAME), "sometimes")  # type: ignore[arg-type]
 
 
 # --- the twin ----------------------------------------------------------------------------------
 
 
 def test_the_twin_runs_the_frames_drivers_on_a_board_like_its_own(tmp_path: Path) -> None:
-    m = build_microscope(run_settings(tmp_path, simulate="virtual"), spec.load(FRAME))
+    m = build_microscope(run_settings(tmp_path), spec.load(FRAME), "virtual")
     bus = m.uc2["uc2"]
     assert isinstance(bus, VirtualUC2Bus) and not bus.has_port_board
     assert bus.config.node_kinds == {
-        10: "motor", 11: "motor", 12: "motor", 13: "motor", 20: "laser", 30: "led", 40: "galvo"
+        10: "motor",
+        11: "motor",
+        12: "motor",
+        13: "motor",
+        20: "laser",
+        30: "led",
+        40: "galvo",
     }
     assert m.values is not None
     kinds = {name: type(driver) for name, driver in m.values.drivers.items()}
@@ -86,7 +84,7 @@ def test_the_twin_runs_the_frames_drivers_on_a_board_like_its_own(tmp_path: Path
 def test_homing_the_twin_moves_the_stage_where_homing_leaves_it(tmp_path: Path) -> None:
     """Z backs off from its endstop as its homing says; the position reaches the stage's values
     through the bus's events, as on the real frame."""
-    m = build_microscope(run_settings(tmp_path, simulate="virtual"), spec.load(FRAME))
+    m = build_microscope(run_settings(tmp_path), spec.load(FRAME), "virtual")
     assert m.uc2.buses
 
     async def home() -> None:
@@ -127,8 +125,8 @@ def test_calibrating_the_twin_finds_where_its_holder_truly_is_and_keeps_it_apart
     (copy / "truth.yml").write_text("mount_offset_um: {x: 150.0, y: -80.0}\n")
     before = (copy / "microscope.yml").read_text()
     instrument = spec.load(copy)
-    twin = run_settings(tmp_path, simulate="virtual", calibration_dir=tmp_path / "calibration" / "virtual")
-    m = build_microscope(twin, instrument)
+    twin = run_settings(tmp_path, calibration_dir=tmp_path / "calibration" / "virtual")
+    m = build_microscope(twin, instrument, "virtual")
     described = instrument.sample_holder("stage").holders["slides"].mount
     holds: list[str] = []
     task = SimpleNamespace(
@@ -179,7 +177,9 @@ def test_a_debug_stream_sends_the_time_it_sends_with_no_camera_behind_it() -> No
     lovekit = FakeLovekit()
 
     async def run() -> None:
-        task = asyncio.create_task(publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState()))  # type: ignore[arg-type]
+        task = asyncio.create_task(
+            publish_camera_streams(lovekit, sink, CameraStreams(), SpaceState())
+        )  # type: ignore[arg-type]
         await asyncio.sleep(0.5)
         assert lovekit.published is not None
         lovekit.published.stopped.set()
@@ -194,13 +194,14 @@ def test_a_debug_stream_sends_the_time_it_sends_with_no_camera_behind_it() -> No
     assert not np.array_equal(frames[0], frames[1]) and frames[0][..., :3].max() == 255
 
 
-def test_the_agent_tests_the_network_under_debug(tmp_path: Path) -> None:
+def test_the_agent_tests_the_network_with_a_test_pattern(tmp_path: Path) -> None:
     from types import SimpleNamespace
 
     from app import provide_lovekit_sink
 
-    for mode, expected in (("debug", True), ("virtual", False)):
-        run = SimpleNamespace(instrument=spec.load(FRAME), settings=run_settings(tmp_path, simulate=mode))
+    for expected in (True, False):
+        settings = run_settings(tmp_path, test_pattern=expected)
+        run = SimpleNamespace(instrument=spec.load(FRAME), settings=settings)
         sink, _ = asyncio.run(provide_lovekit_sink(run))  # type: ignore[arg-type]
         assert sink.test_pattern is expected
 
@@ -214,15 +215,19 @@ def test_a_light_that_is_off_is_acquired_at_its_preset_and_the_camera_is_not_sat
     from newswitch.instrument.errors import SpecError as Refused
     from newswitch.routines.mda import _power
 
-    m = build_microscope(run_settings(tmp_path, simulate="virtual"), spec.load(FRAME))
+    m = build_microscope(run_settings(tmp_path), spec.load(FRAME), "virtual")
     assert m.values is not None
     led = m.values.source_state.sources["led"]
-    assert not led.on and led.lit_power == pytest.approx(2e-3) and _power(led) == pytest.approx(2e-3)
+    assert (
+        not led.on and led.lit_power == pytest.approx(2e-3) and _power(led) == pytest.approx(2e-3)
+    )
     assert m.values["camera.exposure"] == pytest.approx(0.3)
     with koil.Koil():  # the LED's own driver, on the twin's virtual board
         m.values.set({"led.power": 1e-3})
         m.values.set({"led.power": 0.0})  # off again, as an acquisition leaves it
-    assert _power(m.values.source_state.sources["led"]) == pytest.approx(1e-3)  # the last it was on at
+    assert _power(m.values.source_state.sources["led"]) == pytest.approx(
+        1e-3
+    )  # the last it was on at
 
     copy = tmp_path / "frame"
     shutil.copytree(FRAME, copy)
@@ -235,7 +240,7 @@ def test_a_light_that_is_off_is_acquired_at_its_preset_and_the_camera_is_not_sat
 def test_two_lights_alike_are_two_channels_of_two_names(tmp_path: Path) -> None:
     """The frame's white LED and its white ring light the camera alike: named only by what their
     path does, they were one name, and picking it could take the ring (the LED then off)."""
-    m = build_microscope(run_settings(tmp_path, simulate="virtual"), spec.load(FRAME))
+    m = build_microscope(run_settings(tmp_path), spec.load(FRAME), "virtual")
     names = {channel.source: channel.name for channel in m.optics_state.channels}
     # and the laser's fluorescence, which the design has whatever is simulated on the stage
     assert set(names) == {"laser", "led", "ring"} and len(set(names.values())) == 3

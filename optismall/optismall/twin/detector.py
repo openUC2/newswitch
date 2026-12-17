@@ -11,17 +11,17 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 import koil
 import numpy as np
-
 from newswitch.drivers import readout as windows_of
 from newswitch.instrument.spec import Instrument
 from newswitch.models.devices import AxisWindow, Detector
 from newswitch.protocols.detector import DetectorFrame, DetectorSessionInfo
-from newswitch.simulation.simulator import Simulator
 from newswitch.states.detector import DetectorState
+
+from optismall.twin.simulator import Simulator
 
 if TYPE_CHECKING:
     from newswitch.protocols.frame_sink import FrameSink
@@ -41,7 +41,7 @@ YIELD_S = 0.002
 class Readout:
     """The acquisition session of one detector; how it is read out is in its `Detector`."""
 
-    session: Optional[DetectorSessionInfo] = None
+    session: DetectorSessionInfo | None = None
     """Current or last acquisition session; None before the first acquisition."""
     sequence: int = 0
     """Index of the next image within the session."""
@@ -123,7 +123,7 @@ class SimulatedDetectorManager:
         """Render each sample on the holder `mounted` names for it, as the space says it is now."""
         self.simulator.mounted = mounted
 
-    def _active(self, name: str | None = None) -> Optional[Detector]:
+    def _active(self, name: str | None = None) -> Detector | None:
         """The active detector called `name`; without a name, the first active one with images."""
         for detector in self.state.detectors:
             if not detector.is_active:
@@ -274,11 +274,11 @@ class SimulatedDetectorManager:
         factor = detector.binning() if binning is None else self._snap_binning(int(binning))
         return _plane_at(detector, factor)
 
-    def get_detector_state(self, name: str) -> Optional[Detector]:
+    def get_detector_state(self, name: str) -> Detector | None:
         """The detector called `name`, if there is one."""
         return next((d for d in self.state.detectors if d.name == name), None)
 
-    def get_image_info(self, name: str) -> Optional[DetectorSessionInfo]:
+    def get_image_info(self, name: str) -> DetectorSessionInfo | None:
         """The metadata of the current or last acquisition session; None before the first one.
 
         Raises:

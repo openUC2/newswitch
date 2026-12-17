@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from mikro import dataset_arrays
 from mikro.api import schema
+from optismall.twin.parts import build_microscope
 
 from newswitch.infra.mikro.store import (
     anchors_of_channels,
@@ -16,7 +17,6 @@ from newswitch.infra.mikro.store import (
     mikro_parts,
 )
 from newswitch.instrument import spec
-from newswitch.microscope.parts import build_microscope
 from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.protocols.dataset_store import AcquiredRecord
 from tests.conftest import acquisition, run_settings

@@ -5,11 +5,12 @@ from pathlib import Path
 
 import pytest
 import yaml
+from optismall.compiler import difference, influences
+from optismall.twin.parts import build_microscope
 
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import difference, influences
 from newswitch.instrument.predict import Answer
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.devices import AxisWindow
 from newswitch.models.light_path import CalibratedLightPath
 from newswitch.models.optics import DetectorOptics

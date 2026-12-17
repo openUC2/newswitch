@@ -8,12 +8,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from arkitekt import Task
+from optismall.twin.parts import build_microscope
 
 from newswitch.actions.space import mount_holder, move_to
 from newswitch.instrument import spec
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquisitionChannel, AcquisitionPlan
 from newswitch.models.space import Position
 from newswitch.routines.acquire import acquire as run_plan

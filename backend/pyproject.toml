@@ -33,7 +33,6 @@ dependencies = [
     "zarrs>=0.2.2",
     "zstandard>=0.25.0",
     "argon2-cffi>=25.1.0",
-    "optiland>=0.6.3,<0.7",
 ]
 
 [project.optional-dependencies]
@@ -82,6 +81,9 @@ native = [
 
 [tool.uv.sources]
 newswitch-native = { path = "native" }
+# The optics and the digital twin (../optismall): what the tests run the microscope on, and what
+# `just predict` / `just simulate` run. newswitch itself never imports it.
+optismall = { path = "../optismall", editable = true }
 
 [tool.uv]
 # Root of the MVS SDK that uc2-cam-py (extra "camera") builds against for HikRobot support; it
@@ -102,6 +104,7 @@ dev-dependencies =  [
     "httpx>=0.28.1",
     "scipy-stubs>=1.17.1.0",
     "arkitekt-lsp>=3.8.1",
+    "optismall",
 ]
 
 

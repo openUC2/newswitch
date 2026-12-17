@@ -2,8 +2,8 @@
 
 The cubes say what the microscope is and name their actuators; this section says which driver reaches
 each, and with what, so an actuator a cube names has to be here. An actuator's other keys are its
-driver's to check. It is no part of what the compiler looks at, and a variable that names no actuator
-is simulated or refused, as ``settings.simulate`` says::
+driver's to check. It is no part of what the optics are predicted from, and a variable that names no
+actuator is held where it is set, as a part turned by hand (a twin drives it instead)::
 
     hardware:
       boards:

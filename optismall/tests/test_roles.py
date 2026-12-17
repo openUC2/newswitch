@@ -10,21 +10,24 @@ import numpy as np
 import pytest
 import yaml
 from arkitekt import Task
-
 from main_fastapi import create_fastapi_registry
 from newswitch.actions import values as actions
 from newswitch.drivers.base import register_driver
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import influences
 from newswitch.instrument.roles import Roles
-from newswitch.microscope.parts import Microscope, build_microscope
+from newswitch.microscope.parts import Microscope
 from newswitch.routines.autofocus import run_autofocus
 from newswitch.services.stage import stage_of, where
 from newswitch.services.values import Values
-from newswitch.simulation.drivers import Simulated
+from newswitch.settings import BACKEND_DIR
+
+from optismall.compiler import influences
+from optismall.roles import roles_of
+from optismall.twin.drivers import Simulated
+from optismall.twin.parts import build_microscope
 from tests.conftest import run_settings, wired_only
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = BACKEND_DIR / "instruments"
 FAKE = INSTRUMENTS / "fake-microscope"
 CAM_TEST = INSTRUMENTS / "cam-test"
 
@@ -56,7 +59,7 @@ def with_a_second_focus(data: dict[str, Any]) -> None:
 @pytest.fixture(scope="module")
 def fake() -> Roles:
     """What is found of the fake microscope's variables."""
-    return Roles(spec.load(FAKE))
+    return roles_of(spec.load(FAKE))
 
 
 @pytest.fixture
@@ -103,7 +106,7 @@ def test_what_a_variable_does_is_said(fake: Roles) -> None:
 
 def test_two_moves_that_focus_are_refused_with_both_named(tmp_path: Path) -> None:
     """Nothing silently picks which motor an autofocus drives; a call can name the one it means."""
-    roles = Roles(edited_fake(tmp_path, with_a_second_focus))
+    roles = roles_of(edited_fake(tmp_path, with_a_second_focus))
     with pytest.raises(ValueError, match=r"stage\.fine_z, stage\.z|stage\.z, stage\.fine_z"):
         roles.focus("camera_a")
     assert roles.focus("camera_a", named="stage.fine_z").name == "stage.fine_z"
@@ -114,7 +117,7 @@ def test_two_moves_that_focus_are_refused_with_both_named(tmp_path: Path) -> Non
 
 def test_nothing_that_focuses_is_refused() -> None:
     """A camera alone: nothing here moves at all, and what is asked for is said."""
-    roles = Roles(spec.load(CAM_TEST))
+    roles = roles_of(spec.load(CAM_TEST))
     assert roles.focuses("sim_cam") == []
     with pytest.raises(ValueError, match="Nothing here is a focus of sim_cam"):
         roles.focus("sim_cam")
@@ -238,7 +241,7 @@ def test_set_goes_by_a_value_when_it_is_relative(values: Values) -> None:
 
 def test_lit_power_remembers_the_last_power_that_was_not_zero(values: Values) -> None:
     """What a switch comes on at: as it was, however often it was turned off."""
-    laser = lambda: values.source_state.sources["laser_488"]  # noqa: E731
+    laser = lambda: values.source_state.sources["laser_488"]
     assert (laser().power, laser().lit_power, laser().on) == (20.0, 20.0, True)
 
     values.set({"laser_488.power": 35.0})
@@ -277,7 +280,7 @@ def test_a_source_with_nothing_to_tune_it_is_at_its_maximum(tmp_path: Path) -> N
 
 def test_a_change_reaches_what_the_optics_publish(microscope: Microscope, values: Values) -> None:
     """Without anyone asking: another objective is another pixel, more power more counts."""
-    found = lambda: microscope.optics_state.detectors["camera"]  # noqa: E731
+    found = lambda: microscope.optics_state.detectors["camera"]
     pixel = found().pixel_um
     values.set({"objective.slot": 2})
     assert found().pixel_um == pytest.approx(pixel / 2.0, rel=0.05)
@@ -378,12 +381,11 @@ def test_a_driver_of_someone_elses_needs_no_board(tmp_path: Path) -> None:
     data.pop("ui", None)
     data["cubes"]["stage"]["moves"]["z"]["actuator"] = "focus-drive"
     wired_only(data, {"focus-drive": {"driver": "someone.else", "gear": 3}})
-    data["settings"]["simulate"] = "unwired"
     folder = tmp_path / "instrument"
     shutil.copytree(FAKE, folder)
     (folder / "microscope.yml").write_text(yaml.safe_dump(data))
 
-    microscope = build_microscope(run_settings(tmp_path, simulate="unwired"), spec.load(folder))
+    microscope = build_microscope(run_settings(tmp_path), spec.load(folder), "unwired")
     assert built == {"variable": "stage.z", "options": {"gear": 3}}
     assert microscope.values is not None
     assert isinstance(microscope.values.drivers["stage.z"], Elsewhere)
@@ -400,7 +402,7 @@ def test_a_driver_that_needs_a_board_says_so(tmp_path: Path) -> None:
     (folder / "microscope.yml").write_text(yaml.safe_dump(data))
 
     with pytest.raises(spec.SpecError, match="needs a board"):
-        build_microscope(run_settings(tmp_path, simulate="unwired"), spec.load(folder))
+        build_microscope(run_settings(tmp_path), spec.load(folder), "unwired")
 
 
 def test_what_is_finely_stepped_still_counts_for_a_calibration(tmp_path: Path) -> None:

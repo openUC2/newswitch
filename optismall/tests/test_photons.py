@@ -2,19 +2,22 @@
 
 import copy
 import math
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 import pytest
 import yaml
+from newswitch.instrument import spec
+from newswitch.settings import BACKEND_DIR
 
-from newswitch.instrument import spec, tracing
-from newswitch.instrument.compiler import compile_instrument
-from newswitch.simulation import light
-from newswitch.simulation.simulator import SimulatedMicroscope
+from optismall import tracing
+from optismall.compiler import compile_instrument
+from optismall.twin import light
+from optismall.twin.simulator import SimulatedMicroscope
 
-INSTRUMENTS = Path(__file__).parent.parent / "instruments"
+INSTRUMENTS = BACKEND_DIR / "instruments"
 BASE = yaml.safe_load((INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text())
 
 

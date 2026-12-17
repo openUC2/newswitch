@@ -21,13 +21,14 @@ from typing import Any, Literal
 
 import numpy as np
 import yaml
+from newswitch.instrument.hardware import STRICT
+from newswitch.instrument.naming import apart
+from newswitch.instrument.predict import Channel
+from newswitch.instrument.spec import Fraction, Instrument, Nanometres, Scanner, Sensor, Source
 from pydantic import TypeAdapter
 from pydantic.dataclasses import dataclass
 
-from newswitch.instrument.hardware import STRICT
-from newswitch.instrument.predict import Channel
-from newswitch.instrument.spec import Fraction, Instrument, Nanometres, Scanner, Sensor, Source
-from newswitch.instrument.tracing import transmission
+from optismall.tracing import transmission
 
 NAMES = Path(__file__).parent / "channel_names.yml"
 
@@ -273,6 +274,18 @@ def description_of(facts: PathFacts, naming: Naming) -> str:
     return _tidy(naming.describe.format_map(_fields(facts, naming)))
 
 
+def named(
+    instrument: Instrument,
+    channel: Channel,
+    state: Mapping[str, Any],
+    naming: Naming | None = None,
+) -> tuple[str, str]:
+    """`channel`'s name and description, from what its light path does under `state`."""
+    rules = naming or library_naming()
+    facts = path_facts(instrument, channel, state, rules)
+    return name_of(facts, rules), description_of(facts, rules)
+
+
 def channel_names(
     instrument: Instrument,
     channels: Sequence[Channel],
@@ -281,22 +294,11 @@ def channel_names(
     naming: Naming | None = None,
 ) -> list[tuple[str, str]]:
     """Each channel's name and description; names that would be alike made apart by what
-    `naming.apart_by` says, in its order, until they differ."""
+    `naming.apart_by` says, in its order, until they differ (as a run does: `naming.apart`)."""
     rules = naming or library_naming()
-    facts = [path_facts(instrument, channel, state, rules) for channel in channels]
-    names = [name_of(found, rules) for found in facts]
-    for part in rules.apart_by:
-        alike = {name for name in names if names.count(name) > 1}
-        if not alike:
-            break
-        for index, channel in enumerate(channels):
-            if names[index] not in alike:
-                continue
-            extra = (
-                " · ".join(swap_label(name, slot) for name, slot in channel.swaps.items())
-                if part == "swaps"
-                else getattr(channel, part)
-            )
-            if extra:
-                names[index] = f"{names[index]} · {extra}"
-    return [(name, description_of(found, rules)) for name, found in zip(names, facts)]
+    return apart(
+        [named(instrument, channel, state, rules) for channel in channels],
+        channels,
+        rules.apart_by,
+        swap_label,
+    )

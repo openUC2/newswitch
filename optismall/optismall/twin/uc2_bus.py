@@ -8,9 +8,9 @@ typed events a real transport would.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, Any
 
 from newswitch.drivers.uc2.event_broker import UC2EventBroker
 from newswitch.drivers.uc2.firmware import wanting
@@ -61,8 +61,8 @@ class VirtualUC2BusConfig:
     laser_channels: int = 3
     galvo_range: int = 4095  # 12-bit DAC
     objective_slots: int = 2
-    fake_nodes: Optional[list[int]] = None  # None -> [11, 12, 13, 20, 21]
-    node_kinds: Optional[dict[int, str]] = None
+    fake_nodes: list[int] | None = None  # None -> [11, 12, 13, 20, 21]
+    node_kinds: dict[int, str] | None = None
     """What each node is (a board's node map); None: uc2canopen's defaults."""
     homing: dict[str, dict[str, int]] = field(default_factory=dict)
     """How each axis homes, as a real board's ``homing``: here only its ``release`` (steps backed
@@ -74,13 +74,11 @@ class VirtualUC2BusConfig:
     """Whether the board is on a port (the serial master); a CAN bus has none."""
 
     @classmethod
-    def from_board(cls, options: Mapping[str, Any], transport: str) -> "VirtualUC2BusConfig":
+    def from_board(cls, options: Mapping[str, Any], transport: str) -> VirtualUC2BusConfig:
         """The virtual twin of a board, from the options it is built with (`bus_options`): its node
         map, how its axes home and how many steps they take, whether it may move. What only the
         link needs (channel, bitrate, port) means nothing here."""
-        kinds = {
-            int(options[name]): kind for name, kind in _NODE_FIELDS.items() if name in options
-        }
+        kinds = {int(options[name]): kind for name, kind in _NODE_FIELDS.items() if name in options}
         steps = {
             axis: float(options[key])
             for axis, key in (
@@ -112,8 +110,8 @@ class VirtualUC2Bus:
     def __init__(
         self,
         state: UC2State,
-        config: Optional[VirtualUC2BusConfig] = None,
-        firmware: Optional[Firmware] = None,
+        config: VirtualUC2BusConfig | None = None,
+        firmware: Firmware | None = None,
     ) -> None:
         """Initialize the simulator with shared bus state, and what its description says it runs."""
         self.state = state
@@ -142,7 +140,7 @@ class VirtualUC2Bus:
             )
             for can_id in ids
         }
-        self.flashed: list[Optional[int]] = []
+        self.flashed: list[int | None] = []
         """What was flashed, in order: None for the board, else the node id."""
         self._broker = UC2EventBroker()
         self._positions: dict[str, float] = {axis: 0.0 for axis in STAGE_AXES}
@@ -169,8 +167,8 @@ class VirtualUC2Bus:
         axis: str,
         target: float,
         is_absolute: bool = False,
-        speed: Optional[float] = None,
-        acceleration: Optional[float] = None,
+        speed: float | None = None,
+        acceleration: float | None = None,
     ) -> float:
         """Simulate a constant-velocity move, emitting telemetry and MotionDone."""
         self._may_move("amove_axis")
@@ -240,7 +238,7 @@ class VirtualUC2Bus:
         self.state.nodes_online = sorted(self._nodes)
         return [wanting(self._nodes[can_id], self.firmware) for can_id in sorted(self._nodes)]
 
-    async def aidentify(self) -> Optional[UC2Node]:
+    async def aidentify(self) -> UC2Node | None:
         """The simulated master on the port; none on a CAN bus, which has no board on a port."""
         if not self.has_port_board:
             return None
@@ -248,11 +246,11 @@ class VirtualUC2Bus:
 
     # -- firmware ------------------------------------------------------------------
 
-    def _flashed(self, node: UC2Node, image: "FirmwareImage") -> UC2Node:
+    def _flashed(self, node: UC2Node, image: FirmwareImage) -> UC2Node:
         name = image.path.name.replace("_merged.bin", ".bin")
         return replace(node, image=name, firmware=image.version or "virtual")
 
-    async def aflash_board(self, image: "FirmwareImage", report: "Report") -> None:
+    async def aflash_board(self, image: FirmwareImage, report: Report) -> None:
         """Pretend to write the board: it then runs the image."""
         for percent in (0, 50, 100):
             report(f"writing {image.path.name}", percent)
@@ -260,7 +258,7 @@ class VirtualUC2Bus:
         self._board = self._flashed(self._board, image)
         self.flashed.append(None)
 
-    async def aflash_node(self, can_id: int, image: "FirmwareImage", report: "Report") -> None:
+    async def aflash_node(self, can_id: int, image: FirmwareImage, report: Report) -> None:
         """Pretend to send a node its image: it then runs it."""
         if can_id not in self._nodes:
             raise RuntimeError(f"node {can_id} is not on the bus")
@@ -286,7 +284,7 @@ class VirtualUC2Bus:
 
     # -- illumination ---------------------------------------------------------------
 
-    async def aset_laser(self, channel: int, value: int, node: Optional[int] = None) -> None:
+    async def aset_laser(self, channel: int, value: int, node: int | None = None) -> None:
         """Store the simulated laser PWM value, of its node's channel."""
         self._lasers[(node, channel)] = value
 

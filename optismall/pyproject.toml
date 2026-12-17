@@ -1,0 +1,41 @@
+[project]
+name = "optismall"
+version = "0.1.0"
+description = "newswitch's optics and digital twin: traces a description (optiland) into predictions.yml, and pretends to be the microscope"
+readme = "README.md"
+requires-python = ">=3.11, <3.13"
+license = "GPL-3.0-or-later"
+dependencies = [
+    # the description format, the protocols and the composition root it hands its parts to
+    "newswitch",
+    "numpy>=2.4.1",
+    "optiland>=0.6.3,<0.7",
+    "pillow>=12.1.0",
+    "pyyaml>=6",
+    "scipy>=1.17.0",
+]
+
+[project.scripts]
+optismall = "optismall.__main__:main"
+
+[tool.uv.sources]
+newswitch = { path = "../backend", editable = true }
+
+[tool.hatch.build.targets.wheel]
+include = ["optismall"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+# The backend's tests' helpers (tests.conftest) and its entry files (app, main_fastapi) are
+# importable from here: run it from backend/ (`just test-optismall`).
+pythonpath = ["../backend"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["ANN", "D1", "F401", "T20"]

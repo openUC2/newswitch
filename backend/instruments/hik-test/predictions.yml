@@ -1,0 +1,43 @@
+# What the optics of hik-test do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
+# description, and commit both.
+spec: newswitch/predictions/v0
+design: f3923528e1ecffc7a696a82c1fe9a6852c6a86d6a5532ad0729ac0badf790588
+generator: optismall 0.1.0
+states:
+  ? ''
+  : hik_cam:
+      imaging:
+        magnification: -1.0
+        reflections: 0
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 4.09185918415e-13
+        spot_corner_um: 1.46742230797e-12
+        numerical_aperture: 0.1
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 4.09185918415e-13
+        blur_um_per_um: 0.0752039539379
+        blur_um_per_um_nearer: 0.0752039539379
+      depth_of_field_um: 55.0
+      reach: {}
+      coupling: {}
+influences:
+  hik_cam:
+  - hik_cam.binning
+roles:
+  hik_cam@sample:
+    hik_cam.frame_rate: []
+    hik_cam.exposure: []
+    hik_cam.gain: []
+    hik_cam.binning:
+    - pixels
+apart_by:
+- detector
+- sample
+- swaps
+- source

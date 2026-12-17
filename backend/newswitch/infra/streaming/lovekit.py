@@ -39,8 +39,8 @@ from lovekit.api.schema import Stream
 from lovekit.lovekit import Lovekit
 
 from newswitch.drivers.stretch import STRETCH_PERCENTILES, STRETCH_SAMPLE, stretch_range
+from newswitch.infra.streaming.test_pattern import timestamp_rgba
 from newswitch.protocols.frame_sink import FrameSink, RgbaFrame
-from newswitch.simulation.test_pattern import timestamp_rgba
 from newswitch.states.space import SpaceState
 
 logger = logging.getLogger(__name__)
@@ -139,7 +139,9 @@ class PlacementStep:
     """One row per output axis: a coefficient per input axis, then the offset."""
 
 
-def placement_steps(to_sample: Sequence[Sequence[float]], scale: tuple[float, float]) -> list[PlacementStep]:
+def placement_steps(
+    to_sample: Sequence[Sequence[float]], scale: tuple[float, float]
+) -> list[PlacementStep]:
     """Where a streamed frame's pixels are on the sample: one AFFINE step from its pixel axes
     (`PIXEL_FORMAT`: y, then x) onto the sample's x, y and z, in micrometres.
 
@@ -190,7 +192,7 @@ class LovekitSink:
 
         Args:
             test_pattern: Each stream sends the time it sends instead of its camera's frames
-                (`newswitch.simulation.test_pattern`): to test the network, not the camera.
+                (`newswitch.infra.streaming.test_pattern`): to test the network, not the camera.
         """
         self.cameras = list(cameras)
         self.test_pattern = test_pattern

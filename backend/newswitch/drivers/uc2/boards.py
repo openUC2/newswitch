@@ -1,7 +1,7 @@
 """The UC2 boards of a microscope, by name: always there, empty on a microscope without one.
 
 Each board is a bus (`newswitch.protocols.uc2.UC2BusManager`): CANopen or REST on real hardware, or
-the virtual bus (`newswitch.simulation.uc2_bus`) when the run simulates it; which one is the
+a twin's virtual bus (optismall's ``twin.uc2_bus``) when one is handed in; which one is the
 composition root's to say (`newswitch.microscope.parts.build_uc2_boards`). An action about a board
 itself (what is on its bus, its firmware, its galvo) names the board, chosen from those
 `UC2State.boards` lists; what a board moves or lights is a variable, driven through `Values`.

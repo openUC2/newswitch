@@ -30,7 +30,6 @@ from newswitch.logging_setup import console, setup_logging
 from newswitch.models.uc2 import UC2Node
 from newswitch.protocols.uc2 import UC2BusManager
 from newswitch.settings import CONFIG_ENV_VAR
-from newswitch.simulation.uc2_bus import VirtualUC2Bus
 from newswitch.states.uc2 import UC2State
 
 #: What this tool reports: to stdout, and into the log file.
@@ -60,11 +59,8 @@ def _bus_of(args: argparse.Namespace) -> UC2BusManager:
         instrument = load_devices(settings)
         if instrument is not None and instrument.hardware.board is not None:
             board = instrument.hardware.board
-            if args.simulate:
-                return VirtualUC2Bus(state, firmware=board.firmware)
             if args.transport in (None, board.transport):
-                real = settings.model_copy(update={"simulate": "nothing"})
-                bus = build_uc2_bus(real, instrument, state)
+                bus = build_uc2_bus(instrument, state)
                 if args.port:
                     if isinstance(bus, UC2RestBus):
                         bus.config.serialport = args.port
@@ -74,8 +70,6 @@ def _bus_of(args: argparse.Namespace) -> UC2BusManager:
                     bus.config.baudrate = args.baudrate
                 return bus
             firmware = board.firmware
-    if args.simulate:
-        return VirtualUC2Bus(state, firmware=firmware)
     if (args.transport or "rest") == "rest":
         config = UC2RestBusConfig(serialport=args.port, baudrate=args.baudrate or 921600)
         return UC2RestBus(state, config, firmware=firmware)
@@ -246,7 +240,6 @@ def main(argv: list[str] | None = None) -> None:
         "--dry-run", action="store_true", help="say what would be flashed, and stop"
     )
     parser.add_argument("--yes", action="store_true", help="do not ask before flashing")
-    parser.add_argument("--simulate", action="store_true", help="a simulated bus (no hardware)")
     parser.add_argument(
         "-v",
         "--verbose",

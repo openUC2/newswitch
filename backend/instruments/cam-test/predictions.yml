@@ -1,0 +1,43 @@
+# What the optics of cam-test do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
+# description, and commit both.
+spec: newswitch/predictions/v0
+design: 0b50d72934bca3d36d5f523b9796e840b2febb43d5a2c303c81e711c379839de
+generator: optismall 0.1.0
+states:
+  ? ''
+  : sim_cam:
+      imaging:
+        magnification: -1.0
+        reflections: 0
+        distortion_percent: 0.0
+        relative_illumination: 1.0
+        spot_center_um: 4.09185918415e-13
+        spot_corner_um: 6.38336606245e-13
+        numerical_aperture: 0.1
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 4.09185918415e-13
+        blur_um_per_um: 0.0752039539379
+        blur_um_per_um_nearer: 0.0752039539379
+      depth_of_field_um: 55.0
+      reach: {}
+      coupling: {}
+influences:
+  sim_cam:
+  - sim_cam.binning
+roles:
+  sim_cam@sample:
+    sim_cam.frame_rate: []
+    sim_cam.exposure: []
+    sim_cam.gain: []
+    sim_cam.binning:
+    - pixels
+apart_by:
+- detector
+- sample
+- swaps
+- source

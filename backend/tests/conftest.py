@@ -1,40 +1,46 @@
 """Pytest configuration and shared fixtures for newswitch tests.
 
 The microscope the tests run on is the complete reference microscope
-(`newswitch.reference.REFERENCE_INSTRUMENT`: every part), simulated, with every folder
+(`newswitch.reference.REFERENCE_INSTRUMENT`: every part), on its twin (optismall), with every folder
 under the test's ``tmp_path``:
 
 - `settings`: the settings of such a run;
-- `microscope`: its parts, built (`newswitch.microscope.parts.build_microscope`): managers and
-  states wired exactly as the app wires them, no hand-wiring;
+- `microscope`: its parts, built (`newswitch.microscope.parts.build_microscope`, with the twin's
+  parts: `optismall.twin.parts`): managers and states wired exactly as the app wires them, no
+  hand-wiring;
 - `registry_names`: what newswitch registers (states, actions), the same on every microscope;
 - `virtual_microscope_app`: the full FastAPI app, for tests that talk to the agent.
 """
 
 import asyncio
 import logging
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 import yaml
 from arkitekt_fastapi.testing import AsyncAgentTestClient, BufferedEvent
 from fastapi import FastAPI
+from optismall.predictions import predict
+from optismall.twin.parts import build_microscope, twin_parts
 
 from main_fastapi import create_app, create_fastapi_registry
 from newswitch import logging_setup, sys_config
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
+from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
-from newswitch.settings import Settings
+from newswitch.microscope.parts import Microscope, Parts
 from newswitch.models.acquisition import (
     AcquisitionChannel,
     AcquisitionPlan,
     AcquisitionPosition,
     AcquisitionStack,
 )
-from newswitch.microscope.parts import Microscope, build_microscope
 from newswitch.reference import REFERENCE_INSTRUMENT
+from newswitch.settings import Settings
 
 #: The smallest microscope: one simulated camera, nothing else. For tests that need a run of some
 #: instrument, and nothing of it in particular (auth, accounts, routes).
@@ -109,10 +115,9 @@ def wired_only(data: dict[str, Any], actuators: dict[str, Any], **hardware: Any)
 
 
 def run_settings(tmp_path: Path, **changes: Any) -> Settings:  # noqa: ANN401
-    """Simulated settings without an instrument, everything written under `tmp_path`."""
+    """Settings without an instrument, everything written under `tmp_path`."""
     return Settings(
         **{
-            "simulate": "everything",
             "db_path": str(tmp_path / "agent.db"),
             "image_dir": tmp_path / "images",
             "cache_dir": tmp_path / "cache",
@@ -125,14 +130,20 @@ def run_settings(tmp_path: Path, **changes: Any) -> Settings:  # noqa: ANN401
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    """Simulated settings on the reference microscope, everything written under `tmp_path`."""
+    """Settings on the reference microscope, everything written under `tmp_path`."""
     return run_settings(tmp_path, instrument=REFERENCE_INSTRUMENT)
 
 
 @pytest.fixture
 def microscope(settings: Settings) -> Microscope:
-    """The reference microscope's parts, built as the app builds them."""
+    """The reference microscope's parts, on its twin, built as the app builds them."""
     return build_microscope(settings, spec.load(REFERENCE_INSTRUMENT))
+
+
+def real(instrument: spec.Instrument) -> Parts:
+    """Nothing handed in but the predictions, traced now: `instrument` as a real run builds it,
+    whether or not predictions.yml lies beside it."""
+    return Parts(predictions=predict(instrument))
 
 
 def registry_names() -> tuple[set[str], set[str]]:
@@ -150,10 +161,21 @@ TERMINAL_EVENT_TYPES = {"COMPLETED", "FAILED", "CRITICAL", "CANCELLED"}
 
 @pytest.fixture
 def virtual_microscope_app(settings: Settings) -> FastAPI:
-    """The FastAPI app of the reference microscope (simulated, every action registered)."""
+    """The FastAPI app of the reference microscope (on its twin, every action registered)."""
     # Authentication is bypassed rather than satisfied: AsyncAgentTestClient hardcodes
     # its websocket init payload, so there is no seam to hand it a token through.
-    return create_app(settings, authenticator=AllowAllAuthenticator())
+    return twin_app(settings)
+
+
+def twin_app(
+    settings: Settings,
+    authenticator: Any = None,  # noqa: ANN401 - an Authenticator
+    mode: str = "everything",
+) -> FastAPI:
+    """The FastAPI app of `settings`' instrument, on its twin run as `mode` says; anyone is let
+    in, unless `authenticator` says otherwise."""
+    parts = twin_parts(spec.load(settings.instrument), mode)  # type: ignore[arg-type]
+    return create_app(settings, authenticator or AllowAllAuthenticator(), parts=parts)
 
 
 async def collect_until_completed(
@@ -197,3 +219,29 @@ def acquisition(
         name=name,
         **rest,
     )
+
+
+class RecordingBroadcaster(FrameBroadcaster):
+    """Frame broadcaster that keeps everything it is sent."""
+
+    def __init__(self) -> None:
+        """Start with nothing sent."""
+        super().__init__()
+        self.sent: list[tuple[str, np.ndarray]] = []
+
+    def broadcast_sync(self, detector: str, frame: np.ndarray) -> None:
+        """Keep the frame."""
+        self.sent.append((detector, frame))
+
+
+def wait_until(condition: Callable[[], bool], timeout: float = 5.0) -> None:
+    """Poll `condition` until it holds.
+
+    Raises:
+        TimeoutError: It did not hold within `timeout` seconds.
+    """
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            raise TimeoutError("condition not met in time")
+        time.sleep(0.005)

@@ -1,0 +1,77 @@
+# What the optics of light-sheet do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, never edited: run `just predict` at the repository's root after changing the
+# description, and commit both.
+spec: newswitch/predictions/v0
+design: 1a32260aced18c9ed661320142ce779695fe2db1d3d442e9ab44d0cd09c6b30d
+generator: optismall 0.1.0
+states:
+  ? ''
+  : camera:
+      imaging:
+        magnification: -10.0
+        reflections: 0
+        distortion_percent: 2.22044604925e-14
+        relative_illumination: 1.0
+        spot_center_um: 3.6158699276e-12
+        spot_corner_um: 3.78483189703e-12
+        numerical_aperture: 0.025
+        shift_x_um: 0.0
+        shift_y_um: 0.0
+        focus_um: 0.0
+      moves: {}
+      focus:
+        in_focus_um: 3.6158699276e-12
+        blur_um_per_um: 1.93202455833
+        blur_um_per_um_nearer: 1.93202455833
+      depth_of_field_um: 8.4
+      reach:
+        laser_488:
+          kind: emitted
+          band_nm: 525.072383583
+          dyes:
+          - GFP
+          excitation:
+          - - 460.0
+            - 505.0
+          emission:
+          - - 495.0
+            - 560.0
+          name: Light-sheet GFP · 488/525
+          description: laser_488 488 nm · orthogonal · 500–550 nm · camera · stage
+      coupling:
+        laser_488:
+          electrons_per_mw_ms: 19597639753.5
+          band_mean_nm: 525.072383583
+          direct_share: 0.0
+          sheet:
+            waist_um: 7.76676122288
+            rayleigh_um: 388.338061144
+            along: x
+          field_um: 500.0
+influences:
+  camera:
+  - camera.binning
+roles:
+  camera@stage:
+    laser_488.power:
+    - light
+    sheet_lens.z:
+    - blur
+    stage.x:
+    - position
+    stage.y:
+    - position
+    stage.z: []
+    camera.frame_rate: []
+    camera.exposure:
+    - light
+    camera.gain:
+    - light
+    camera.binning:
+    - blur
+    - pixels
+apart_by:
+- detector
+- sample
+- swaps
+- source

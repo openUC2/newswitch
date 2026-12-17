@@ -7,9 +7,8 @@ import pytest
 from arkitekt_fastapi.testing import AsyncAgentTestClient
 from fastapi import FastAPI
 
-from main_fastapi import create_app
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
-from tests.conftest import collect_until_completed, run_settings
+from tests.conftest import collect_until_completed, run_settings, twin_app
 
 FAKE = Path(__file__).parent.parent / "instruments" / "fake-microscope"
 
@@ -135,7 +134,7 @@ async def test_update_firmware_flashes_what_the_description_names(
         )
 
     monkeypatch.setattr(firmware, "fetch", fetch)
-    app = create_app(run_settings(tmp_path, instrument=FAKE), AllowAllAuthenticator())
+    app = twin_app(run_settings(tmp_path, instrument=FAKE), AllowAllAuthenticator())
     async with AsyncAgentTestClient(app) as client:
         result = await client.assign("update_firmware", {"board": "uc2", "nodes": [11]})
         events = await collect_until_completed(client, result.task_id, timeout=20.0)

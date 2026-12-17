@@ -67,7 +67,6 @@ hardware:
     stg-q: {driver: uc2.stepper, board: uc2, axis: A, steps_per_um: 3.2}
 
 settings:
-  simulate: everything
   db_path: arkitekt_agent.db
   image_dir: /tmp/newswitch/images
   cache_dir: /tmp/newswitch/cache

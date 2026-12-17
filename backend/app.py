@@ -33,7 +33,6 @@ handle points nowhere there. Serving them through arkitekt is open.
 Needs the extra ``agent`` (``uv sync --extra agent``).
 """
 
-import os
 import sys
 from typing import Tuple
 
@@ -60,7 +59,7 @@ from newswitch.microscope.registry import DESCRIPTION, IDENTIFIER, VERSION
 from newswitch.microscope.run import Run
 from newswitch.protocols.dataset_store import DatasetStore
 from newswitch.protocols.frame_sink import FrameSink
-from newswitch.settings import BACKEND_DIR, SIMULATE_ENV_VAR, load_settings
+from newswitch.settings import BACKEND_DIR, load_settings
 
 
 def cameras_of(instrument: Instrument) -> list[CameraStream]:
@@ -72,7 +71,7 @@ def cameras_of(instrument: Instrument) -> list[CameraStream]:
 async def provide_lovekit_sink(current: Run) -> Tuple[FrameSink, CameraStreams]:
     """Startup: the detectors stream to a lovekit sink, one stream per detector (none, without
     detectors: the publisher then has nothing to publish)."""
-    # with `simulate: debug` the network is tested, not the cameras
+    # with a test pattern the network is tested, not the cameras (`just debug-stream`)
     sink = LovekitSink(cameras_of(current.instrument), test_pattern=current.settings.test_pattern)
     return sink, CameraStreams()
 
@@ -85,13 +84,16 @@ async def provide_dataset_store(current: Run, client: Mikro) -> tuple[DatasetSto
 
 
 def load_run() -> Run:
-    """The app context: the run of the description ``NEWSWITCH_CONFIG`` names, in the mode
-    ``NEWSWITCH_SIMULATE`` names, if any (``arkitekt run ... --context app:load_run``).
+    """The app context: the run of the description ``NEWSWITCH_CONFIG`` names, on what its
+    ``hardware`` section wires (``arkitekt run ... --context app:load_run``). Its digital twin is
+    run by optismall instead (``just simulate``), which hands its parts to `main`.
 
     Raises:
         SpecError: None is named, or what is named is no valid description.
     """
-    return Run.of(load_settings(simulate=os.environ.get(SIMULATE_ENV_VAR))) #TODO: make this more functional, i want a load_run that takes a path and returns a run,
+    return Run.of(
+        load_settings()
+    )  # TODO: make this more functional, i want a load_run that takes a path and returns a run,
 
 
 #: newswitch, as arkitekt finds it (``arkitekt ... app``, ``$ARKITEKT_APP``). Global, and declared
@@ -119,8 +121,8 @@ app.register_background(follow_stage)
 declare_agent_ui(app)
 
 
-def main() -> None:
-    """Run `app` on the microscope ``NEWSWITCH_CONFIG`` names, until stopped.
+def main(current: Run | None = None) -> None:
+    """Run `app` on `current` (default: the microscope ``NEWSWITCH_CONFIG`` names), until stopped.
 
     ``--force`` takes over a connection the server still holds for this agent (one that was not
     closed, say, and has not timed out yet); without it such a start is refused.
@@ -128,7 +130,7 @@ def main() -> None:
     # As sys_config.yaml says: what newswitch says at INFO (the firmware check, how the camera
     # streams keep up) is in the log file; on the terminal with log_to_terminal: info.
     setup_logging()
-    current = load_run()
+    current = current if current is not None else load_run()
     # Where it stands and where its holders go (arkitekt's slots) are this microscope's.
     declare_placement(app, current.instrument)
     run(app, context=current, force="--force" in sys.argv[1:])

@@ -10,12 +10,13 @@ from typing import Any
 
 import pytest
 import yaml
-
 from newswitch.instrument import spec
-from newswitch.instrument.compiler import compile_instrument
-from newswitch.instrument.naming import NAMES, channel_names, naming_from
+from newswitch.settings import BACKEND_DIR
 
-INSTRUMENTS = Path(__file__).parents[1] / "instruments"
+from optismall.compiler import compile_instrument
+from optismall.naming import NAMES, channel_names, naming_from
+
+INSTRUMENTS = BACKEND_DIR / "instruments"
 
 
 def names(instrument_name: str, naming: Any = None, **state: Any) -> dict[tuple, str]:  # noqa: ANN401
