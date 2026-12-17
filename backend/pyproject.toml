@@ -18,10 +18,10 @@ dependencies = [
     "pint>=0.25.2",
     "pydantic>=2.11.4",
     "pyserial-asyncio>=0.6",
-    "arkitekt==19.8.0",
+    "arkitekt==19.9.0",
     "arkitekt-fastapi==4.2.0",
-    "arkitekt-runtime==11.3.1",
-    "arkitekt-spec==14.9.1",
+    "arkitekt-runtime==11.4.0",
+    "arkitekt-spec==14.10.0",
     "koil>=3.4.1",
     "pyyaml>=6",
     "scipy>=1.17.0",
@@ -59,15 +59,15 @@ uc2 = [
 # server through rekuest, the cameras streamed through lovekit (newswitch.infra.streaming), its images
 # and their metadata in the mikro that server provides.
 agent = [
-    "arkitekt[rekuest,lovekit]==19.8.0",
+    "arkitekt[rekuest,lovekit]==19.9.0",
     # 7: Lovekit is a client an app names (App(clients=[Lovekit])).
     "lovekit>=7.1",
-    "mikro==16.1.0",
+    "mikro==16.2.0",
 ]
 # Talking to a mikro in FastAPI mode (`newswitch.infra.mikro.connection`), where nothing
 # provides one: where it is comes from MIKRO_URL and friends.
 mikro = [
-    "mikro==16.1.0",
+    "mikro==16.2.0",
 ]
 camera = [
     "uc2-cam-py @ git+https://github.com/openUC2/UC2_cam_py.git@ad5cf47a0bf6fedc4f9d71fdbe9a58d0faa70167 ; sys_platform == 'linux' and python_version >= '3.12'",
