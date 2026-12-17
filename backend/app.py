@@ -16,7 +16,10 @@ and it lists nothing.
 
 Beside the microscope, `app` declares what is particular to the agent: a `LovekitSink` as the
 detectors' `FrameSink`, published as one lovekit stream per detector, the mikro the server provides
-as the `DatasetStore`, and the agent's bloks (`AGENT_BLOKS`, in Orkestrator's catalog). `__main__`
+as the `DatasetStore`, and the agent's bloks (`AGENT_BLOKS`, in Orkestrator's catalog). Where the
+microscope stands and where its holders go (arkitekt's footprint and slots) are its description's,
+declared by `main` once it is loaded (`newswitch.infra.placement`): ``arkitekt run ... --context``
+starts it without them. `__main__`
 logs in to the arkitekt server (fakts: ``--url`` or ``$FAKTS_URL``, else the public deployment)
 and provides it until stopped.
 
@@ -39,6 +42,7 @@ from lovekit import Lovekit
 from mikro import Mikro
 
 from newswitch.infra.mikro.store import MikroDatasetStore
+from newswitch.infra.placement import declare_placement
 from newswitch.infra.stage_view import StageView, follow_stage
 from newswitch.infra.streaming.lovekit import (
     CameraStream,
@@ -124,7 +128,10 @@ def main() -> None:
     # As sys_config.yaml says: what newswitch says at INFO (the firmware check, how the camera
     # streams keep up) is in the log file; on the terminal with log_to_terminal: info.
     setup_logging()
-    run(app, context=load_run(), force="--force" in sys.argv[1:])
+    current = load_run()
+    # Where it stands and where its holders go (arkitekt's slots) are this microscope's.
+    declare_placement(app, current.instrument)
+    run(app, context=current, force="--force" in sys.argv[1:])
 
 
 if __name__ == "__main__":

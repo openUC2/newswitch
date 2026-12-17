@@ -496,6 +496,45 @@ class Calibration:
 
 
 @dataclass(frozen=True, config=STRICT)
+class Box:
+    """A box as arkitekt measures things in a room: wide (x), tall (y, up), deep (z)."""
+
+    x: Annotated[Millimetres, Field(gt=0.0)]
+    y: Annotated[Millimetres, Field(gt=0.0)]
+    z: Annotated[Millimetres, Field(gt=0.0)]
+
+
+@dataclass(frozen=True, config=STRICT)
+class Point:
+    """Where something is in the instrument's frame: from the middle of the bottom of its
+    footprint (`Instrument.footprint`), x to the right, y up, z towards the front."""
+
+    x: Millimetres = 0.0
+    y: Millimetres = 0.0
+    z: Millimetres = 0.0
+
+
+@dataclass(frozen=True, config=STRICT)
+class HolderSlot:
+    """Where a person, or a robot, puts this sample's holder on the instrument: one of the
+    agent's slots in arkitekt (RFC-2), so that a workflow can say what is in it and bring it there.
+
+    Where it is is part of the design, a contract: fixed in the instrument's frame, it is where the
+    insert is with the stage at its load position (homed). What seats in it is what the sample's
+    `holders` are: each has its base (x by y) the slot's (x by z) within `tolerance`."""
+
+    at: Point
+    """Where a holder's base centre goes, in the instrument's frame."""
+    seat: Box
+    """What seats in it: its base x by z, no taller than y."""
+    turn: Degrees = 0.0
+    """How far it is turned about the up axis."""
+    tolerance: Annotated[Millimetres, Field(ge=0.0)] = 0.5
+    name: Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")] | None = None
+    """What arkitekt calls it: by default its sample's cube."""
+
+
+@dataclass(frozen=True, config=STRICT)
 class SampleHolder:
     """Where a sample is, and what can be on it, by name: `simulation` is the one that is.
 
@@ -515,6 +554,8 @@ class SampleHolder:
     mounted: str | None = None
     calibration: Calibration | None = None
     """How the mount of one of its holders is measured (`calibrate_mount`)."""
+    slot: HolderSlot | None = None
+    """Where its holders are put on the instrument, as arkitekt places things."""
 
     def mark_on_holder(self) -> tuple[float, float]:
         """Where the calibration's mark is on its holder, in millimetres from the holder's origin,
@@ -543,6 +584,22 @@ class SampleHolder:
             )
         if self.holders and self.mounted is None:
             raise ValueError("with holders, one is mounted to start with (mounted:)")
+        return self
+
+    @model_validator(mode="after")
+    def _its_holders_seat_in_its_slot(self) -> Self:
+        slot = self.slot
+        if slot is None:
+            return self
+        problems = [
+            f"{name} ({mounted.holder.extent.x:g} x {mounted.holder.extent.y:g} mm) does not seat "
+            f"in the slot ({slot.seat.x:g} x {slot.seat.z:g} mm, within {slot.tolerance:g} mm)"
+            for name, mounted in self.holders.items()
+            if abs(mounted.holder.extent.x - slot.seat.x) > slot.tolerance
+            or abs(mounted.holder.extent.y - slot.seat.z) > slot.tolerance
+        ]
+        if problems:
+            raise ValueError("slot: " + "; ".join(problems))
         return self
 
     @model_validator(mode="after")
@@ -1150,6 +1207,9 @@ class Instrument:
     drives: tuple[Drive, ...] = ()
     ui: UiConfig | None = None  # what the frontend shows
     hardware: Hardware = field(default_factory=Hardware)
+    footprint: Box | None = None
+    """The box the instrument takes in a room, its origin the middle of its bottom: where its
+    samples' slots are (`HolderSlot.at`) is from there. arkitekt places an agent with slots by it."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1163,6 +1223,32 @@ class Instrument:
                 for name, cube in data["cubes"].items()
             },
         }
+
+    @model_validator(mode="after")
+    def _its_slots_can_be_placed(self) -> Self:
+        named: dict[str, list[str]] = {}
+        for sample in self.samples():
+            slot = self.sample_holder(sample).slot
+            if slot is not None:
+                named.setdefault(slot.name or sample, []).append(sample)
+        if named and self.footprint is None:
+            raise ValueError(
+                "a sample has a slot, and arkitekt places an agent with slots by the box it "
+                "takes: state its footprint ({x, y, z})"
+            )
+        twice = {name: samples for name, samples in named.items() if len(samples) > 1}
+        if twice:
+            raise ValueError(f"slots named alike: {twice}")
+        return self
+
+    def slots(self) -> dict[str, tuple[str, HolderSlot]]:
+        """Where holders are put on it, by the name arkitekt knows each by: its sample, and it."""
+        found = {}
+        for sample in self.samples():
+            slot = self.sample_holder(sample).slot
+            if slot is not None:
+                found[slot.name or sample] = (sample, slot)
+        return found
 
     @model_validator(mode="after")
     def _agrees_with_itself(self) -> Self:
@@ -1270,11 +1356,16 @@ class Instrument:
     def design_hash(self) -> str:
         """What a calibration of this microscope is of: a digest of everything it is built as
         (its parts, light paths, wiring and hardware, with what its library entries say), and
-        not of how a run behaves (``settings``), its views (``ui``) or where its file lies. A
-        calibration stored under another digest is of another design."""
+        not of how a run behaves (``settings``), its views (``ui``), where its file lies or how
+        it is placed in a room (``footprint``, its samples' ``slot``). A calibration stored under
+        another digest is of another design."""
         data = _INSTRUMENT.dump_python(self, mode="json")
-        for key in ("settings", "ui", "folder"):
+        for key in ("settings", "ui", "folder", "footprint"):
             data.pop(key, None)
+        # Where it stands and where its holders are put on it are not what is calibrated.
+        for cube in data["cubes"].values():
+            if isinstance(cube.get("element"), dict):
+                cube["element"].pop("slot", None)
         text = json.dumps(data, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()
 

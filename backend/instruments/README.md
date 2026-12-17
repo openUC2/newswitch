@@ -109,6 +109,28 @@ the beads on what is mounted (in every well of a plate); `truth.yml` may say it 
     mounted: slide
 ```
 
+**Where its holder is put**: `slot` says where on the instrument a person, or a robot, puts the
+sample's holder, so that arkitekt can place things in it (RFC-2: an agent's slot, named after the
+sample's cube unless `name` says otherwise). `at` is where a holder's base centre goes with the stage
+at its load position, in the instrument's frame (from the middle of the bottom of its `footprint`,
+x to the right, y up, z towards the front), turned `turn` about the up axis; `seat` is what seats
+there (its base x by z, no taller than y): every one of the sample's `holders` must have that base
+within `tolerance`. An instrument with a slot states the box it takes, `footprint` (top level),
+which arkitekt places it in a room by. The agent declares both when it starts
+(`newswitch.infra.placement`). Neither is part of the design a calibration is of (`design_hash`).
+
+```yaml
+footprint: {x: 300 mm, y: 250 mm, z: 300 mm}
+...
+    holders:
+      slides: {holder: heidstar-4-slide, mount: {x: -0.059 mm, y: 1.486 mm}}
+    mounted: slides
+    slot:
+      at: {x: 0 mm, y: 120 mm, z: 0 mm}
+      seat: {x: 127.76 mm, y: 20 mm, z: 85.48 mm}   # an SBS-footprint insert
+      tolerance: 0.5 mm
+```
+
 **Probes**: a detector of no light is a probe, a cube of its own that says what it `measures`
 (a quantity and its unit), where it is, and how a simulated one reads (`model`). It is either `at`
 one point of a stage insert, in stage coordinates, so it moves with the stage and the sample (a

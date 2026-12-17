@@ -32,6 +32,10 @@
 spec: newswitch/instrument/v0
 name: johannes-frame
 
+# The box the frame takes on a bench (x wide, y tall, z deep), its origin the middle of its bottom:
+# arkitekt places the agent, and so its slot (stage.element.slot), by it. PLACEHOLDER: not measured.
+footprint: {x: 300 mm, y: 250 mm, z: 300 mm}
+
 cubes:
   laser:   # the laser satellite's first channel; its wavelength and power are placeholders
     element: {kind: source, emits: laser, spectrum: {center: 488 nm, width: 2 nm}, max_power: 50 mW}
@@ -71,6 +75,13 @@ cubes:
         # what calibrate_mount measures from now on is kept apart (the calibration store)
         slides: {holder: heidstar-4-slide, mount: {x: -0.059 mm, y: 1.486 mm}}
       mounted: slides
+      # Where a holder is put on the frame, as arkitekt places things (an agent's slot, named
+      # "stage" after this cube): an SBS-footprint insert, the stage at its load position (homed).
+      # PLACEHOLDER: `at` and the seat's height are not measured; state them from the frame's CAD.
+      slot:
+        at: {x: 0 mm, y: 120 mm, z: 0 mm}
+        seat: {x: 127.76 mm, y: 20 mm, z: 85.48 mm}
+        tolerance: 0.5 mm
       calibration:
         holder: slides
         at: slot:A1              # the leftmost slot

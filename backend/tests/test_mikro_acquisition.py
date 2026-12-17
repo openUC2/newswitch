@@ -71,9 +71,14 @@ query ($id: ID!) {
     anchors(pagination: {limit: 1000}) {
       coordinates
       channelLabel { label }
-      lightGraph { id }
       acquisitionWindow { start end }
-      microscope { state { stage { x y z } devices { label settings { name number } } } }
+      microscope {
+        state {
+          instrument
+          stage { x y z }
+          elements { element engaged settings { name number } }
+        }
+      }
     }
   }
 }
@@ -187,9 +192,13 @@ def test_every_channel_and_plane_has_its_anchor(mikro: Mikro, tmp_path: Path) ->
         coordinates_of(a)["c"]: a["channelLabel"]["label"] for a in anchors if a["channelLabel"]
     }
     assert labels == {0: "gfp camera_green"}
-    assert all(a["lightGraph"] for a in anchors if a["channelLabel"])
+    # a channel's light path: the instrument, what its light did not pass disengaged
+    for channel in (a for a in anchors if a["channelLabel"]):
+        state = channel["microscope"]["state"]
+        assert state["instrument"].startswith("sha256:")
+        assert any(e["engaged"] is False for e in state["elements"])
 
-    planes = [a for a in anchors if a["microscope"]]
+    planes = [a for a in anchors if a["microscope"] and a["microscope"]["state"]["stage"]]
     assert {tuple(sorted(coordinates_of(a).items())) for a in planes} == {
         (("c", 0), ("t", 0), ("z", z)) for z in range(2)
     }
@@ -451,14 +460,16 @@ def test_a_stack_the_camera_sweeps_reaches_the_server(mikro: Mikro, tmp_path: Pa
     assert tuple(dataset.shape) == (1, 1, 5, 512, 512)
     assert np.asarray(dataset.data).max() > 200
     anchored = [
-        anchor["microscope"]["state"] for anchor in anchors_of(made.id) if anchor["microscope"]
+        anchor["microscope"]["state"]
+        for anchor in anchors_of(made.id)
+        if anchor["microscope"] and anchor["microscope"]["state"]["stage"]
     ]
     sheet_z = sorted(
         float(setting["number"])
         for state in anchored
-        for device in state["devices"]
-        if device["label"] == "sheet_lens"
-        for setting in device["settings"]
+        for element in state["elements"]
+        if element["element"] == "sheet_lens"
+        for setting in element["settings"]
     )
     assert sheet_z == pytest.approx([-1.0, -0.5, 0.0, 0.5, 1.0])
     assert {Quantity(state["stage"]["z"]).to("um").magnitude for state in anchored} == {0.0}

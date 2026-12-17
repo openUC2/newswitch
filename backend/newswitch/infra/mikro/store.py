@@ -4,9 +4,12 @@
 dataset             one detector at one position, along its own axes, each typed:
                     ``(t, c, z, y, x)`` of a camera; ``(t, c, plane, z, y, x)`` of a
                     thermometer, one position along ``z, y, x``: mikro's SCALAR
-channel anchor      ``c``: its label, and the light path it was seen through (if light)
+channel anchor      ``c``: its label, and the light path it was seen through (if light): the
+                    instrument with what is not on that path disengaged
 plane anchor        ``t, c, z``: the microscope's state, and when it was taken
 registration edge   a BY_DIMENSION onto the sample's space, the record's parts as they are
+instrument          every element, alternatives included, stored once by its content
+                    (`instrument_graph`, ``ensureInstrument``); a state names it by its ref
 =================== =================================================================
 
 Importing this needs the extra ``mikro``.
@@ -23,12 +26,14 @@ from mikro.api import schema
 from mikro.api.schema import (
     AcquisitionWindowInput,
     AxisAnchorInput,
+    ChannelSpectrumInput,
     CoordinateAnchorInput,
-    DeviceStateInput,
     DimensionPartInput,
+    ElementGroupInput,
+    ElementStateInput,
+    InstrumentInput,
     LabelInput,
     LightEdgeInput,
-    LightpathGraphInput,
     OptikitStateInput,
     PartKind,
     PlacementValidity,
@@ -106,13 +111,36 @@ def mikro_parts(parts: tuple[DimensionPart, ...]) -> list[DimensionPartInput]:
     ]
 
 
-def _optical_element(instrument: Instrument, name: str, state: Mapping[str, Any]) -> Any:  # noqa: ANN401
-    """A cube as mikro's optical element of its kind."""
-    element = instrument.cubes[name].element_at(state)
-    common: dict[str, Any] = {"id": name, "label": name, "ports": in_out()}
+def element_id(cube: str, slot: int | None = None) -> str:
+    """A cube's element in mikro's instrument: the cube's name, ``<cube>:<slot>`` for each element
+    a swap can put in place."""
+    return cube if slot is None else f"{cube}:{slot}"
+
+
+def _alternatives(instrument: Instrument, cube: str) -> dict[str, Any]:
+    """Each element `cube` can have in place, by its id: one, or one per slot of its swap."""
+    found = instrument.cubes[cube]
+    for swap in found.swaps.values():  # a cube swaps by one swap (`Cube.element_at`)
+        return {element_id(cube, slot): element for slot, element in swap.slots.items()}
+    return {element_id(cube): found.element}
+
+
+def engaged_id(instrument: Instrument, cube: str, state: Mapping[str, Any]) -> str:
+    """The id of the element `cube` has in place under `state`."""
+    for swap in instrument.cubes[cube].swaps.values():
+        return element_id(cube, state[swap.name])
+    return element_id(cube)
+
+
+def _optical_element(id: str, label: str, element: Any) -> Any:  # noqa: ANN401
+    """An element of a cube as mikro's optical element of its kind: what it is by design. How
+    it is set (a laser's power, a pinhole's diameter) is a state's (`element_states`)."""
+    common: dict[str, Any] = {"id": id, "label": label, "ports": in_out()}
     match element:
         case spec.Source(emits="laser"):
             return schema.LaserElementInput(nominal_wavelength=f"{element.wavelength} nm", **common)
+        case spec.Source(emits="led"):  # an LED's state is its power, which a lamp has not
+            return schema.OtherSourceElementInput(**common)
         case spec.Source():
             return schema.LampElementInput(**common)
         case spec.SampleHolder():
@@ -122,7 +150,7 @@ def _optical_element(instrument: Instrument, name: str, state: Mapping[str, Any]
         case spec.PointDetector():
             return schema.DetectorElementInput(**common)
         case spec.Pinhole():
-            return schema.PinholeElementInput(diameter=f"{element.diameter} um", **common)
+            return schema.PinholeElementInput(**common)
         case spec.Scanner():  # mikro has no galvo: a scanner is a mirror that turns
             return schema.MirrorElementInput(**common)
         case spec.Filter():
@@ -136,26 +164,55 @@ def _optical_element(instrument: Instrument, name: str, state: Mapping[str, Any]
     return schema.OtherElementInput(**common)
 
 
-def light_graph(
-    instrument: Instrument, channel: AcquiredChannel, state: Mapping[str, Any]
-) -> LightpathGraphInput:
-    """The way light took to `channel`: its sources to the sample, the sample to its detector."""
-    edges = instrument.edges_to(channel.detector, state, channel.sources)
-    hops = list(dict.fromkeys((edge.source, edge.target) for edge in edges))
-    names = list(dict.fromkeys(name for hop in hops for name in hop))
-    return LightpathGraphInput(
-        elements=[_optical_element(instrument, name, state) for name in names],
-        edges=[
-            LightEdgeInput(
-                id=f"{index}",
-                source_element_id=source,
-                source_port_id="out",
-                target_element_id=target,
-                target_port_id="in",
-            )
-            for index, (source, target) in enumerate(hops)
-        ],
+def _label(cube: str, slot_id: str, element: Any) -> str:  # noqa: ANN401
+    """What an element is called: its cube's name, with the lens's name for a slot of a turret."""
+    name = getattr(element, "name", None)
+    if slot_id == cube:
+        return cube
+    return f"{cube} ({name})" if name else slot_id
+
+
+def instrument_graph(instrument: Instrument) -> InstrumentInput:
+    """The whole instrument as mikro stores it: every element of every cube, each one a swap
+    can put in place as an alternative in a group named by its cube, and every edge light can
+    take between them (between each alternative at either end), its id ``<from>-><to>``."""
+    elements = []
+    groups = []
+    for cube in instrument.cubes:
+        alternatives = _alternatives(instrument, cube)
+        elements += [
+            _optical_element(id, _label(cube, id, element), element)
+            for id, element in alternatives.items()
+        ]
+        if instrument.cubes[cube].swaps:
+            groups.append(ElementGroupInput(name=cube, elements=tuple(alternatives)))
+    hops = dict.fromkeys(
+        (edge.source, edge.target) for edge in (*instrument.illumination, *instrument.detection)
     )
+    edges = [
+        LightEdgeInput(
+            id=f"{source}->{target}",
+            source_element_id=source,
+            source_port_id="out",
+            target_element_id=target,
+            target_port_id="in",
+        )
+        for cube_from, cube_to in hops
+        for source in _alternatives(instrument, cube_from)
+        for target in _alternatives(instrument, cube_to)
+    ]
+    return InstrumentInput(elements=tuple(elements), edges=tuple(edges), groups=tuple(groups))
+
+
+def path_ids(instrument: Instrument, channel: AcquiredChannel, state: Mapping[str, Any]) -> set[str]:
+    """The elements light took to `channel` under `state`: its sources to the sample, the sample
+    to its detector."""
+    edges = instrument.edges_to(channel.detector, state, channel.sources)
+    return {
+        engaged_id(instrument, cube, state)
+        for edge in edges
+        for cube in (edge.source, edge.target)
+    }
 
 
 def _setting(name: str, value: Any) -> SettingInput:  # noqa: ANN401 - a variable's value
@@ -166,37 +223,112 @@ def _setting(name: str, value: Any) -> SettingInput:  # noqa: ANN401 - a variabl
     return SettingInput(name=name, text=str(value))
 
 
+#: What mikro reads of an element's state, by the kind it is stored as (`_optical_element`),
+#: and the newswitch variable (its short name) each is set from; every other variable is one of
+#: the element's settings.
+_SLOTS: dict[type, dict[str, str]] = {
+    schema.LaserElementInput: {"power": "power"},
+    schema.OtherSourceElementInput: {"power": "power"},
+    schema.CCDElementInput: {"exposure": "exposure", "gain": "gain", "binning": "binning"},
+    schema.DetectorElementInput: {"exposure": "exposure", "gain": "gain"},
+}
+
+
+def _slot_value(slot: str, value: Any, unit: str) -> Any:  # noqa: ANN401
+    """A variable's value as mikro's slot takes it: a quantity with its unit, or a number."""
+    if slot in ("power", "exposure"):
+        return f"{value} {unit}"
+    if slot == "binning":
+        return int(value)
+    return float(value)
+
+
+def element_states(
+    instrument: Instrument,
+    state: Mapping[str, Any],
+    sample: str | None = None,
+    path: set[str] | None = None,
+) -> list[ElementStateInput]:
+    """How every element was set under `state`: which alternative a swap had in place (engaged),
+    what its kind has a slot for, and its other variables as settings. `sample`'s stage is the
+    state's stage, not settings of its element. With `path`, what is not on it is disengaged:
+    the light path of one channel."""
+    states = []
+    for cube_name, cube in instrument.cubes.items():
+        in_place = engaged_id(instrument, cube_name, state)
+        for id, element in _alternatives(instrument, cube_name).items():
+            engaged: bool | None = None
+            if cube.swaps:
+                engaged = id == in_place
+            if path is not None:
+                engaged = engaged is not False and id in path
+            if id != in_place:  # an alternative not in place is set to nothing
+                states.append(ElementStateInput(element=id, engaged=engaged))
+                continue
+            slots = _SLOTS.get(type(_optical_element(id, id, element)), {})
+            values: dict[str, Any] = {}
+            settings = []
+            for short, variable in cube.variables.items():
+                if isinstance(variable, spec.Swap):
+                    continue
+                if cube_name == sample and short in "xyz":
+                    continue
+                value = state[variable.name]
+                if short in slots:
+                    values[slots[short]] = _slot_value(slots[short], value, variable.unit)
+                else:
+                    settings.append(_setting(short, value))
+            if isinstance(element, spec.Pinhole):
+                values["diameter"] = f"{element.diameter} um"
+            if engaged is None and not values and not settings:
+                continue
+            states.append(
+                ElementStateInput(element=id, engaged=engaged, settings=settings or None, **values)
+            )
+    return states
+
+
 def microscope_state(
-    instrument: Instrument, state: Mapping[str, Any], sample: str
+    instrument: Instrument, state: Mapping[str, Any], sample: str, ref: str
 ) -> OptikitStateInput:
-    """What every device was set to; `sample`'s stage as lengths, the rest (another sample's stage
-    too) as settings."""
-    holder = sample
-    moves = instrument.cubes[holder].moves
+    """What every element was set to, of the instrument stored as `ref`; `sample`'s stage as
+    lengths."""
+    moves = instrument.cubes[sample].moves
     stage = {short: f"{state[move.name]} um" for short, move in moves.items() if short in "xyz"}
-    devices = [
-        DeviceStateInput(
-            label=cube.name,
-            settings=[
-                _setting(short, state[variable.name]) for short, variable in cube.variables.items()
-            ],
-        )
-        for cube in instrument.cubes.values()
-        if cube.variables and cube.name != holder
-    ]
-    return OptikitStateInput(stage=StageStateInput(**stage), devices=devices)
+    return OptikitStateInput(
+        instrument=ref,
+        stage=StageStateInput(**stage),
+        elements=element_states(instrument, state, sample),
+    )
+
+
+def channel_state(
+    instrument: Instrument, channel: AcquiredChannel, state: Mapping[str, Any], ref: str
+) -> OptikitStateInput:
+    """The light path `channel` was seen through, of the instrument stored as `ref`: what is not
+    on it disengaged, and what excited it."""
+    sources = [instrument.cubes[name].element_at(state) for name in channel.sources]
+    excitation = next(
+        (f"{source.wavelength} nm" for source in sources if isinstance(source, spec.Source)), None
+    )
+    return OptikitStateInput(
+        instrument=ref,
+        elements=element_states(instrument, state, path=path_ids(instrument, channel, state)),
+        channel=ChannelSpectrumInput(excitation=excitation) if excitation else None,
+    )
 
 
 def anchors_of_channels(
-    instrument: Instrument, acquired: AcquiredRecord
+    instrument: Instrument, acquired: AcquiredRecord, ref: str
 ) -> list[CoordinateAnchorInput]:
-    """What each index of a record's ``c`` is: its label, and the light path if light reached it."""
+    """What each index of a record's ``c`` is: its label, and the light path if light reached it,
+    of the instrument stored as `ref`."""
     first_state = {plane.c: plane.state for plane in reversed(acquired.planes)}
     return [
         CoordinateAnchorInput(
             axis_anchors=[AxisAnchorInput(axis="c", value=index)],
             label=LabelInput(label=channel.label),
-            light_graph=light_graph(instrument, channel, first_state[index])
+            microscope=channel_state(instrument, channel, first_state[index], ref)
             if channel.light
             else None,
         )
@@ -205,7 +337,7 @@ def anchors_of_channels(
 
 
 def _anchor_of_plane(
-    instrument: Instrument, plane: AcquiredPlane, sample: str, stack: str = "z"
+    instrument: Instrument, plane: AcquiredPlane, sample: str, ref: str, stack: str = "z"
 ) -> CoordinateAnchorInput:
     return CoordinateAnchorInput(
         axis_anchors=[
@@ -213,7 +345,7 @@ def _anchor_of_plane(
             AxisAnchorInput(axis="c", value=plane.c),
             AxisAnchorInput(axis=stack, value=plane.z),
         ],
-        microscope=microscope_state(instrument, plane.state, sample),
+        microscope=microscope_state(instrument, plane.state, sample, ref),
         acquisition_window=AcquisitionWindowInput(start=plane.started, end=plane.ended),
     )
 
@@ -261,6 +393,7 @@ class MikroDatasetStore:
         self._shown: dict[str, _Shown] = {}
         self._histograms: Mapping[tuple[int, int], Any] = {}  # of the dataset being written
         self._budget: Any = None  # what every stream waits on together (`stream`)
+        self._ref: str | None = None  # the instrument, as mikro stored it (`ref`)
         """What a scene of each dataset published needs: where it is, its channels and contrast."""
 
     def show(self, name: str, datasets: list[AcquiredDataset]) -> list[str]:
@@ -336,6 +469,18 @@ class MikroDatasetStore:
                 order=order,
             )
             c += 1
+
+    def ref(self) -> str:
+        """The instrument's ref in mikro: stored by its content the first time it is asked for
+        (the same optics are the same instrument there, whoever stored them)."""
+        if self._ref is None:
+            graph = instrument_graph(self.instrument)
+            stored = self.client.ensure_instrument(
+                elements=graph.elements, edges=graph.edges, groups=graph.groups
+            )
+            self._ref = stored.ref
+            logger.info("instrument %s is %s in mikro", self.instrument.name, self._ref)
+        return self._ref
 
     def check(self) -> None:
         """A client is there: it connects with its first call, so a mikro that is down is only
@@ -466,13 +611,14 @@ class MikroDatasetStore:
         The sample's space is found again by its reference, so every record of one mounting lands
         in the same one, whatever detector took it.
         """
+        ref = self.ref()
         dataset = self._create_dataset(
             acquired,
             acquired.data,
             anchors=[
-                *anchors_of_channels(self.instrument, acquired),
+                *anchors_of_channels(self.instrument, acquired, ref),
                 *(
-                    _anchor_of_plane(self.instrument, plane, acquired.sample, acquired.stack)
+                    _anchor_of_plane(self.instrument, plane, acquired.sample, ref, acquired.stack)
                     for plane in acquired.planes
                 ),
             ],

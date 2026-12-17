@@ -10,7 +10,7 @@ import yaml
 from mikro import dataset_arrays
 from mikro.api import schema
 
-from newswitch.infra.mikro.store import _optical_element, dataset_axes
+from newswitch.infra.mikro.store import dataset_axes, instrument_graph
 from newswitch.instrument import spec
 from newswitch.microscope.parts import Microscope, build_microscope
 from newswitch.models.acquisition import AcquisitionChannel
@@ -165,11 +165,11 @@ def test_other_datasets_are_typed_by_their_own_axes(tmp_path: Path) -> None:
 
 
 def test_the_new_elements_are_mikros_elements(instrument: spec.Instrument) -> None:
-    """In the light graph of what was acquired."""
-    state = instrument.initial_state()
-    assert isinstance(_optical_element(instrument, "spad", state), schema.DetectorElementInput)
-    assert isinstance(_optical_element(instrument, "pinhole", state), schema.PinholeElementInput)
-    assert isinstance(_optical_element(instrument, "galvo", state), schema.MirrorElementInput)
+    """In the instrument mikro stores."""
+    elements = {element.id: element for element in instrument_graph(instrument).elements}
+    assert isinstance(elements["spad"], schema.DetectorElementInput)
+    assert isinstance(elements["pinhole"], schema.PinholeElementInput)
+    assert isinstance(elements["galvo"], schema.MirrorElementInput)
 
 
 def test_detectors_with_and_without_arrival_times_keep_records_of_their_own(

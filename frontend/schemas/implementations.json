@@ -39,6 +39,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -137,6 +140,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -242,6 +248,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -284,6 +293,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -371,6 +383,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -458,6 +473,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -527,6 +545,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -594,6 +615,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -663,6 +687,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -798,6 +825,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -857,6 +887,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -972,6 +1005,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -1052,6 +1088,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -1845,6 +1884,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -1906,6 +1948,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -1967,6 +2012,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -2036,6 +2084,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -2122,6 +2173,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -2283,6 +2337,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -2436,6 +2493,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -2582,6 +2642,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -3519,6 +3582,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -4878,6 +4944,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -5243,6 +5312,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -5507,6 +5579,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -5773,6 +5848,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -5878,6 +5956,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -6109,6 +6190,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -6176,6 +6260,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -6341,6 +6428,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null
@@ -6685,6 +6775,9 @@
       "informs": null,
       "dynamicAsks": null,
       "fits": null,
+      "placeRequires": null,
+      "routes": null,
+      "teaches": null,
       "estimatedRuntime": null,
       "dynamicInforms": null,
       "dynamicCalls": null

@@ -7,16 +7,27 @@ import pytest
 from mikro import dataset_arrays
 from mikro.api import schema
 
-from newswitch.infra.mikro.store import anchors_of_channels, dataset_axes, mikro_parts
+from newswitch.infra.mikro.store import (
+    anchors_of_channels,
+    dataset_axes,
+    element_states,
+    instrument_graph,
+    microscope_state,
+    mikro_parts,
+)
 from newswitch.instrument import spec
+from newswitch.microscope.parts import build_microscope
 from newswitch.models.acquisition import AcquisitionChannel
 from newswitch.protocols.dataset_store import AcquiredRecord
-from newswitch.microscope.parts import build_microscope
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import StateStore
 from tests.test_probes import he, run
 
 INSTRUMENTS = Path(__file__).parents[1] / "instruments"
+
+
+#: The ref of an instrument in mikro, as `ensureInstrument` hands it back.
+REF = "sha256:test"
 
 
 @pytest.fixture
@@ -111,7 +122,69 @@ def test_only_light_has_a_light_path(
 ) -> None:
     """A camera channel says how the light came; a thermometer's says what it is, no more."""
     instrument, camera, thermometer = records
-    assert all(a.light_graph is not None for a in anchors_of_channels(instrument, camera))
-    (anchor,) = anchors_of_channels(instrument, thermometer)
-    assert anchor.light_graph is None
+    for anchor in anchors_of_channels(instrument, camera, REF):
+        assert anchor.microscope is not None and anchor.microscope.instrument == REF
+        engaged = {e.element for e in anchor.microscope.elements or () if e.engaged is not False}
+        assert camera.detector in engaged
+    (anchor,) = anchors_of_channels(instrument, thermometer, REF)
+    assert anchor.microscope is None
     assert anchor.label is not None and anchor.label.label == "air thermometer (degC)"
+
+
+def test_a_channel_disengages_what_its_light_did_not_pass(
+    records: tuple[spec.Instrument, AcquiredRecord, AcquiredRecord],
+) -> None:
+    """The path mikro draws of a channel is the instrument less what is disengaged on its anchor:
+    every element named, and only those the light took engaged."""
+    instrument, camera, _ = records
+    graph = instrument_graph(instrument)
+    for anchor in anchors_of_channels(instrument, camera, REF):
+        assert anchor.microscope is not None
+        states = {e.element: e.engaged for e in anchor.microscope.elements or ()}
+        assert set(states) <= {element.id for element in graph.elements}
+        assert any(engaged is False for engaged in states.values()), "nothing left out"
+        assert any(engaged for engaged in states.values())
+
+
+def test_the_instrument_is_every_element_and_every_edge(
+    records: tuple[spec.Instrument, AcquiredRecord, AcquiredRecord],
+) -> None:
+    """Each cube an element (each slot of a swap one, in a group), edges between their ports."""
+    instrument, _, _ = records
+    graph = instrument_graph(instrument)
+    ids = {element.id for element in graph.elements}
+    for cube in instrument.cubes.values():
+        if cube.swaps:
+            (swap,) = cube.swaps.values()
+            group = next(g for g in graph.groups or () if g.name == cube.name)
+            assert set(group.elements) == {f"{cube.name}:{slot}" for slot in swap.slots}
+        else:
+            assert cube.name in ids
+    for edge in graph.edges:
+        assert edge.source_element_id in ids and edge.target_element_id in ids
+        assert edge.id == f"{edge.source_element_id}->{edge.target_element_id}"
+
+
+def test_a_plane_says_how_each_element_was_set(
+    records: tuple[spec.Instrument, AcquiredRecord, AcquiredRecord],
+) -> None:
+    """The stage as lengths; a source's power and a camera's exposure in mikro's slots, with
+    their units; a swap's alternatives engaged or not."""
+    instrument, camera, _ = records
+    plane = camera.planes[0]
+    state = microscope_state(instrument, plane.state, camera.sample, REF)
+    assert state.instrument == REF and state.stage is not None
+    by_element = {e.element: e for e in state.elements or ()}
+    sensor = by_element[camera.detector]
+    assert sensor.exposure is not None and "ms" in str(sensor.exposure)
+    powered = [e for e in by_element.values() if e.power is not None]
+    assert powered and all("mW" in str(e.power) for e in powered)
+    for cube in instrument.cubes.values():
+        for swap in cube.swaps.values():
+            engaged = [
+                f"{cube.name}:{slot}"
+                for slot in swap.slots
+                if by_element[f"{cube.name}:{slot}"].engaged
+            ]
+            assert engaged == [f"{cube.name}:{plane.state[swap.name]}"]
+    assert element_states(instrument, plane.state, camera.sample) == list(state.elements or ())
