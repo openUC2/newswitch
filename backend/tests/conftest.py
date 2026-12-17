@@ -178,6 +178,23 @@ def twin_app(
     return create_app(settings, authenticator or AllowAllAuthenticator(), parts=parts)
 
 
+async def state_of(client: AsyncAgentTestClient, name: str, timeout: float = 10.0) -> Any:  # noqa: ANN401
+    """The state `name` as the agent serves it, once it is there: the client is let in while the
+    startup hooks still run, and a state is published by one of them.
+
+    Raises:
+        TimeoutError: It was not published within `timeout` seconds.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        served = (await client.get(f"/states/{name}")).json()
+        if "state" in served:
+            return served["state"]
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"the state {name} was not published in time: {served}")
+        await asyncio.sleep(0.02)
+
+
 async def collect_until_completed(
     client: AsyncAgentTestClient, task_id: str, timeout: float = 5.0
 ) -> list[BufferedEvent]:

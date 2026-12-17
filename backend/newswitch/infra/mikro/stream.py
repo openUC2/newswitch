@@ -21,7 +21,6 @@ grid (`placement`), as `mikro.dataset_arrays` would have.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -29,6 +28,7 @@ from typing import Any, Literal
 from mikro import Mikro
 
 from newswitch.managers.protocols.dataset_store import FrameMemory
+from newswitch.memory import available_memory
 
 logger = logging.getLogger(__name__)
 
@@ -49,23 +49,13 @@ TILE = 256
 Reduction = Literal["max", "mean", "nearest"]
 
 
-def available_memory() -> int:
-    """The bytes of memory available now without swapping (the kernel's ``MemAvailable``: free,
-    and what the page cache would give back), or the free pages where that is not known."""
-    try:
-        with open("/proc/meminfo") as meminfo:
-            for line in meminfo:
-                if line.startswith("MemAvailable:"):
-                    return int(line.split()[1]) * 1024
-    except OSError:
-        pass
-    return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-
-
 def in_flight_limit() -> int:
     """How much streamed records may hold unstored: `MAX_IN_FLIGHT_BYTES`, or `IN_FLIGHT_SHARE`
-    of the memory available now if that is less."""
-    return min(MAX_IN_FLIGHT_BYTES, int(available_memory() * IN_FLIGHT_SHARE))
+    of the memory available now if that is known and less."""
+    available = available_memory()
+    if available is None:
+        return MAX_IN_FLIGHT_BYTES
+    return min(MAX_IN_FLIGHT_BYTES, int(available * IN_FLIGHT_SHARE))
 
 
 def _halved(n: int, reduction: Reduction) -> int:

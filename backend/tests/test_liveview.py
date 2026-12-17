@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 
+import anyio
 import numpy as np
 import pytest
 import zstandard
@@ -13,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
-from newswitch.infra.http.liveview import router
+from newswitch.infra.http.liveview import router, stream_frames
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.infra.streaming.frame import DetectorFrameMessage
 from newswitch.infra.streaming.wire import (
@@ -329,3 +330,52 @@ def test_viewers_coming_and_going_leave_nothing_behind(
             websocket.receive_bytes()
 
     wait_until(lambda: broadcaster.subscriber_count("cam") == 0)
+
+
+def test_a_viewer_cancelled_while_it_is_cleaned_up_is_let_go(
+    broadcaster: FrameBroadcaster,
+) -> None:
+    """Whenever its scope is cancelled (a server's shutdown, the test client's close), it ends with
+    that scope: no CancelledError gets out of it."""
+
+    class Socket:
+        """A client that is let in and then leaves."""
+
+        def __init__(self) -> None:
+            self.app = SimpleNamespace(
+                state=SimpleNamespace(
+                    authenticator=AllowAllAuthenticator(),
+                    agent=SimpleNamespace(contexts={"sink": broadcaster}),
+                )
+            )
+            self.messages = [{"type": "websocket.receive", "text": '{"token": "any"}'}]
+
+        async def accept(self) -> None:
+            """Let in."""
+
+        async def receive_text(self) -> str:
+            """Its auth frame."""
+            return self.messages.pop()["text"]
+
+        async def receive(self) -> dict[str, str]:
+            """It left."""
+            return {"type": "websocket.disconnect"}
+
+    async def cancelled_after(ticks: int) -> None:
+        scopes: list[anyio.CancelScope] = []
+
+        async def served() -> None:
+            with anyio.CancelScope() as scope:
+                scopes.append(scope)
+                await stream_frames(Socket(), "cam")  # type: ignore[arg-type]
+                await anyio.sleep_forever()
+
+        task = asyncio.create_task(served())
+        for _ in range(ticks):
+            await asyncio.sleep(0)
+        scopes[0].cancel()
+        await task
+
+    for ticks in range(1, 20):
+        asyncio.run(cancelled_after(ticks))
+    assert broadcaster.subscriber_count("cam") == 0

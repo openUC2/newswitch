@@ -18,7 +18,7 @@ from optismall.twin import light
 from optismall.twin.simulator import SimulatedMicroscope
 
 INSTRUMENTS = CONFIGS_DIR
-BASE = yaml.safe_load((INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text())
+BASE = yaml.safe_load((INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text(encoding="utf-8"))
 
 
 def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> spec.Instrument:
@@ -28,7 +28,7 @@ def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> spec.I
     data.pop("agent_ui", None)
     change(data)
     path = tmp_path / spec.DESCRIPTION
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return spec.load(path)
 
 

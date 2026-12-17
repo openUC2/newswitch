@@ -8,7 +8,7 @@ from arkitekt_fastapi.testing import AsyncAgentTestClient
 from fastapi import FastAPI
 
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
-from tests.conftest import collect_until_completed, run_settings, twin_app
+from tests.conftest import collect_until_completed, run_settings, state_of, twin_app
 
 FAKE = Path(__file__).parents[2] / "configs" / "fake-microscope"
 
@@ -17,7 +17,7 @@ FAKE = Path(__file__).parents[2] / "configs" / "fake-microscope"
 async def test_home_and_stop_stage(virtual_microscope_app: FastAPI) -> None:
     """The stage is one to choose, and homing and stopping it complete."""
     async with AsyncAgentTestClient(virtual_microscope_app) as client:
-        moves = (await client.get("/states/move")).json()["state"]
+        moves = await state_of(client, "move")
         assert "stage" in moves["homes"] and "stage" in moves["stops"]
 
         result = await client.assign("home_stage", {"stage": "stage"})
@@ -54,7 +54,7 @@ async def test_a_board_it_lacks_is_refused_naming_those_it_has(
 ) -> None:
     """The boards are listed in UC2State; another is refused."""
     async with AsyncAgentTestClient(virtual_microscope_app) as client:
-        assert (await client.get("/states/uc2")).json()["state"]["boards"] == ["uc2"]
+        assert (await state_of(client, "uc2"))["boards"] == ["uc2"]
         result = await client.assign("uc2_scan_nodes", {"board": "other"})
         events = await collect_until_completed(client, result.task_id)
         assert events[-1].event_type in ("FAILED", "CRITICAL"), events[-1]
@@ -100,7 +100,7 @@ async def test_run_autofocus_action(virtual_microscope_app: FastAPI) -> None:
         best_z = next(iter(returned[-1].values()))
         assert abs(best_z) <= 1.0
 
-        moves = (await client.get("/states/move")).json()["state"]["moves"]
+        moves = (await state_of(client, "move"))["moves"]
         assert moves["stage"]["z"]["current"] == pytest.approx(best_z)
 
 
@@ -113,7 +113,7 @@ async def test_the_scan_says_what_each_node_runs(virtual_microscope_app: FastAPI
         assert events[-1].event_type == "COMPLETED"
         returned = [e.get_returns() for e in events if e.get_returns()]
         assert "esp32_UC2_canopen_slave_motor_release.bin" in str(returned)
-        state = (await client.get("/states/uc2")).json()
+        state = await state_of(client, "uc2")
         assert "master" in str(state) and "esp32_UC2_canopen_master_release.bin" in str(state)
 
 

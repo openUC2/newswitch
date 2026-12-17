@@ -193,10 +193,10 @@ def test_a_description_holds_no_agent_bloks(tmp_path: Path) -> None:
     """An ``agent_ui`` section is refused, saying where the agent's bloks are now."""
     copy = tmp_path / "instrument"
     copy.mkdir()
-    description = (CAM_TEST / spec.DESCRIPTION).read_text()
-    (copy / spec.DESCRIPTION).write_text(description + "agent_ui:\n  bloks: {}\n")
+    description = (CAM_TEST / spec.DESCRIPTION).read_text(encoding="utf-8")
+    (copy / spec.DESCRIPTION).write_text(description + "agent_ui:\n  bloks: {}\n", encoding="utf-8")
     for name in ("view.bsx",):
-        (copy / name).write_text((CAM_TEST / name).read_text())
+        (copy / name).write_text((CAM_TEST / name).read_text(encoding="utf-8"), encoding="utf-8")
     with pytest.raises(spec.SpecError, match="ship with newswitch"):
         spec.load(copy)
 

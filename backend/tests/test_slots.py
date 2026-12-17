@@ -29,9 +29,9 @@ def edited(tmp_path: Path, folder: Path, change: Callable[[dict[str, Any]], None
     copy = tmp_path / folder.name
     shutil.copytree(folder, copy)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     change(data)
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return copy
 
 

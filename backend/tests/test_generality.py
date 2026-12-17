@@ -34,11 +34,13 @@ INSTRUMENTS = Path(__file__).parents[2] / "configs"
 
 def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> Microscope:
     """A running microscope of dual-camera, as changed by `change`."""
-    data = yaml.safe_load((INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load(
+        (INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text(encoding="utf-8")
+    )
     data.pop("ui", None)
     data.pop("agent_ui", None)
     change(data)
-    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data))
+    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data), encoding="utf-8")
     return build_microscope(run_settings(tmp_path), spec.load(tmp_path))
 
 

@@ -255,8 +255,8 @@ def test_a_thermometer_without_its_stage_is_refused_beside_two_samples(tmp_path:
     folder = tmp_path / "dual"
     shutil.copytree(DUAL, folder)
     path = folder / "microscope.yml"
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["cubes"]["thermometer"]["element"]["at"].pop("stage")
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(spec.SpecError, match="which of the samples"):
         spec.load(folder)

@@ -69,7 +69,7 @@ def test_naming_its_folder_does_too() -> None:
 def test_any_other_file_is_refused(tmp_path: Path) -> None:
     """Rather than quietly running something else."""
     path = tmp_path / "newswitch-config.yaml"
-    path.write_text("newswitch_version: v1.0.2\ndevices: {}\n")
+    path.write_text("newswitch_version: v1.0.2\ndevices: {}\n", encoding="utf-8")
     with pytest.raises(spec.SpecError, match="does not say"):
         load_settings(str(path))
 
@@ -384,10 +384,10 @@ def test_every_instruments_bloks_can_be_served(folder: Path) -> None:
 
 def edited_light_sheet(tmp_path: Path, old: str, new: str) -> Path:
     """The light-sheet's description with `old` written as `new`."""
-    description = (CONFIGS_DIR / "light-sheet" / spec.DESCRIPTION).read_text()
+    description = (CONFIGS_DIR / "light-sheet" / spec.DESCRIPTION).read_text(encoding="utf-8")
     assert old in description
     path = tmp_path / spec.DESCRIPTION
-    path.write_text(description.replace(old, new))
+    path.write_text(description.replace(old, new), encoding="utf-8")
     return path
 
 

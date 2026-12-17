@@ -13,7 +13,13 @@ from newswitch.infra.accounts.auth import AllowAllAuthenticator
 from newswitch.instrument import spec
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.settings import Settings
-from tests.conftest import collect_until_completed, registry_names, run_settings, twin_app
+from tests.conftest import (
+    collect_until_completed,
+    registry_names,
+    run_settings,
+    state_of,
+    twin_app,
+)
 
 INSTRUMENTS = Path(__file__).parents[2] / "configs"
 CAM_TEST = INSTRUMENTS / "cam-test"
@@ -71,8 +77,8 @@ async def test_an_action_of_a_part_it_lacks_has_nothing_to_choose(tmp_path: Path
     """No stage, no board: their lists are empty, what is asked of them anyway is refused by
     name, and the rest work."""
     async with AsyncAgentTestClient(app_for(CAM_TEST, tmp_path)) as client:
-        assert (await client.get("/states/move")).json()["state"]["homes"] == []
-        assert (await client.get("/states/uc2")).json()["state"]["boards"] == []
+        assert (await state_of(client, "move"))["homes"] == []
+        assert (await state_of(client, "uc2"))["boards"] == []
 
         lacking = await client.assign("home_stage", {"stage": "stage"})
         events = await collect_until_completed(client, lacking.task_id)
@@ -95,7 +101,7 @@ def test_the_committed_schema_export_is_current(tmp_path: Path) -> None:
 
     for written in export(tmp_path):
         committed = SCHEMA_DIR / written.name
-        assert committed.read_text() == written.read_text(), (
+        assert committed.read_text(encoding="utf-8") == written.read_text(encoding="utf-8"), (
             f"{committed} is stale: run just export-schemas"
         )
 
@@ -150,10 +156,13 @@ def test_a_part_reached_twice_counts_once() -> None:
 
 def test_two_apps_share_no_microscope(tmp_path: Path) -> None:
     """Every run holds its own build; the part registries hold none."""
+    from optismall.twin.parts import twin_parts
+
     from newswitch.microscope.run import Run
 
     settings = run_settings(tmp_path, instrument=REFERENCE_INSTRUMENT)
-    first, second = Run.of(settings), Run.of(settings)
+    twin = twin_parts(spec.load(REFERENCE_INSTRUMENT))
+    first, second = Run.of(settings, parts=twin), Run.of(settings, parts=twin)
     assert first.microscope is first.microscope
     assert first.microscope is not second.microscope
     assert first.microscope.move_state is not second.microscope.move_state

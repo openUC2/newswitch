@@ -72,7 +72,10 @@ def test_what_is_kept_is_of_one_design(tmp_path: Path) -> None:
     kept.set_mount("stage", "slides", mc.mount_of(nominal.x + 0.1, nominal.y - 0.2))
     assert not kept.state.stale and kept.state.stored_design == instrument.design_hash()
     path = kept.store.path
-    path.write_text(path.read_text().replace(instrument.design_hash(), "another-design"))
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(instrument.design_hash(), "another-design"),
+        encoding="utf-8",
+    )
     later = keeping(instrument, tmp_path)
     assert later.state.stale and later.state.stored_design == "another-design"
     assert later.mount("stage", "slides") is None and later.state.mounts == []
@@ -112,9 +115,9 @@ def test_a_calibration_names_what_is_there(tmp_path: Path, change: dict, problem
     copy = tmp_path / "frame"
     shutil.copytree(FRAME, copy)
     path = copy / "microscope.yml"
-    description = yaml.safe_load(path.read_text())
+    description = yaml.safe_load(path.read_text(encoding="utf-8"))
     description["cubes"]["stage"]["element"]["calibration"].update(change)
-    path.write_text(yaml.safe_dump(description))
+    path.write_text(yaml.safe_dump(description), encoding="utf-8")
     with pytest.raises(SpecError, match=problem):
         spec.load(copy)
 

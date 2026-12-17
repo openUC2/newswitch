@@ -38,7 +38,7 @@ def he(tmp_path: Path, truth: dict[str, float] | None = None) -> Microscope:
     if truth is not None:
         folder = tmp_path / "he"
         shutil.copytree(HE, folder)
-        (folder / "truth.yml").write_text(yaml.safe_dump(truth))
+        (folder / "truth.yml").write_text(yaml.safe_dump(truth), encoding="utf-8")
     return build_microscope(run_settings(tmp_path, instrument=folder), spec.load(folder))
 
 

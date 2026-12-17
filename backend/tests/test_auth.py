@@ -74,14 +74,14 @@ def basic_header(username: str = USERNAME, password: str = PASSWORD) -> dict[str
 def test_credentials_load_from_yaml(tmp_path: Path) -> None:
     """Credentials come from the YAML file."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text(yaml.safe_dump({"username": "a", "password": "b"}))
+    auth_file.write_text(yaml.safe_dump({"username": "a", "password": "b"}), encoding="utf-8")
     assert load_credentials(auth_file) == Credentials(username="a", password="b")
 
 
 def test_numeric_password_is_read_as_text(tmp_path: Path) -> None:
     """`password: 1234` parses as an int, but the comparison is on strings."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("username: a\npassword: 1234\n")
+    auth_file.write_text("username: a\npassword: 1234\n", encoding="utf-8")
     assert load_credentials(auth_file).password == "1234"
 
 
@@ -109,7 +109,7 @@ def test_explicitly_named_missing_file_refuses_to_start(monkeypatch: pytest.Monk
 def test_incomplete_file_refuses_to_start(tmp_path: Path) -> None:
     """Half a credential is a misconfiguration, not a default."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("username: a\n")
+    auth_file.write_text("username: a\n", encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -117,7 +117,7 @@ def test_incomplete_file_refuses_to_start(tmp_path: Path) -> None:
 def test_non_mapping_file_refuses_to_start(tmp_path: Path) -> None:
     """A YAML list or scalar is not a credentials file."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("- just\n- a list\n")
+    auth_file.write_text("- just\n- a list\n", encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -125,7 +125,7 @@ def test_non_mapping_file_refuses_to_start(tmp_path: Path) -> None:
 def test_unknown_keys_refuse_to_start(tmp_path: Path) -> None:
     """A misspelled key would otherwise leave the real one at its default."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("username: a\npassword: b\nusrename: typo\n")
+    auth_file.write_text("username: a\npassword: b\nusrename: typo\n", encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -133,7 +133,7 @@ def test_unknown_keys_refuse_to_start(tmp_path: Path) -> None:
 def test_empty_password_refuses_to_start(tmp_path: Path) -> None:
     """An empty password is a misconfiguration, not a blank login."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text('username: a\npassword: ""\n')
+    auth_file.write_text('username: a\npassword: ""\n', encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -360,7 +360,9 @@ def test_default_authenticator_seeds_an_admin_from_the_legacy_yaml(
 ) -> None:
     """A fresh deployment still runs without setup: the first login becomes an admin."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text(yaml.safe_dump({"username": "root", "password": "secret"}))
+    auth_file.write_text(
+        yaml.safe_dump({"username": "root", "password": "secret"}), encoding="utf-8"
+    )
     monkeypatch.setenv(AUTH_FILE_ENV_VAR, str(auth_file))
     monkeypatch.setenv("NEWSWITCH_AUTH_DB", str(tmp_path / "auth.db"))
 

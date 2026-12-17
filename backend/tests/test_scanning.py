@@ -75,11 +75,11 @@ def test_the_spot_is_the_objectives_diffraction_limit_in_pixels(
 
 def test_a_shorter_objective_scans_a_smaller_field(tmp_path: Path) -> None:
     """The scale follows the optics, with nothing else said."""
-    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text(encoding="utf-8"))
     data["cubes"]["objective"]["element"]["f"] = "10 mm"
     data["illumination"][4]["distance"] = "210 mm"
     path = tmp_path / spec.DESCRIPTION
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     scale = scan_um_per_degree(spec.load(path), "galvo", spec.load(path).initial_state())
     assert scale == pytest.approx(-10_000.0 * 0.25 * math.pi / 180.0)
 
@@ -185,10 +185,10 @@ def test_the_server_takes_images_of_the_scans_size(tmp_path: Path, instrument) -
 
 def edited(tmp_path: Path, change) -> Path:  # noqa: ANN001
     """The point scanner's description with `change` made to it."""
-    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text(encoding="utf-8"))
     change(data)
     path = tmp_path / spec.DESCRIPTION
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return path
 
 

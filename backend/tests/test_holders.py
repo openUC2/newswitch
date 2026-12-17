@@ -26,11 +26,11 @@ def edited(tmp_path: Path, change: Any, truth: dict[str, Any] | None = None) -> 
     copy = tmp_path / "instrument"
     shutil.copytree(REFERENCE_INSTRUMENT, copy)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     change(data)
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     if truth is not None:
-        (copy / "truth.yml").write_text(yaml.safe_dump(truth))
+        (copy / "truth.yml").write_text(yaml.safe_dump(truth), encoding="utf-8")
     return copy
 
 

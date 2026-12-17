@@ -34,9 +34,9 @@ def edited(tmp_path: Path, simulation: dict) -> spec.Instrument:
     copy = tmp_path / "instrument"
     shutil.copytree(INSTRUMENT, copy)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["cubes"]["stage"]["element"]["simulations"]["gfp-beads"].update(simulation)
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return spec.load(copy)
 
 

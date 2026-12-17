@@ -51,20 +51,20 @@ def rewired(tmp_path: Path, **changes: Any) -> spec.Instrument:  # noqa: ANN401
     copy = tmp_path / "instrument"
     shutil.copytree(REFERENCE_INSTRUMENT, copy)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     for key, value in changes.items():
         if value is None:
             data["hardware"].pop(key)
         else:
             data["hardware"][key] = value
     wired_only(data, **{"actuators": {}, **data["hardware"]})
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return spec.load(copy)
 
 
 def actuators(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
     """The reference microscope's actuators with `changes`; None removes one."""
-    data = yaml.safe_load((REFERENCE_INSTRUMENT / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load((REFERENCE_INSTRUMENT / spec.DESCRIPTION).read_text(encoding="utf-8"))
     wired = {**data["hardware"]["actuators"], **changes}
     return {name: actuator for name, actuator in wired.items() if actuator is not None}
 
@@ -149,7 +149,8 @@ def test_a_port_pattern_finds_the_port(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "block", re.findall(r"```yaml\n(hardware:.*?)```", README.read_text(), re.DOTALL)
+    "block",
+    re.findall(r"```yaml\n(hardware:.*?)```", README.read_text(encoding="utf-8"), re.DOTALL),
 )
 def test_the_documented_setups_are_what_the_drivers_take(block: str) -> None:
     """The bench-validated values in configs/README.md still reach a bus config."""
@@ -179,12 +180,12 @@ def test_simulated_a_board_is_a_virtual_bus(tmp_path: Path) -> None:
 
 def test_an_actuator_that_is_named_must_be_declared(tmp_path: Path) -> None:
     """A mistyped name would otherwise go unnoticed until a real run, or for good if simulated."""
-    data = yaml.safe_load((REFERENCE_INSTRUMENT / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load((REFERENCE_INSTRUMENT / spec.DESCRIPTION).read_text(encoding="utf-8"))
     data["cubes"]["stage"]["moves"]["z"]["actuator"] = "stg-zz"
     del data["hardware"]["actuators"]["stg-z"]
     copy = tmp_path / "instrument"
     shutil.copytree(REFERENCE_INSTRUMENT, copy)
-    (copy / spec.DESCRIPTION).write_text(yaml.safe_dump(data))
+    (copy / spec.DESCRIPTION).write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(spec.SpecError, match="stage.z: hardware.actuators has no 'stg-zz'"):
         spec.load(copy)
 
@@ -361,9 +362,9 @@ def edited(tmp_path: Path, change: Callable[[dict[str, Any]], None]) -> Path:
     copy = tmp_path / "instrument"
     shutil.copytree(REFERENCE_INSTRUMENT, copy)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     change(data)
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return copy
 
 
@@ -539,22 +540,24 @@ def test_sources_are_in_the_order_of_the_file(tmp_path: Path) -> None:
     """Swapping two cubes swaps them: nothing else says which comes first."""
     copy = edited(tmp_path, lambda _: None)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     cubes = data["cubes"]
     data["cubes"] = {"led_625": cubes.pop("led_625"), "laser_488": cubes.pop("laser_488"), **cubes}
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     assert spec.load(copy).sources() == ["led_625", "laser_488"]
 
 
 def test_real_and_simulated_detectors_are_refused_together(tmp_path: Path) -> None:
     """One manager runs them all: it would leave the simulated ones out without a word."""
     data = yaml.safe_load(
-        (Path(__file__).parents[2] / "configs" / "dual-camera" / spec.DESCRIPTION).read_text()
+        (Path(__file__).parents[2] / "configs" / "dual-camera" / spec.DESCRIPTION).read_text(
+            encoding="utf-8"
+        )
     )
     data.pop("ui", None)
     data.pop("agent_ui", None)
     wired_only(data, {}, cameras={"camera_green": {"protocol": "usb3-vision"}})
-    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data))
+    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(spec.SpecError, match="camera_red has no camera beside those that do"):
         build_microscope(run_settings(tmp_path), spec.load(tmp_path), "unwired")
 

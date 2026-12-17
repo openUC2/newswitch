@@ -21,7 +21,7 @@ TRUTH = "truth.yml"
 def load_truth(instrument: Instrument) -> dict[str, Any]:
     """The hidden errors of `instrument`; none when it has no truth file."""
     path = instrument.folder / TRUTH
-    return (yaml.safe_load(path.read_text()) or {}) if path.is_file() else {}
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
 
 
 def optical_errors(instrument: Instrument) -> Errors | None:

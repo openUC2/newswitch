@@ -16,7 +16,6 @@ channels that name it.
 """
 
 import logging
-import os
 import random
 import time
 from collections.abc import Callable, Mapping
@@ -41,6 +40,7 @@ from newswitch.managers.protocols.dataset_store import (
 )
 from newswitch.managers.services.space import AXIS_TYPES, SpaceManager
 from newswitch.managers.services.values import Values
+from newswitch.memory import available_memory
 from newswitch.models.acquisition import (
     AcquiredDataset,
     AcquisitionChannel,
@@ -690,13 +690,14 @@ def _stream_record(
 
 
 def _check_memory(arrays: list[np.ndarray]) -> None:
-    """The images stay in memory until they are written: refuse what would not fit."""
+    """The images stay in memory until they are written: refuse what would not fit, where the
+    system says what is available."""
     needed = sum(array.nbytes for array in arrays)
-    available = os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    if needed > available:
+    available = available_memory()
+    if available is not None and needed > available:
         raise ValueError(
             f"This acquisition takes {needed / 1e9:.1f} GB in memory until it is written, and "
-            f"{available / 1e9:.1f} GB are free"
+            f"{available / 1e9:.1f} GB are available"
         )
 
 

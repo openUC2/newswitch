@@ -106,7 +106,7 @@ def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any] = lambda _
     change(data)
     folder = tmp_path / "wired"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / spec.DESCRIPTION).write_text(yaml.safe_dump(data))
+    (folder / spec.DESCRIPTION).write_text(yaml.safe_dump(data), encoding="utf-8")
     return folder
 
 

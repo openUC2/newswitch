@@ -133,6 +133,8 @@ def test_what_may_be_in_flight_is_a_gigabyte_or_half_the_memory_available(
     assert streaming.in_flight_limit() == 1024**3
     monkeypatch.setattr(streaming, "available_memory", lambda: 1024**3)
     assert streaming.in_flight_limit() == 512 * 1024**2
+    monkeypatch.setattr(streaming, "available_memory", lambda: None)  # macOS, Windows
+    assert streaming.in_flight_limit() == 1024**3
 
 
 @pytest.mark.parametrize("reduction", ["max", "mean", "nearest"])

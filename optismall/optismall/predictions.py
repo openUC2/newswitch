@@ -52,7 +52,7 @@ def predict(instrument: Instrument) -> Predictions:
 def write(instrument: Instrument) -> Path:
     """Trace `instrument`, and write what it does beside its description; where it went."""
     path = predictions_path(instrument)
-    path.write_text(commented(instrument, predict(instrument)))
+    path.write_text(commented(instrument, predict(instrument)), encoding="utf-8")
     return path
 
 
@@ -82,7 +82,7 @@ def differences(instrument: Instrument) -> list[str]:
     path = predictions_path(instrument)
     if not path.is_file():
         return [f"{path}: missing"]
-    held = yaml.safe_load(path.read_text())
+    held = yaml.safe_load(path.read_text(encoding="utf-8"))
     traced = predict(instrument).to_data()
     held.pop("generator", None)
     traced.pop("generator", None)

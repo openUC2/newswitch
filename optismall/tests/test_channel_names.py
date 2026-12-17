@@ -72,10 +72,12 @@ def test_a_name_is_of_the_path_not_of_the_sample(tmp_path: Path) -> None:
     path alone says (`compiler.reach`), as on a real instrument, which does not know what is
     mounted."""
     instrument = spec.load(INSTRUMENTS / "light-sheet")
-    data = yaml.safe_load((INSTRUMENTS / "light-sheet" / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load(
+        (INSTRUMENTS / "light-sheet" / spec.DESCRIPTION).read_text(encoding="utf-8")
+    )
     data["cubes"]["stage"]["element"]["simulation"] = "empty-slide"
     data.pop("ui", None)
-    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data))
+    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data), encoding="utf-8")
     empty = spec.load(tmp_path / spec.DESCRIPTION)
     state = instrument.initial_state()
 
@@ -88,7 +90,7 @@ def test_a_name_is_of_the_path_not_of_the_sample(tmp_path: Path) -> None:
 
 def custom(change: Any) -> Any:  # noqa: ANN401 - a Naming
     """The library's naming, changed by `change`."""
-    data = yaml.safe_load(NAMES.read_text())
+    data = yaml.safe_load(NAMES.read_text(encoding="utf-8"))
     change(data)
     return naming_from(data)
 

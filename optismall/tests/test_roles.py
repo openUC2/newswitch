@@ -37,11 +37,11 @@ def edited_fake(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> spec
     copy = tmp_path / "instrument"
     shutil.copytree(FAKE, copy)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data.pop("ui", None)
     data.pop("agent_ui", None)
     change(data)
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return spec.load(copy)
 
 
@@ -377,13 +377,13 @@ def test_a_driver_of_someone_elses_needs_no_board(tmp_path: Path) -> None:
         return Elsewhere()
 
     register_driver("someone.else", factory)
-    data = yaml.safe_load((FAKE / "microscope.yml").read_text())
+    data = yaml.safe_load((FAKE / "microscope.yml").read_text(encoding="utf-8"))
     data.pop("ui", None)
     data["cubes"]["stage"]["moves"]["z"]["actuator"] = "focus-drive"
     wired_only(data, {"focus-drive": {"driver": "someone.else", "gear": 3}})
     folder = tmp_path / "instrument"
     shutil.copytree(FAKE, folder)
-    (folder / "microscope.yml").write_text(yaml.safe_dump(data))
+    (folder / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
 
     microscope = build_microscope(run_settings(tmp_path), spec.load(folder), "unwired")
     assert built == {"variable": "stage.z", "options": {"gear": 3}}
@@ -393,13 +393,13 @@ def test_a_driver_of_someone_elses_needs_no_board(tmp_path: Path) -> None:
 
 def test_a_driver_that_needs_a_board_says_so(tmp_path: Path) -> None:
     """Rather than failing on the first move."""
-    data = yaml.safe_load((FAKE / "microscope.yml").read_text())
+    data = yaml.safe_load((FAKE / "microscope.yml").read_text(encoding="utf-8"))
     data.pop("ui", None)
     data["cubes"]["stage"]["moves"]["z"]["actuator"] = "focus-drive"
     wired_only(data, {"focus-drive": {"driver": "uc2.stepper", "axis": "Z", "steps_per_um": 3.2}})
     folder = tmp_path / "instrument"
     shutil.copytree(FAKE, folder)
-    (folder / "microscope.yml").write_text(yaml.safe_dump(data))
+    (folder / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
 
     with pytest.raises(spec.SpecError, match="needs a board"):
         build_microscope(run_settings(tmp_path), spec.load(folder), "unwired")
@@ -407,13 +407,13 @@ def test_a_driver_that_needs_a_board_says_so(tmp_path: Path) -> None:
 
 def test_what_is_finely_stepped_still_counts_for_a_calibration(tmp_path: Path) -> None:
     """A zoom whose step changes nothing a detector can tell is still a zoom."""
-    data = yaml.safe_load((FAKE / "microscope.yml").read_text())
+    data = yaml.safe_load((FAKE / "microscope.yml").read_text(encoding="utf-8"))
     data.pop("ui", None)
     data.pop("agent_ui", None)
     data["cubes"]["tube_a"]["moves"]["dz"].update(step="1 um", min="-20 mm", max="20 mm")
     folder = tmp_path / "instrument"
     shutil.copytree(FAKE, folder)
-    (folder / "microscope.yml").write_text(yaml.safe_dump(data))
+    (folder / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
     assert "tube_a.dz" in influences(spec.load(folder))["camera_a"]
 
 

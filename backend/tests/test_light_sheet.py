@@ -48,10 +48,10 @@ def table(instrument: spec.Instrument) -> Compiled:
 
 def edited(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> Path:
     """The light sheet's description with `change` made to it."""
-    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text(encoding="utf-8"))
     change(data)
     path = tmp_path / spec.DESCRIPTION
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return path
 
 

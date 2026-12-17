@@ -53,17 +53,17 @@ def m(tmp_path: Path, instrument: spec.Instrument) -> Microscope:
 
 def described(tmp_path: Path, folder: Path, change) -> Path:  # noqa: ANN001 - a function of data
     """A copy of the description in `folder`, changed by `change`, beside the shared views."""
-    data = yaml.safe_load((folder / "microscope.yml").read_text())
+    data = yaml.safe_load((folder / "microscope.yml").read_text(encoding="utf-8"))
     change(data)
     copy = tmp_path / "instruments" / folder.name
     copy.mkdir(parents=True)
-    (copy / "microscope.yml").write_text(yaml.safe_dump(data))
+    (copy / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
     for view in folder.glob("*.bsx"):
-        (copy / view.name).write_text(view.read_text())
+        (copy / view.name).write_text(view.read_text(encoding="utf-8"), encoding="utf-8")
     views = tmp_path / "instruments" / "views"
     views.mkdir(exist_ok=True)
     for view in (folder.parent / "views").glob("*.bsx"):
-        (views / view.name).write_text(view.read_text())
+        (views / view.name).write_text(view.read_text(encoding="utf-8"), encoding="utf-8")
     return copy / "microscope.yml"
 
 

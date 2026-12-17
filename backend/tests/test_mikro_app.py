@@ -8,10 +8,12 @@ from typing import Self
 import pytest
 from arkitekt import App
 from fastapi.testclient import TestClient
+from optismall.twin.parts import twin_parts
 
 from main_fastapi import create_fastapi_registry
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
 from newswitch.infra.mikro.connection import MikroConnection
+from newswitch.instrument import spec
 from newswitch.microscope.run import Run
 from tests.conftest import CAM_TEST, run_settings, twin_app
 
@@ -45,7 +47,8 @@ def test_the_client_lives_as_long_as_the_agent(
     client = FakeClient()
     connection = MikroConnection("http://mikro", "http://data", "token")
     monkeypatch.setattr(MikroConnection, "client", lambda self: client)
-    run = Run.of(run_settings(tmp_path, instrument=CAM_TEST), connection)
+    twin = twin_parts(spec.load(CAM_TEST))
+    run = Run.of(run_settings(tmp_path, instrument=CAM_TEST), connection, twin)
 
     async def lifetime() -> None:
         hook = mikro_app.provide_mikro(run)

@@ -48,7 +48,7 @@ def _microscope_modules() -> list[Path]:
 @pytest.mark.parametrize("path", _microscope_modules(), ids=lambda p: str(p.relative_to(PACKAGE)))
 def test_the_microscope_does_not_import_infra(path: Path) -> None:
     """No module outside `newswitch.infra` imports it, or an entry file, when it runs."""
-    tree = ast.parse(path.read_text(), filename=str(path))
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     offending = [
         f"{path.relative_to(PACKAGE.parent)}:{line} imports {name}"
         for line, name in _runtime_imports(tree)
@@ -102,7 +102,7 @@ def _imports_of(prefix: str, importers: tuple[str, ...]) -> set[str]:
         module = _module_of(path)
         if not any(module == p or module.startswith(f"{p}.") for p in importers):
             continue
-        tree = ast.parse(path.read_text(), filename=str(path))
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for _, name in _runtime_imports(tree):
             if name == prefix or name.startswith(f"{prefix}."):
                 found.add(f"{module} -> {prefix}")
@@ -169,7 +169,7 @@ def test_there_is_no_simulation_in_newswitch() -> None:
     assert not (PACKAGE / "simulation").exists()
     readers = set()
     for path in sorted(PACKAGE.rglob("*.py")):
-        tree = ast.parse(path.read_text(), filename=str(path))
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if (isinstance(node, ast.Attribute) and node.attr == "simulate") or (
                 isinstance(node, (ast.Name, ast.alias))
@@ -184,7 +184,8 @@ def test_nothing_of_newswitch_reads_the_truth() -> None:
     readers = {
         _module_of(path)
         for path in PACKAGE.rglob("*.py")
-        if "truth.yml" in path.read_text() or "twin.truth" in path.read_text()
+        if "truth.yml" in path.read_text(encoding="utf-8")
+        or "twin.truth" in path.read_text(encoding="utf-8")
     }
     assert readers == set()
 
@@ -194,7 +195,7 @@ def test_the_twin_and_the_calibration_never_meet() -> None:
     meeting = {
         str(path.relative_to(OPTISMALL))
         for path in (OPTISMALL / "twin").rglob("*.py")
-        for _, name in _runtime_imports(ast.parse(path.read_text()))
+        for _, name in _runtime_imports(ast.parse(path.read_text(encoding="utf-8")))
         if name.startswith("newswitch.calibration")
     }
     assert meeting == set()
@@ -228,7 +229,7 @@ def test_only_the_simulation_reads_what_is_simulated_on_a_sample() -> None:
         module = _module_of(path)
         if module.startswith("newswitch.tools") or module == "newswitch.instrument.spec":
             continue
-        tree = ast.parse(path.read_text(), filename=str(path))
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr in SAMPLE_SIMULATION_FIELDS:
                 readers.add(f"{module}: .{node.attr}")

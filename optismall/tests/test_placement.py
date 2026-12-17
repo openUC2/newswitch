@@ -41,11 +41,13 @@ def on_mounts(data: dict[str, Any]) -> None:
 
 def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> spec.Instrument:
     """dual-camera, as changed by `change`."""
-    data = yaml.safe_load((INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load(
+        (INSTRUMENTS / "dual-camera" / spec.DESCRIPTION).read_text(encoding="utf-8")
+    )
     data.pop("ui", None)
     data.pop("agent_ui", None)
     change(data)
-    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data))
+    (tmp_path / spec.DESCRIPTION).write_text(yaml.safe_dump(data), encoding="utf-8")
     return spec.load(tmp_path)
 
 

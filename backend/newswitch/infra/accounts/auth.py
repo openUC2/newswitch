@@ -114,7 +114,7 @@ def load_credentials(path: str | os.PathLike[str] | None = None) -> Credentials:
         return Credentials(username=DEFAULT_USERNAME, password=DEFAULT_PASSWORD)
 
     try:
-        parsed = yaml.safe_load(auth_file.read_text()) or {}
+        parsed = yaml.safe_load(auth_file.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as error:
         raise RuntimeError(f"Could not read credentials file {auth_file}") from error
 

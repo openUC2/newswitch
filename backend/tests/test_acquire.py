@@ -592,7 +592,9 @@ def test_a_channel_with_another_objective_is_refused_before_it_is_set(tmp_path: 
 
 def test_the_array_is_of_the_type_the_sensor_delivers(tmp_path: Path) -> None:
     """An 8 bit sensor is no uint16 dataset."""
-    data = yaml.safe_load((INSTRUMENTS / "dual-camera" / "microscope.yml").read_text())
+    data = yaml.safe_load(
+        (INSTRUMENTS / "dual-camera" / "microscope.yml").read_text(encoding="utf-8")
+    )
     data.pop("ui", None)
     for name in ("camera_green", "camera_red"):
         data["cubes"][name]["element"]["readout"] = {
@@ -603,7 +605,7 @@ def test_the_array_is_of_the_type_the_sensor_delivers(tmp_path: Path) -> None:
             "full_well": 10000,
             "bit_depth": 8,
         }
-    (tmp_path / "microscope.yml").write_text(yaml.safe_dump(data))
+    (tmp_path / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
     m = build_microscope(run_settings(tmp_path), spec.load(tmp_path))
     store = acquire(
         m, plan([AcquisitionChannel(detectors=["camera_green"], set_to={"laser_488.power": 20.0})])

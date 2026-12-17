@@ -36,7 +36,7 @@ def test_what_is_written_reads_back_as_what_was_traced(tmp_path: Path) -> None:
     shutil.copytree(FAKE, copy, ignore=shutil.ignore_patterns(PREDICTIONS, "out"))
     instrument = spec.load(copy)
     written = write(instrument)
-    text = written.read_text()
+    text = written.read_text(encoding="utf-8")
     assert text.startswith("#")  # says what made it, and how to make it again
     read = Predictions.from_data(yaml.safe_load(text))
     assert read.design == instrument.design_hash()
@@ -47,9 +47,9 @@ def test_what_is_written_reads_back_as_what_was_traced(tmp_path: Path) -> None:
 def test_a_changed_design_is_told_apart(tmp_path: Path) -> None:
     copy = tmp_path / "fake-microscope"
     shutil.copytree(FAKE, copy, ignore=shutil.ignore_patterns("out"))
-    data = yaml.safe_load((copy / "microscope.yml").read_text())
+    data = yaml.safe_load((copy / "microscope.yml").read_text(encoding="utf-8"))
     data["name"] = "another-microscope"
-    (copy / "microscope.yml").write_text(yaml.safe_dump(data))
+    (copy / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
     found = differences(spec.load(copy))
     assert any("design" in line for line in found), found
 
@@ -58,10 +58,12 @@ def test_a_changed_design_is_told_apart(tmp_path: Path) -> None:
 def test_the_comments_change_nothing_and_are_fresh(folder: Path) -> None:
     """With them, a file says what it says without; and each committed one has them as written."""
     instrument = spec.load(folder)
-    committed = Predictions.from_data(yaml.safe_load((folder / PREDICTIONS).read_text()))
+    committed = Predictions.from_data(
+        yaml.safe_load((folder / PREDICTIONS).read_text(encoding="utf-8"))
+    )
     text = commented(instrument, committed)
     assert yaml.safe_load(text) == committed.to_data()
-    assert (folder / PREDICTIONS).read_text() == text
+    assert (folder / PREDICTIONS).read_text(encoding="utf-8") == text
 
 
 def test_each_light_path_is_said_in_words() -> None:

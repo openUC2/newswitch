@@ -262,7 +262,8 @@ def fake_esptool(tmp_path: Path, exit_code: int) -> Path:
         f'echo "$@" > {tmp_path / "args"}\n'
         'echo "Writing at 0x00010000 [====] 50.0% 1/2 bytes... (50 %)"\n'
         'echo "Writing at 0x00020000 [====] 100.0% 2/2 bytes... (100 %)"\n'
-        f"exit {exit_code}\n"
+        f"exit {exit_code}\n",
+        encoding="utf-8",
     )
     script.chmod(0o755)
     return script
@@ -276,7 +277,7 @@ def test_the_board_is_written_with_esptool(tmp_path: Path, monkeypatch: pytest.M
     asyncio.run(
         fw.esptool_flash("/dev/ttyUSB9", image, lambda message, percent: seen.append(percent))
     )
-    args = (tmp_path / "args").read_text().split()
+    args = (tmp_path / "args").read_text(encoding="utf-8").split()
     assert args[:2] == ["-m", "esptool"]
     assert ["--chip", "esp32", "--port", "/dev/ttyUSB9"] == args[2:6]
     assert args[-2:] == ["0x10000", str(tmp_path / "app.bin")]
@@ -289,7 +290,7 @@ def test_a_failing_esptool_says_why(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     image = fw.FirmwareImage(path=tmp_path / "all.bin", chip="esp32", offset=0, url="")
     with pytest.raises(RuntimeError, match="esptool failed"):
         asyncio.run(fw.esptool_flash("/dev/ttyUSB9", image))
-    args = (tmp_path / "args").read_text().split()
+    args = (tmp_path / "args").read_text(encoding="utf-8").split()
     assert "keep" not in args and args[-2] == "0x0"
 
 

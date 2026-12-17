@@ -44,11 +44,11 @@ def stream() -> AcquisitionChannel:
 
 def edited(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> Path:
     """The FLIM description with `change` made to it."""
-    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text(encoding="utf-8"))
     data.pop("ui", None)
     change(data)
     path = tmp_path / spec.DESCRIPTION
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return path
 
 
@@ -58,7 +58,7 @@ def fluorophore(data: dict[str, Any]) -> dict[str, Any]:
     if isinstance(simulation["fluorophore"], str):
         library = spec.Path(spec.__file__).parent / "fluorophores"
         simulation["fluorophore"] = yaml.safe_load(
-            (library / f"{simulation['fluorophore']}.yml").read_text()
+            (library / f"{simulation['fluorophore']}.yml").read_text(encoding="utf-8")
         )
     return simulation["fluorophore"]
 

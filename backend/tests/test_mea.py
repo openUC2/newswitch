@@ -69,16 +69,18 @@ def test_a_probe_reading_a_grid_no_holder_has_is_refused(tmp_path: Path) -> None
     """Reading wells of a sample whose holders have none: refused when the description loads."""
     import yaml
 
-    data = yaml.safe_load((MEA / "microscope.yml").read_text())
+    data = yaml.safe_load((MEA / "microscope.yml").read_text(encoding="utf-8"))
     data["cubes"]["mea"]["element"]["reads"]["grid"] = "pin"
     folder = tmp_path / "instruments" / "mea"
     folder.mkdir(parents=True)
-    (folder / "microscope.yml").write_text(yaml.safe_dump(data))
-    (folder / "view.bsx").write_text((MEA / "view.bsx").read_text())
+    (folder / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    (folder / "view.bsx").write_text(
+        (MEA / "view.bsx").read_text(encoding="utf-8"), encoding="utf-8"
+    )
     views = tmp_path / "instruments" / "views"
     views.mkdir()
     for view in (MEA.parent / "views").glob("*.bsx"):
-        (views / view.name).write_text(view.read_text())
+        (views / view.name).write_text(view.read_text(encoding="utf-8"), encoding="utf-8")
     with pytest.raises(spec.SpecError, match="no holder of stage has the grid 'pin'"):
         spec.load(folder)
 

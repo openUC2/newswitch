@@ -248,20 +248,20 @@ def test_a_view_reads_any_element_by_its_cube(tmp_path: Path) -> None:
 def test_a_view_can_be_a_file_of_its_own(tmp_path: Path) -> None:
     """Named, so that nothing is found by what it is called."""
     (tmp_path / "shared.bsx").write_text(
-        '<Blok kind="agent" context="panel" catalog="newswitch"></Blok>\n'
+        '<Blok kind="agent" context="panel" catalog="newswitch"></Blok>\n', encoding="utf-8"
     )
     (tmp_path / "i").mkdir()
-    description = (INSTRUMENTS / "cam-test" / "microscope.yml").read_text()
+    description = (INSTRUMENTS / "cam-test" / "microscope.yml").read_text(encoding="utf-8")
     data = yaml.safe_load(description)
     data["ui"]["bloks"] = {"view-shared": {"file": "../shared.bsx", "description": "Shared: it."}}
-    (tmp_path / "i" / "microscope.yml").write_text(yaml.safe_dump(data))
+    (tmp_path / "i" / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
     assert (
         spec.load(tmp_path / "i").ui.bloks["view-shared"].bsx
         == '<Blok kind="agent" context="panel" catalog="newswitch"></Blok>\n'
     )
 
     data["ui"]["bloks"]["view-shared"]["file"] = "../gone.bsx"
-    (tmp_path / "i" / "microscope.yml").write_text(yaml.safe_dump(data))
+    (tmp_path / "i" / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(spec.SpecError, match="gone.bsx does not exist"):
         spec.load(tmp_path / "i")
 
@@ -269,6 +269,6 @@ def test_a_view_can_be_a_file_of_its_own(tmp_path: Path) -> None:
         "file": "../shared.bsx",
         "bsx": '<Blok kind="agent" context="panel"></Blok>',
     }
-    (tmp_path / "i" / "microscope.yml").write_text(yaml.safe_dump(data))
+    (tmp_path / "i" / "microscope.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(spec.SpecError, match="not both"):
         spec.load(tmp_path / "i")

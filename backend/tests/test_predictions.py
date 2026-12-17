@@ -45,9 +45,9 @@ def test_a_rig_without_predictions_is_refused(tmp_path: Path) -> None:
 def test_predictions_of_another_design_are_refused(tmp_path: Path) -> None:
     folder = tmp_path / "fake-microscope"
     shutil.copytree(CONFIGS_DIR / "fake-microscope", folder)
-    data = yaml.safe_load((folder / PREDICTIONS).read_text())
+    data = yaml.safe_load((folder / PREDICTIONS).read_text(encoding="utf-8"))
     data["design"] = "0" * 64
-    (folder / PREDICTIONS).write_text(yaml.safe_dump(data))
+    (folder / PREDICTIONS).write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(SpecError, match="of another design.*just predict"):
         load_predictions(spec.load(folder))
 

@@ -92,7 +92,7 @@ def naming_from(data: Mapping[str, Any]) -> Naming:
 @cache
 def library_naming() -> Naming:
     """The naming every instrument uses: `channel_names.yml`."""
-    return naming_from(yaml.safe_load(NAMES.read_text()))
+    return naming_from(yaml.safe_load(NAMES.read_text(encoding="utf-8")))
 
 
 @dataclass(frozen=True)

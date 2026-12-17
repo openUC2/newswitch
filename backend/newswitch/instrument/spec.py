@@ -95,7 +95,7 @@ def _from_library(folder: str) -> Callable[[Any], Any]:
         if not path.is_file():
             known = sorted(entry.stem for entry in library.glob("*.yml"))
             raise ValueError(f"there is no {value!r} in {folder}: there are {known}")
-        return yaml.safe_load(path.read_text())
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
 
     return read
 
@@ -1960,7 +1960,7 @@ def component_data(name: str) -> dict[str, Any]:
     """
     if name not in component_names():
         raise SpecError(f"there is no component {name!r}: there are {component_names()}")
-    data = yaml.safe_load((COMPONENTS / f"{name}.yml").read_text())
+    data = yaml.safe_load((COMPONENTS / f"{name}.yml").read_text(encoding="utf-8"))
     try:
         TypeAdapter(Component).validate_python(data)
     except ValidationError as exc:
@@ -2027,7 +2027,7 @@ def _with_view_files(data: dict[str, Any], folder: Path) -> dict[str, Any]:
                 problems.append(f"{where}.file: {view} does not exist")
                 continue
             rest = {key: value for key, value in entry.items() if key != "file"}
-            bloks[name] = {**rest, "bsx": view.read_text()}
+            bloks[name] = {**rest, "bsx": view.read_text(encoding="utf-8")}
         found[section] = {**data[section], "bloks": bloks}
     if problems:
         raise SpecError("; ".join(problems))
@@ -2045,7 +2045,7 @@ def load(path: str | Path) -> Instrument:
         path = path / DESCRIPTION
     if not path.is_file():
         raise SpecError(f"{path} does not exist")
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not str(data.get("spec", "")).startswith(SPEC):
         raise SpecError(f"{path} does not say it is an instrument description")
     if "agent_ui" in data:

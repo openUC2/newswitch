@@ -279,7 +279,7 @@ def load_predictions(instrument: Instrument) -> Predictions:
     again = f"predict them: just predict {instrument.folder}"
     if not path.is_file():
         raise SpecError(f"{instrument.name}: no {PREDICTIONS} beside its description; {again}")
-    found = Predictions.from_data(yaml.safe_load(path.read_text()), str(path))
+    found = Predictions.from_data(yaml.safe_load(path.read_text(encoding="utf-8")), str(path))
     if found.design != instrument.design_hash():
         raise SpecError(
             f"{instrument.name}: {PREDICTIONS} is of another design ({found.design[:12]}, the "

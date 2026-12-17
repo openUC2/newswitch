@@ -382,7 +382,7 @@ def reference_coupling(found: Transfer, reach: Reach | None, grid: np.ndarray) -
 
 def _prescription_surfaces(path: str) -> list[dict[str, Any]]:
     """A lens's surfaces as its file states them: never retyped, as one wrong radius is a wrong lens."""
-    data = json.loads(Path(path).read_text())
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
     surfaces = data["surface_group"]["surfaces"][1:-1]  # neither the object nor the image
     found = []
     for surface in surfaces:

@@ -39,17 +39,17 @@ FRAME = CONFIGS_DIR / "johannes-frame"
 
 def edited(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> spec.Instrument:
     """johannes-frame, with `change` made to the first light path of its predictions."""
-    data = yaml.safe_load((FRAME / PREDICTIONS).read_text())
+    data = yaml.safe_load((FRAME / PREDICTIONS).read_text(encoding="utf-8"))
     change(data["detectors"]["camera"]["configurations"][0])
     folder = tmp_path / "johannes-frame"
     folder.mkdir()
-    description = yaml.safe_load((FRAME / spec.DESCRIPTION).read_text())
+    description = yaml.safe_load((FRAME / spec.DESCRIPTION).read_text(encoding="utf-8"))
     description.pop("ui", None)  # its views are beside the real one; no part of the design
-    (folder / spec.DESCRIPTION).write_text(yaml.safe_dump(description))
+    (folder / spec.DESCRIPTION).write_text(yaml.safe_dump(description), encoding="utf-8")
     for part in FRAME.iterdir():
         if part.name not in (spec.DESCRIPTION, PREDICTIONS):
             (folder / part.name).symlink_to(part)
-    (folder / PREDICTIONS).write_text(yaml.safe_dump(data, sort_keys=False))
+    (folder / PREDICTIONS).write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     return spec.load(folder)
 
 
@@ -79,7 +79,7 @@ def test_predictions_that_cannot_be_are_refused(
 
 def test_every_problem_of_a_file_is_listed() -> None:
     """Not the first one only."""
-    data = yaml.safe_load((FRAME / PREDICTIONS).read_text())
+    data = yaml.safe_load((FRAME / PREDICTIONS).read_text(encoding="utf-8"))
     first, second, _ = data["detectors"]["camera"]["configurations"]
     first["band_nm"], second["focus"]["na_on_sensor"] = -1.0, 0.0
     with pytest.raises(SpecError, match=r"0\.band_nm.*; .*1\.focus\.na_on_sensor"):
@@ -105,7 +105,9 @@ def test_a_calibration_comes_back_as_it_was_kept(tmp_path: Path) -> None:
 
 def test_a_time_that_is_not_quoted_is_one_all_the_same(tmp_path: Path) -> None:
     """YAML reads it as a time, not as text."""
-    (tmp_path / "m.yml").write_text("microscope: m\ndesign: d\nsaved: 2026-11-25T10:31:04Z\n")
+    (tmp_path / "m.yml").write_text(
+        "microscope: m\ndesign: d\nsaved: 2026-11-25T10:31:04Z\n", encoding="utf-8"
+    )
     found = CalibrationStore(tmp_path, "m").load()
     assert found is not None and found.saved.startswith("2026-11-25T10:31:04")
 
@@ -125,7 +127,7 @@ def test_a_time_that_is_not_quoted_is_one_all_the_same(tmp_path: Path) -> None:
 )
 def test_what_is_no_calibration_is_said(tmp_path: Path, text: str, finding: str) -> None:
     """With where in the file."""
-    (tmp_path / "m.yml").write_text(text)
+    (tmp_path / "m.yml").write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match=finding):
         CalibrationStore(tmp_path, "m").load()
 

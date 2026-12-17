@@ -319,9 +319,9 @@ class TestReadout:
         copy = tmp_path / "instrument"
         shutil.copytree(REFERENCE_INSTRUMENT, copy)
         path = copy / spec.DESCRIPTION
-        data = yaml.safe_load(path.read_text())
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
         data["cubes"]["camera"]["tunes"]["binning"]["initial"] = 3
-        path.write_text(yaml.safe_dump(data))
+        path.write_text(yaml.safe_dump(data), encoding="utf-8")
         m = build_microscope(run_settings(tmp_path), spec.load(copy))
         assert m.detector is not None and m.values is not None
         (detector,) = m.detector.list_available_detectors()

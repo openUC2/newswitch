@@ -62,14 +62,14 @@ def test_routes_are_found_by_walking_the_edges(instrument: spec.Instrument) -> N
 
 def test_an_edge_to_nothing_is_refused(tmp_path: Path) -> None:
     """Everything an edge names has to exist."""
-    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text())
+    data = yaml.safe_load((INSTRUMENT / spec.DESCRIPTION).read_text(encoding="utf-8"))
     data.pop("ui", None)
     data.pop("agent_ui", None)
     edge = next(edge for edge in data["detection"] if edge["to"] == "tube_b")
     edge["to"] = "nothing"
     text = yaml.safe_dump(data)
     bad = tmp_path / "bad.yml"
-    bad.write_text(text)
+    bad.write_text(text, encoding="utf-8")
     with pytest.raises(spec.SpecError, match="no cube 'nothing'"):
         spec.load(bad)
 
@@ -88,7 +88,7 @@ def test_a_sensors_size_lives_on_its_axes_and_nowhere_else(instrument: spec.Inst
 @pytest.mark.parametrize("module", PREDICTORS, ids=lambda path: f"{path.parent.name}/{path.name}")
 def test_nothing_that_predicts_can_see_the_truth(module: Path) -> None:
     """Comparing predictions with images only means something if the two are kept apart."""
-    source = module.read_text()
+    source = module.read_text(encoding="utf-8")
     assert "truth.yml" not in source
     imported = {
         name
@@ -330,6 +330,8 @@ def test_a_changed_description_only_takes_loading_it_again(tmp_path: Path) -> No
     state = spec.load(copy).initial_state()
     before = compile_instrument(spec.load(copy)).answer("camera_b", state).pixel_to_stage[0][0]
     description = copy / spec.DESCRIPTION
-    description.write_text(description.read_text().replace("f: 200 mm", "f: 100 mm"))
+    description.write_text(
+        description.read_text(encoding="utf-8").replace("f: 200 mm", "f: 100 mm"), encoding="utf-8"
+    )
     after = compile_instrument(spec.load(copy)).answer("camera_b", state).pixel_to_stage[0][0]
     assert abs(after) > abs(before)

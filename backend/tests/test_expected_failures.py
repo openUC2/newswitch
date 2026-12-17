@@ -26,7 +26,7 @@ REFUSED = sorted((Path(__file__).parents[2] / "configs/expected-failures/refused
 
 def expected_of(path: Path) -> list[str]:
     """What a file says must be said about it."""
-    return re.findall(r"^# expected: (.+)$", path.read_text(), re.MULTILINE)
+    return re.findall(r"^# expected: (.+)$", path.read_text(encoding="utf-8"), re.MULTILINE)
 
 
 def test_there_are_some() -> None:
@@ -41,7 +41,7 @@ def test_it_is_refused(path: Path, tmp_path: Path) -> None:
     assert expected, f"{path.name} says nothing about why it is refused"
     with pytest.raises(spec.SpecError) as info:
         instrument = spec.load(path)
-        real = "# run: real" in path.read_text()
+        real = "# run: real" in path.read_text(encoding="utf-8")
         parts = Parts(predictions=NO_PREDICTIONS) if real else twin_parts(instrument, "unwired")
         build_microscope(run_settings(tmp_path), instrument, parts)
     for finding in expected:

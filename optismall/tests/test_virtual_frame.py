@@ -122,8 +122,8 @@ def test_calibrating_the_twin_finds_where_its_holder_truly_is_and_keeps_it_apart
     the rig's); the description stays as it was. The twin's next start mounts it there."""
     copy = tmp_path / "johannes-frame"
     shutil.copytree(FRAME, copy)
-    (copy / "truth.yml").write_text("mount_offset_um: {x: 150.0, y: -80.0}\n")
-    before = (copy / "microscope.yml").read_text()
+    (copy / "truth.yml").write_text("mount_offset_um: {x: 150.0, y: -80.0}\n", encoding="utf-8")
+    before = (copy / "microscope.yml").read_text(encoding="utf-8")
     instrument = spec.load(copy)
     twin = run_settings(tmp_path, calibration_dir=tmp_path / "calibration" / "virtual")
     m = build_microscope(twin, instrument, "virtual")
@@ -152,7 +152,7 @@ def test_calibrating_the_twin_finds_where_its_holder_truly_is_and_keeps_it_apart
     assert result.y_mm == pytest.approx(described.y - 0.080, abs=0.003)
     assert state.last == result
     assert result.saved_to == str(tmp_path / "calibration" / "virtual" / "johannes-frame.yml")
-    assert (copy / "microscope.yml").read_text() == before
+    assert (copy / "microscope.yml").read_text(encoding="utf-8") == before
     again = build_microscope(twin, instrument).space.mounted_holder("slides", "stage").mount
     assert (again.x, again.y) == (pytest.approx(result.x_mm), pytest.approx(result.y_mm))
 
@@ -231,8 +231,8 @@ def test_a_light_that_is_off_is_acquired_at_its_preset_and_the_camera_is_not_sat
 
     copy = tmp_path / "frame"
     shutil.copytree(FRAME, copy)
-    text = (copy / "microscope.yml").read_text()
-    (copy / "microscope.yml").write_text(text.replace("lit: 2 uW", "lit: 9 uW"))
+    text = (copy / "microscope.yml").read_text(encoding="utf-8")
+    (copy / "microscope.yml").write_text(text.replace("lit: 2 uW", "lit: 9 uW"), encoding="utf-8")
     with pytest.raises(Refused, match="lit"):
         spec.load(copy)
 

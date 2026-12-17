@@ -92,7 +92,7 @@ class CalibrationStore:
         if not self.path.is_file():
             return None
         try:
-            file = _File.model_validate(yaml.safe_load(self.path.read_text()))
+            file = _File.model_validate(yaml.safe_load(self.path.read_text(encoding="utf-8")))
         except (ValidationError, yaml.YAMLError) as error:
             why = problems_of(error) if isinstance(error, ValidationError) else [str(error)]
             raise ValueError(f"{self.path}: no calibration store: {'; '.join(why)}") from error
@@ -146,7 +146,7 @@ class CalibrationStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         handle, temporary = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
         try:
-            with os.fdopen(handle, "w") as out:
+            with os.fdopen(handle, "w", encoding="utf-8") as out:
                 yaml.safe_dump(file.model_dump(mode="json"), out, sort_keys=False)
             os.replace(temporary, self.path)
         except BaseException:

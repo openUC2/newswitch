@@ -176,9 +176,11 @@ async def stream_frames(
         finally:
             for task in tasks:
                 task.cancel()
-            for result in await asyncio.gather(*tasks, return_exceptions=True):
+            # Not gather(): cancelled while it waits for tasks already cancelled, it raises a
+            # CancelledError without the message anyio knows its own cancellations by.
+            await asyncio.wait(tasks)
+            for task in tasks:
+                error = None if task.cancelled() else task.exception()
                 # Sending to a client that just left is how most viewers end.
-                if isinstance(result, Exception) and not isinstance(
-                    result, (WebSocketDisconnect, RuntimeError)
-                ):
-                    logger.warning("Stream error: %s", result)
+                if error and not isinstance(error, (WebSocketDisconnect, RuntimeError)):
+                    logger.warning("Stream error: %s", error)

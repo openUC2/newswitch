@@ -27,13 +27,13 @@ def edited(tmp_path: Path, **changes: Any) -> Path:  # noqa: ANN401
     copy = tmp_path / "instrument"
     shutil.copytree(FAKE, copy)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     for key, value in changes.items():
         if value is None:
             del data["settings"][key]
         else:
             data["settings"][key] = value
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return copy
 
 
@@ -90,9 +90,9 @@ def test_no_recording_folder_can_be_stated(tmp_path: Path) -> None:
     """null is stated: uc2_cam_py's own default."""
     copy = edited(tmp_path)
     path = copy / spec.DESCRIPTION
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["settings"]["camera_recording_dir"] = None
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert load_settings(str(copy)).camera_recording_dir is None
 
 
