@@ -13,9 +13,10 @@ export const LivesPlane = () => {
 
   const renderableDetectors = useMemo(() => {
     // What measures at a point (a thermometer) has no image to place.
-    // Of the scene's sample only: another sample's camera looks at another stage.
+    // Of the scene's sample only: another sample's camera looks at another stage. And active
+    // only: a detector that is switched off would cover the live image of one that is not.
     return detectorState?.detectors
-      ?.filter((d) => deliversImages(d) && sees(d.name))
+      ?.filter((d) => d.is_active && deliversImages(d) && sees(d.name))
       .slice(0, MAX_DISPLAYABLE);
   }, [detectorState?.detectors, sees]);
 

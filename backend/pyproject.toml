@@ -79,18 +79,8 @@ native = [
     "newswitch-native ; python_version >= '3.12'",
 ]
 
-[tool.uv.sources]
-newswitch-native = { path = "native" }
-# The optics and the digital twin (../optismall): what the tests run the microscope on, and what
-# `just predict` / `just simulate` run. newswitch itself never imports it.
-optismall = { path = "../optismall", editable = true }
-
-[tool.uv]
-# Root of the MVS SDK that uc2-cam-py (extra "camera") builds against for HikRobot support; it
-# ignores an /opt/MVS installation unless named here. A path without a fitting SDK is no error:
-# uc2-cam-py then builds with the simulated camera only, and its import logs why.
-config-settings-package = { uc2-cam-py = { "cmake.define.MVS_ROOT" = "/opt/MVS" } }
-dev-dependencies =  [
+[dependency-groups]
+dev = [
     "pytest-asyncio>=0.26.0",
     "pytest-cov>=6.1.1",
     "pytest>=8.3.5",
@@ -106,6 +96,18 @@ dev-dependencies =  [
     "arkitekt-lsp>=3.8.1",
     "optismall",
 ]
+
+[tool.uv.sources]
+newswitch-native = { path = "native" }
+# The optics and the digital twin (../optismall): what the tests run the microscope on, and what
+# `just predict` / `just simulate` run. newswitch itself never imports it.
+optismall = { path = "../optismall", editable = true }
+
+[tool.uv]
+# Root of the MVS SDK that uc2-cam-py (extra "camera") builds against for HikRobot support; it
+# ignores an /opt/MVS installation unless named here. A path without a fitting SDK is no error:
+# uc2-cam-py then builds with the simulated camera only, and its import logs why.
+config-settings-package = { uc2-cam-py = { "cmake.define.MVS_ROOT" = "/opt/MVS" } }
 
 
 [tool.ruff.lint]

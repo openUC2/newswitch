@@ -42,7 +42,8 @@ export const LivePlane = (props: { detector: Detector }) => {
   return (
     <mesh ref={meshRef} matrixAutoUpdate={false}>
       <planeGeometry args={[1, 1]} />
-      <meshStandardMaterial
+      {/* unlit: the image shows as streamed, not darkened by the scene's lights */}
+      <meshBasicMaterial
         map={liveTexture}
         side={DoubleSide}
         toneMapped={false}
