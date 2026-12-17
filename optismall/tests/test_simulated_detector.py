@@ -489,7 +489,8 @@ class TestLiveStream:
         thread.join(timeout=10.0)
         assert len(waited) == 5, f"only {len(waited)} of 5 captures got in within 10 s"
         assert max(waited) < 0.5, waited
-        assert len(broadcaster.sent) > 2  # and the stream went on
+        streamed = len(broadcaster.sent)
+        wait_until(lambda: len(broadcaster.sent) > streamed)  # and the stream goes on
 
     def test_stop_acquire_live(
         self, live: tuple[SimulatedDetectorManager, RecordingBroadcaster]

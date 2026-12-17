@@ -39,8 +39,8 @@ async def test_assign_and_get_result(virtual_microscope_app: FastAPI) -> None:
         # Assign work - capture_image with its name
         assign_result = await client.assign("capture_image", {"name": "camera"})
 
-        # Collect events until done
-        events = await collect_until_completed(client, assign_result.task_id)
+        # Collect events until done: rendered and stored, which takes a slow runner seconds
+        events = await collect_until_completed(client, assign_result.task_id, timeout=30.0)
 
         # Should have received events including COMPLETED
         assert len(events) >= 1
