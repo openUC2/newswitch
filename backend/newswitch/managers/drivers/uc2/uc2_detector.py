@@ -277,8 +277,11 @@ class UC2DetectorManager:
 
         Raises:
             TypeError, ValueError: Invalid camera settings.
-            IndexError, RuntimeError: A camera cannot be found or opened. Cameras opened
-                before are closed again.
+            MemoryError, OSError: uc2_cam_py's buffer or disk checks failed. Cameras opened before
+                are closed again, as for every error raised here.
+
+        A camera that is not there (`_open_if_there`) is left out, with a warning: the others, the
+        stage and the lights work without it.
         """
         self.state = detector_state
         self._closed = False
@@ -288,9 +291,11 @@ class UC2DetectorManager:
         options = vendor_options or {}
         try:
             for detector in cameras:
-                camera = self._open(
+                camera = self._open_if_there(
                     detector, options.get(detector.name, {}), recording_dir, debug_window
                 )
+                if camera is None:
+                    continue
                 self._cameras[detector.name] = _OpenCamera(detector=detector, camera=camera)
                 self._apply(detector, camera)
                 _describe(detector, camera)
@@ -300,10 +305,37 @@ class UC2DetectorManager:
         except BaseException:
             self.close()
             raise
-        self.state.detectors = list(cameras)
+        self.state.detectors = [one for one in cameras if one.name in self._cameras]
         self.state.names = [camera.name for camera in self.state.detectors]
 
     # ------------------------------------------------------------------ setup
+
+    @classmethod
+    def _open_if_there(
+        cls,
+        detector: Detector,
+        vendor_options: dict[str, Any],
+        recording_dir: Path | None,
+        debug_window: bool,
+    ) -> uc2_cam_py.Camera | None:
+        """The camera, opened; None, and a warning, when it is not there: this build of uc2_cam_py
+        does not know its vendor, or it is not connected or cannot be opened. Settings that are
+        wrong still stop the start."""
+        vendors = uc2_cam_py.vendors()
+        vendor = detector.manufacturer
+        if vendor is not None and vendor.lower() not in {known.lower() for known in vendors}:
+            logger.warning(
+                "camera %s left out: this uc2_cam_py has no vendor %r (it has %s)",
+                detector.name,
+                vendor,
+                ", ".join(vendors),
+            )
+            return None
+        try:
+            return cls._open(detector, vendor_options, recording_dir, debug_window)
+        except (RuntimeError, IndexError) as exc:
+            logger.warning("camera %s left out: %s", detector.name, exc)
+            return None
 
     @staticmethod
     def _open(

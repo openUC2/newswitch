@@ -258,10 +258,51 @@ def test_a_camera_of_another_size_is_refused(make_manager: ManagerFactory) -> No
         make_manager(vendor_options=small)
 
 
-def test_unknown_vendor_fails(make_manager: ManagerFactory) -> None:
-    """A manufacturer the camera library does not know is an error at startup."""
-    with pytest.raises(ValueError, match="unknown vendor"):
-        make_manager(camera(manufacturer="NoSuchVendor"))
+@pytest.mark.parametrize(
+    ("gone", "why"),
+    [
+        ({"manufacturer": "NoSuchVendor"}, "no vendor 'NoSuchVendor'"),
+        ({"device_index": 7}, "out of range"),
+    ],
+)
+def test_a_camera_that_is_not_there_is_left_out(
+    make_manager: ManagerFactory,
+    caplog: pytest.LogCaptureFixture,
+    gone: dict[str, Any],
+    why: str,
+) -> None:
+    """With a warning that says why; the other one works."""
+    missing, there = camera(**gone), camera()
+    missing.name, there.name = "gone", "there"
+    with caplog.at_level(logging.WARNING):
+        manager = make_manager(missing, there)
+    assert "camera gone left out" in caplog.text and why in caplog.text
+    assert [detector.name for detector in manager.state.detectors] == ["there"]
+    assert manager.state.names == ["there"]
+    assert manager.get_detector_state("gone") is None
+    assert manager.capture_image("there").data.size
+
+
+def test_a_camera_that_cannot_be_opened_is_left_out(
+    make_manager: ManagerFactory, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Another program has it. With no camera left, there are no detectors, and no error."""
+
+    def busy(*_: Any) -> Any:  # noqa: ANN401
+        raise RuntimeError("opened by another process")
+
+    monkeypatch.setattr(UC2DetectorManager, "_open", staticmethod(busy))
+    with caplog.at_level(logging.WARNING):
+        manager = make_manager()
+    assert "opened by another process" in caplog.text
+    assert manager.state.detectors == [] and manager.state.names == []
+    manager.close()
+
+
+def test_a_camera_stated_wrongly_still_stops_the_start(make_manager: ManagerFactory) -> None:
+    """A serial number and an index at once: that is a mistake, not a missing camera."""
+    with pytest.raises(ValueError, match="either serial or index"):
+        make_manager(camera(serial_number="X", device_index=0))
 
 
 def test_unknown_detector(manager: UC2DetectorManager) -> None:

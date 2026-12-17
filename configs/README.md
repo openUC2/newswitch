@@ -503,7 +503,8 @@ A description says what is wired, never whether it is simulated. newswitch runs 
 the `hardware` section wires is driven, what it leaves out is held where it starts (each such
 variable is listed when a server starts), and what nothing can reach yet (a probe, a detector
 without a camera, a wire between signals) stops the start, every such thing listed. A wired camera
-without `uc2_cam_py` stops it too: nothing shows a rendered image in its place.
+without `uc2_cam_py` stops it too: nothing shows a rendered image in its place. One that is not
+connected, or that another program has, is left out with a warning, and the rest starts without it.
 
 Simulating is optismall's (`../optismall`): its twin hands newswitch what it pretends to be, in one
 of three ways, with files of its own (database, images, cache, calibration) beside the rig's:

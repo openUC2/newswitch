@@ -195,8 +195,8 @@ def build_detector_manager(
     """The detectors `parts` hand in, else real cameras through uc2_cam_py, as the description wires
     them; with no detector, a manager of none.
 
-    A wired camera without uc2_cam_py (the extra "camera"), or one that cannot be opened, is an
-    error: startup fails. ``camera_debug_window`` of ``sys_config.yaml`` opens uc2_cam_py's debug
+    Wired cameras without uc2_cam_py (the extra "camera") are an error: startup fails. One that is
+    not connected is left out, with a warning. ``camera_debug_window`` of ``sys_config.yaml`` opens uc2_cam_py's debug
     window per camera; it is read only when cameras are opened.
     """
     if parts is not None and parts.detector is not None:
