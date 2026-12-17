@@ -19,11 +19,11 @@ import numpy as np
 from arkitekt import Task
 from scipy import ndimage
 
-from newswitch.protocols.detector import DetectorManager
-from newswitch.protocols.optics import OpticsManager
+from newswitch.managers.protocols.detector import DetectorManager
+from newswitch.managers.protocols.optics import OpticsManager
+from newswitch.managers.services.stage import Stage, stage_of
+from newswitch.managers.services.values import Values
 from newswitch.routines.common import focus_range, z_sweep
-from newswitch.services.stage import Stage, stage_of
-from newswitch.services.values import Values
 from newswitch.states.autofocus import AutofocusState
 
 #: The Gaussian (px) the Laplacian focus metric is taken over, against pixel noise.

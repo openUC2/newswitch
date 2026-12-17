@@ -11,9 +11,9 @@ import pytest
 from optismall.twin.uc2_bus import VirtualUC2Bus
 from pydantic import TypeAdapter, ValidationError
 
-from newswitch.drivers.uc2 import firmware as fw
-from newswitch.drivers.uc2.replies import Scan, scan_of
-from newswitch.drivers.uc2.rest_bus import UC2RestBus
+from newswitch.managers.drivers.uc2 import firmware as fw
+from newswitch.managers.drivers.uc2.replies import Scan, scan_of
+from newswitch.managers.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.instrument import spec
 from newswitch.instrument.hardware import Board, Firmware, FirmwarePin
 from newswitch.instrument.options import AxisHoming
@@ -419,7 +419,7 @@ def test_a_node_is_identified_and_updated_over_sdo() -> None:
     """Segmented reads of its identity strings; the OTA writes CRC, then size, then the image."""
     can = pytest.importorskip("can")
     canopen = pytest.importorskip("canopen")
-    from newswitch.drivers.uc2 import canopen_sdo
+    from newswitch.managers.drivers.uc2 import canopen_sdo
 
     channel = f"ota-{time.monotonic_ns()}"
     server_bus = can.Bus(interface="virtual", channel=channel, receive_own_messages=False)
@@ -555,7 +555,7 @@ def test_on_start_the_bus_is_brought_to_the_description(
     from dataclasses import replace
 
     from newswitch.actions.uc2 import keep_firmware
-    from newswitch.drivers.uc2.boards import UC2Boards
+    from newswitch.managers.drivers.uc2.boards import UC2Boards
 
     monkeypatch.setattr(fw, "fetch", fake_fetch)
     state = UC2State()
@@ -572,7 +572,7 @@ def test_on_start_the_bus_is_brought_to_the_description(
 def test_the_virtual_bus_is_not_flashed_on_start(monkeypatch: pytest.MonkeyPatch) -> None:
     """Simulated, nothing is real to flash."""
     from newswitch.actions.uc2 import keep_firmware
-    from newswitch.drivers.uc2.boards import UC2Boards
+    from newswitch.managers.drivers.uc2.boards import UC2Boards
 
     monkeypatch.setattr(fw, "fetch", fake_fetch)
     state = UC2State()
@@ -584,7 +584,7 @@ def test_the_virtual_bus_is_not_flashed_on_start(monkeypatch: pytest.MonkeyPatch
 def test_a_failure_on_start_is_said_and_the_server_runs_on() -> None:
     """A bus that cannot be reached: the state says why; nothing raises."""
     from newswitch.actions.uc2 import keep_firmware
-    from newswitch.drivers.uc2.boards import UC2Boards
+    from newswitch.managers.drivers.uc2.boards import UC2Boards
 
     state = UC2State()
     virtual = VirtualUC2Bus(state, firmware=FIRMWARE)
@@ -619,8 +619,8 @@ def test_johannes_frame_pins_what_its_bus_runs() -> None:
 def test_a_board_without_motion_refuses_every_motion_before_sending(transport: str) -> None:
     """Moves, homing and the objective changer are refused with no connection asked for: nothing
     can reach the board (there is none here, and the refusal comes first)."""
-    from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
-    from newswitch.drivers.uc2.rest_bus import UC2RestBusConfig
+    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+    from newswitch.managers.drivers.uc2.rest_bus import UC2RestBusConfig
 
     bus = (
         UC2RestBus(UC2State(), UC2RestBusConfig(allow_motion=False))
@@ -658,7 +658,7 @@ def test_johannes_frame_moves_its_stage_on_its_board() -> None:
 
 def test_johannes_frame_talks_canopen_on_can0_with_its_node_ids(tmp_path: Path) -> None:
     """Its bus is the Pi's can0, with this frame's node map, not uc2canopen's defaults."""
-    from newswitch.drivers.uc2.canopen_bus import UC2CanBus
+    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus
     from newswitch.microscope.parts import build_uc2_bus
 
     instrument = spec.load(Path(__file__).parents[2] / "configs" / "johannes-frame")
@@ -691,7 +691,7 @@ def test_a_laser_on_its_own_node_is_set_there() -> None:
     """A laser channel with a node goes to that node; without one, the bus's laser node."""
     import koil
 
-    from newswitch.drivers.uc2.actuators import Laser, LaserConfig
+    from newswitch.managers.drivers.uc2.actuators import Laser, LaserConfig
 
     calls: list[tuple] = []
 
@@ -711,7 +711,7 @@ def test_a_laser_on_its_own_node_is_set_there() -> None:
 def test_an_axis_homes_as_it_says_over_the_defaults() -> None:
     """Its own direction, speed, timeout, back-off and polarity; the rest the bus's home_*. The
     polarity and back-off are written to its node before homing starts."""
-    from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 
     config = UC2CanBusConfig(
         node_z=13,
@@ -775,8 +775,8 @@ def test_a_move_that_never_says_it_runs_is_over_soon() -> None:
     after MOVE_START_S, not after the move timeout; a long one once it stops."""
     import time
 
-    from newswitch.drivers.uc2 import canopen_bus
-    from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+    from newswitch.managers.drivers.uc2 import canopen_bus
+    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 
     class Motor:
         seen = True
@@ -816,8 +816,8 @@ def test_a_short_absolute_move_is_over_once_a_broadcast_says_it_is_there() -> No
     also broadcasts 0 of a motor anywhere."""
     import time
 
-    from newswitch.drivers.uc2 import canopen_bus
-    from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+    from newswitch.managers.drivers.uc2 import canopen_bus
+    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 
     class Motor:
         seen = True
@@ -855,7 +855,7 @@ def test_a_zero_from_an_axis_at_rest_known_elsewhere_is_not_believed() -> None:
     """The motor firmware alternates its position broadcast with one saying 0, at rest too: that 0
     is dropped while the axis is known elsewhere; a real 0 (after homing, or reached moving) is
     not."""
-    from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 
     bus = UC2CanBus(UC2State(), UC2CanBusConfig())
     seen = [bus._believed("X", steps, running=False) for steps in (-58692, 0, -58692, 0)]
@@ -868,7 +868,7 @@ def test_a_zero_from_an_axis_at_rest_known_elsewhere_is_not_believed() -> None:
 def test_a_moving_axis_is_passed_on_ten_times_a_second_and_where_it_stops_always() -> None:
     """A node broadcasts every 10 ms while running: a tenth of that is passed on; the report of it
     standing still is passed on at once."""
-    from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 
     bus = UC2CanBus(UC2State(), UC2CanBusConfig(position_update_min_interval_s=0.1))
 

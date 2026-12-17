@@ -6,7 +6,7 @@ it has samples (`Instrument.samples`), each on a stage of its own. Everything th
 placed in its sample's hub, by a route through the graph:
 
 - ``stage:<cube>``: where that sample's stage is, the sum of what moves it sideways
-  (`newswitch.services.stage.where`); the mount, ``stage:<cube> -> sample:<cube>``, says where the
+  (`newswitch.managers.services.stage.where`); the mount, ``stage:<cube> -> sample:<cube>``, says where the
   holder sits on it. What sits on the stage insert (a thermometer) is placed on the stage;
 - ``detector:<name>``: what a detector delivers, an axis for each of its axes, as it is now; it
   goes to the stage of the sample it sees;
@@ -14,7 +14,7 @@ placed in its sample's hub, by a route through the graph:
 - a holder's places (``well:<cube>:B3``), from its geometry.
 
 The bare names ``sample``, ``stage`` and ``well:B3`` are short for the ones of a sample understood
-from what looks (`newswitch.services.space.SpaceManager.resolve`).
+from what looks (`newswitch.managers.services.space.SpaceManager.resolve`).
 
 A system has named, typed axes (`Axis`); an edge is one of mikro's kinds (`Transformation`). A
 BY_DIMENSION is parts side by side over named axes, and says nothing about an axis no part names: a

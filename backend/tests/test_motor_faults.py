@@ -16,7 +16,7 @@ from arkitekt import Task
 from optismall.twin.drivers import Simulated
 from optismall.twin.parts import build_microscope
 
-from newswitch.drivers.base import Context, Report, register_driver
+from newswitch.managers.drivers.base import Context, Report, register_driver
 from newswitch.instrument import spec
 from newswitch.instrument.options import OtherOptions
 from newswitch.instrument.spec import Variable

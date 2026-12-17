@@ -10,9 +10,9 @@ import pytest
 
 uc2_cam_py = pytest.importorskip("uc2_cam_py")
 
-from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager  # noqa: E402
 from newswitch.instrument import parts as instrument_parts  # noqa: E402
 from newswitch.instrument import spec  # noqa: E402
+from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager  # noqa: E402
 from newswitch.states.detector import DetectorState  # noqa: E402
 
 FRAME = Path(__file__).parents[2] / "configs" / "johannes-frame"

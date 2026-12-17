@@ -24,15 +24,15 @@ import numpy as np
 from arkitekt import AssignPrompt, Task
 from koil import unkoil
 
-from newswitch import protocols
 from newswitch.calibration.models import MeasuredMount
 from newswitch.calibration.states import MountCalibrationState
-from newswitch.drivers.uc2.boards import UC2Boards
 from newswitch.instrument.space import holder_to_stage
 from newswitch.instrument.spec import _UNITS, Calibration, Instrument, Mount
-from newswitch.protocols.uc2 import UC2BusManager
-from newswitch.services.space import SpaceManager
-from newswitch.services.values import Values
+from newswitch.managers import protocols
+from newswitch.managers.drivers.uc2.boards import UC2Boards
+from newswitch.managers.protocols.uc2 import UC2BusManager
+from newswitch.managers.services.space import SpaceManager
+from newswitch.managers.services.values import Values
 
 logger = logging.getLogger(__name__)
 

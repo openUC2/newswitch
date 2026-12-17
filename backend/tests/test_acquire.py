@@ -23,7 +23,7 @@ from newswitch.models.acquisition import (
     AcquisitionPosition,
     AcquisitionStack,
 )
-from newswitch.protocols.dataset_store import AcquiredRecord
+from newswitch.managers.protocols.dataset_store import AcquiredRecord
 from newswitch.routines.acquire import acquire as run_plan
 from tests.conftest import acquisition as plan
 from tests.conftest import run_settings

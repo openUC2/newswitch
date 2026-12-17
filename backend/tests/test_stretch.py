@@ -1,8 +1,8 @@
-"""How a gray frame is stretched for a live stream (`newswitch.drivers.stretch`)."""
+"""How a gray frame is stretched for a live stream (`newswitch.managers.drivers.stretch`)."""
 
 import numpy as np
 
-from newswitch.drivers.stretch import STRETCH_SAMPLE, full_scale, stretch_range
+from newswitch.managers.drivers.stretch import STRETCH_SAMPLE, full_scale, stretch_range
 
 
 def test_a_dim_frame_is_stretched_between_its_percentiles_not_its_hot_pixel() -> None:

@@ -15,8 +15,8 @@ from PIL import Image
 
 from newswitch.microscope.parts import Microscope
 from newswitch.models.io import FileFormat
-from newswitch.protocols import DetectorManager
-from newswitch.services.io import LocalFileConfig, LocalFileIOManager
+from newswitch.managers.protocols import DetectorManager
+from newswitch.managers.services.io import LocalFileConfig, LocalFileIOManager
 from newswitch.states.io import IOState
 
 # Type alias for the detector with IO fixture return type

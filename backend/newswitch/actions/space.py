@@ -4,10 +4,10 @@ from typing import Optional
 
 from arkitekt import Task
 
-from newswitch import protocols
+from newswitch.managers import protocols
+from newswitch.managers.services.space import SpaceManager
+from newswitch.managers.services.values import Values
 from newswitch.models.space import Position
-from newswitch.services.space import SpaceManager
-from newswitch.services.values import Values
 
 
 def _looking(space: SpaceManager, detector: Optional[str], sample: Optional[str] = None) -> str:

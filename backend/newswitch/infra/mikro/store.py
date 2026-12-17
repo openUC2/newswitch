@@ -53,10 +53,14 @@ from newswitch.infra.mikro.stream import (
 from newswitch.infra.stage_view import StageView
 from newswitch.instrument import spec
 from newswitch.instrument.spec import Instrument
+from newswitch.managers.protocols.dataset_store import (
+    AcquiredChannel,
+    AcquiredPlane,
+    AcquiredRecord,
+)
 from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquiredDataset
 from newswitch.models.space import DimensionPart
-from newswitch.protocols.dataset_store import AcquiredChannel, AcquiredPlane, AcquiredRecord
 
 #: The axes a dataset shares with the stage's space.
 SPATIAL = ("z", "y", "x")

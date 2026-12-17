@@ -10,7 +10,7 @@ The board and its firmware (``hardware.boards.<board>.firmware``) come from the 
 ``NEWSWITCH_CONFIG`` names; ``--port`` / ``--transport`` override it, or stand in for it. This talks to
 the port directly, so nothing else may hold it (stop a running server first; a running agent has the
 same as actions: ``uc2_scan_nodes``, ``update_firmware``). What is flashed and how:
-`newswitch.drivers.uc2.firmware`.
+`newswitch.managers.drivers.uc2.firmware`.
 """
 
 from __future__ import annotations
@@ -22,13 +22,13 @@ import os
 import sys
 from typing import Optional
 
-from newswitch.drivers.uc2 import firmware as fw
-from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
-from newswitch.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
 from newswitch.instrument.hardware import Firmware
 from newswitch.logging_setup import console, setup_logging
+from newswitch.managers.drivers.uc2 import firmware as fw
+from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+from newswitch.managers.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
+from newswitch.managers.protocols.uc2 import UC2BusManager
 from newswitch.models.uc2 import UC2Node
-from newswitch.protocols.uc2 import UC2BusManager
 from newswitch.settings import CONFIG_ENV_VAR
 from newswitch.states.uc2 import UC2State
 

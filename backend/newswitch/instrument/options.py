@@ -2,7 +2,7 @@
 checked when the description is read (`newswitch.instrument.hardware`), on a twin as on a rig.
 
 A driver newswitch knows nothing of registers its own (`register_options`, through
-`newswitch.drivers.base.register_driver`). One that is not registered when a description is read
+`newswitch.managers.drivers.base.register_driver`). One that is not registered when a description is read
 keeps what was stated (`OtherOptions`) until it is built.
 """
 

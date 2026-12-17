@@ -13,7 +13,7 @@ import pytest
 import zarr
 
 from newswitch.models.acquisition import AcquisitionChannel
-from newswitch.protocols.dataset_store import (
+from newswitch.managers.protocols.dataset_store import (
     AcquiredRecord,
     FrameMemory,
     StreamingDatasetStore,

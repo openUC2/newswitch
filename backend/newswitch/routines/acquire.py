@@ -27,9 +27,20 @@ from typing import Any, Callable
 import numpy as np
 from arkitekt import Task
 
-from newswitch import protocols
 from newswitch.instrument.space import AxisMap, affine_part, to_parts, zyx_rows
 from newswitch.instrument.spec import Dark, Move
+from newswitch.managers import protocols
+from newswitch.managers.protocols.dataset_store import (
+    AcquiredChannel,
+    AcquiredPlane,
+    AcquiredRecord,
+    DatasetStore,
+    FrameMemory,
+    RecordStream,
+    StreamingDatasetStore,
+)
+from newswitch.managers.services.space import AXIS_TYPES, SpaceManager
+from newswitch.managers.services.values import Values
 from newswitch.models.acquisition import (
     AcquiredDataset,
     AcquisitionChannel,
@@ -39,18 +50,7 @@ from newswitch.models.acquisition import (
 )
 from newswitch.models.devices import Detector
 from newswitch.models.space import Axis, DimensionPart
-from newswitch.protocols.dataset_store import (
-    AcquiredChannel,
-    AcquiredPlane,
-    AcquiredRecord,
-    DatasetStore,
-    FrameMemory,
-    RecordStream,
-    StreamingDatasetStore,
-)
 from newswitch.routines.pace import Timing, Writes
-from newswitch.services.space import AXIS_TYPES, SpaceManager
-from newswitch.services.values import Values
 
 logger = logging.getLogger(__name__)
 

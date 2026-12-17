@@ -20,15 +20,15 @@ import pytest
 
 uc2_cam_py = pytest.importorskip("uc2_cam_py")
 
-from newswitch.drivers import readout  # noqa: E402
-from newswitch.drivers.uc2 import uc2_detector  # noqa: E402
-from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager, _pixels, _plane  # noqa: E402
+from newswitch.managers.drivers import readout  # noqa: E402
+from newswitch.managers.drivers.uc2 import uc2_detector  # noqa: E402
+from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager, _pixels, _plane  # noqa: E402
 from newswitch.infra.streaming import FrameBroadcaster  # noqa: E402
 from newswitch.instrument import parts as instrument_parts  # noqa: E402
 from newswitch.instrument import spec  # noqa: E402
 from newswitch.models.devices import AxisWindow, Detector, DetectorAxis  # noqa: E402
-from newswitch.protocols import DetectorManager  # noqa: E402
-from newswitch.protocols.frame_sink import (  # noqa: E402
+from newswitch.managers.protocols import DetectorManager  # noqa: E402
+from newswitch.managers.protocols.frame_sink import (  # noqa: E402
     FrameSink,
     NewestOnlySink,
     RgbaFrame,

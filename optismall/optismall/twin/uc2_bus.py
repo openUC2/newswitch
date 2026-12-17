@@ -12,11 +12,11 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
-from newswitch.drivers.uc2.event_broker import UC2EventBroker
-from newswitch.drivers.uc2.firmware import wanting
-from newswitch.drivers.uc2.replies import GalvoFlags, ObjectiveStatus
 from newswitch.instrument.hardware import Firmware
 from newswitch.instrument.options import AxisHoming, UC2CanBusConfig, UC2RestBusConfig
+from newswitch.managers.drivers.uc2.event_broker import UC2EventBroker
+from newswitch.managers.drivers.uc2.firmware import wanting
+from newswitch.managers.drivers.uc2.replies import GalvoFlags, ObjectiveStatus
 from newswitch.models.uc2 import (
     STAGE_AXES,
     HomingChanged,
@@ -28,7 +28,7 @@ from newswitch.models.uc2 import (
 from newswitch.states.uc2 import UC2State
 
 if TYPE_CHECKING:  # pragma: no cover
-    from newswitch.drivers.uc2.firmware import FirmwareImage, Report
+    from newswitch.managers.drivers.uc2.firmware import FirmwareImage, Report
 
 #: What a simulated node is, by its node id (as the uc2canopen node map has them).
 _VIRTUAL_KINDS = {

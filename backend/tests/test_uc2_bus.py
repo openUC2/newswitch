@@ -8,14 +8,14 @@ from optismall.twin.drivers import unwired
 from optismall.twin.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 
 from newswitch.actions.values import home_objective
-from newswitch.drivers.uc2.actuators import Stepper, StepperConfig, Turret
-from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
-from newswitch.drivers.uc2.dispatch import apply_uc2_event
+from newswitch.managers.drivers.uc2.actuators import Stepper, StepperConfig, Turret
+from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+from newswitch.managers.drivers.uc2.dispatch import apply_uc2_event
 from newswitch.instrument import spec
 from newswitch.models.uc2 import BusError, EStopChanged, MotionDone, NodeSeen, PositionUpdate
-from newswitch.protocols.uc2 import UC2BusManager
+from newswitch.managers.protocols.uc2 import UC2BusManager
 from newswitch.reference import REFERENCE_INSTRUMENT
-from newswitch.services.values import Values
+from newswitch.managers.services.values import Values
 from newswitch.states.uc2 import UC2State
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 

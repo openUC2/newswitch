@@ -23,7 +23,7 @@ Files: backend/app.py, backend/main_fastapi.py, newswitch/microscope/registry.py
 - `main.py` is where to start: the steps every way of serving shares (registry → serve; settings → `load_devices(config)`, the instrument, as the app context `Run`; `python main.py [arkitekt|fastapi]`, the agent by default). `app.py` is the agent (below). `main_fastapi.py` (`create_fastapi_registry`, `create_app`, the uvicorn factory `create`, `main`) bootstraps the FastAPI app, reads the instrument (`Run.of(config, ...)`), creates its registry (`create_fastapi_registry(instrument)` → `App`: a fresh one the global microscope registry is merged into, the module-level startup hook `provide_frame_broadcaster(run: Run) -> FrameSink`, which provides a new `FrameBroadcaster` as the detectors' `FrameSink`, then `declare_ui`, for which alone the instrument counts) and serves it through arkitekt-fastapi:
   `configure_fastapi(app=..., app_registry=registry.registry, app_context=run, db_file=config.db_path, ...)`, then adds the auth and account routes (`newswitch/infra/accounts/`) and the module-level routers of `newswitch/infra/http/` (`liveview.router` at `/stream`, `files.router`, `cache.router`).
   The agent's journal and task history go into `arkitekt_agent.db` (`db_path` in the description's `settings`).
-- `microscope/registry.py` declares `app`, `App("newswitch", app_context=Run)` (with `IDENTIFIER`, `VERSION`, `DESCRIPTION` for the served apps), and includes every part registry of `microscope/apps/` on import: the models (`MODELS`, `microscope/models.py`), the startup hooks (`microscope/startup.py`), and each state, context, action and background task. `app.py` and `main_fastapi.py` both include it. The parts: `core` (the models, io, hooks, expanse, calibration, light path, metadata, cache, the contexts `FrameSink` and `DatasetStore`, the action `clear_expanse`); `values` (the variables: `MoveState`, `SwapState`, `TuneState`, `SourceState`, `Values`, `move`, `move_one`, `move_home`, `swap`, `tune`); `detector`; `uc2` (a UC2 board in the instrument's `hardware` section, with its two background tasks); what needs several parts: `focus` (the state `AutofocusState` provided by `provide_focus`, and `run_autofocus`, `calibrate_light_path`, `scan_region`) and `acquisition` (`acquire`, `acquire_mda`). A part merges the parts it names things of, so what reaches an app through two parts counts once. What is registered does not depend on the instrument, which is known only at run time, through the app context `Run`: a part the instrument lacks (no UC2 board, no detector, no variables) is built all the same, empty, and every context and state is always provided. An argument naming a part (a stage, a variable, a detector, a board) is `Annotated[str, withStateChoices("self.<state>.<list>")]`, chosen from what its state lists (`self.move.homes`, `self.uc2.boards`, ...). States are published under short names, the class without `State` in lower case (`detector`, `move`, `uc2`, ...): a microscope without one lists nothing, and an action asked anyway refuses by name. The declaration has to be static: `arkitekt plugin build` runs `arkitekt inspect all app` inside the image, which imports the module-level `app` without any app context and bakes the declared actions, states and bloks into the release (`just agent-inspect` runs that locally, with `NEWSWITCH_CONFIG` unset). The `FrameSink` context (a runtime-checkable protocol, `newswitch.protocols.frame_sink.FrameSink`: where the detectors send their frames) is declared by the core but provided by the entry file, with a startup hook of its own; the `services` come from the entry file too, whose app merges the microscope's and registers how the frames are watched and the UI (`declare_agent_ui` for the agent's bloks, which ship with newswitch; `declare_ui` for the description's `ui` bloks). Nothing is declared on the microscope's registry from outside: it lives as long as the process. The bloks are validated strictly against what was registered: a blok calling an action newswitch does not register is refused.
+- `microscope/registry.py` declares `app`, `App("newswitch", app_context=Run)` (with `IDENTIFIER`, `VERSION`, `DESCRIPTION` for the served apps), and includes every part registry of `microscope/apps/` on import: the models (`MODELS`, `microscope/models.py`), the startup hooks (`microscope/startup.py`), and each state, context, action and background task. `app.py` and `main_fastapi.py` both include it. The parts: `core` (the models, io, hooks, expanse, calibration, light path, metadata, cache, the contexts `FrameSink` and `DatasetStore`, the action `clear_expanse`); `values` (the variables: `MoveState`, `SwapState`, `TuneState`, `SourceState`, `Values`, `move`, `move_one`, `move_home`, `swap`, `tune`); `detector`; `uc2` (a UC2 board in the instrument's `hardware` section, with its two background tasks); what needs several parts: `focus` (the state `AutofocusState` provided by `provide_focus`, and `run_autofocus`, `calibrate_light_path`, `scan_region`) and `acquisition` (`acquire`, `acquire_mda`). A part merges the parts it names things of, so what reaches an app through two parts counts once. What is registered does not depend on the instrument, which is known only at run time, through the app context `Run`: a part the instrument lacks (no UC2 board, no detector, no variables) is built all the same, empty, and every context and state is always provided. An argument naming a part (a stage, a variable, a detector, a board) is `Annotated[str, withStateChoices("self.<state>.<list>")]`, chosen from what its state lists (`self.move.homes`, `self.uc2.boards`, ...). States are published under short names, the class without `State` in lower case (`detector`, `move`, `uc2`, ...): a microscope without one lists nothing, and an action asked anyway refuses by name. The declaration has to be static: `arkitekt plugin build` runs `arkitekt inspect all app` inside the image, which imports the module-level `app` without any app context and bakes the declared actions, states and bloks into the release (`just agent-inspect` runs that locally, with `NEWSWITCH_CONFIG` unset). The `FrameSink` context (a runtime-checkable protocol, `newswitch.managers.protocols.frame_sink.FrameSink`: where the detectors send their frames) is declared by the core but provided by the entry file, with a startup hook of its own; the `services` come from the entry file too, whose app merges the microscope's and registers how the frames are watched and the UI (`declare_agent_ui` for the agent's bloks, which ship with newswitch; `declare_ui` for the description's `ui` bloks). Nothing is declared on the microscope's registry from outside: it lives as long as the process. The bloks are validated strictly against what was registered: a blok calling an action newswitch does not register is refused.
 - `microscope/parts.py` is data and functions: `build_microscope(settings, instrument)` creates the **state objects** and the **manager implementations** of the configured parts and returns them as a `Microscope` record (no sink: detector managers take none; `DetectorManager.acquire_live(sink)` streams to the sink it is given).
 - `microscope/run.py::Run` is the app context: the settings, instrument and mikro of one run, and its one `build_microscope` (`Run.microscope`, made on the first hook: hooks see only the app context, and the parts depend on each other). Each part's startup hook in `microscope/apps/` is a plain module-level function handing out what that build made, as dependency-injection tuples used by registered functions.
 - `actions/` holds the plain action, background and shutdown functions the registries of `microscope/apps/` register, one module per part: `core.py` (`clear_expanse`), `stage.py`, `illumination.py`, `detector.py` (also `run_detector_loop`, `close_detector`), `objective.py`, `filter_bank.py`, `uc2.py` (also `run_uc2_bus`, `run_uc2_event_dispatch`). The routines needing several parts live in `routines/`.
@@ -31,9 +31,9 @@ Files: backend/app.py, backend/main_fastapi.py, newswitch/microscope/registry.py
 ### Key pieces
 
 - **States** (`newswitch/states/`, one module per state) are created once at startup (a part the instrument lacks keeps an empty state that shared managers read): `StageState`, `IlluminationState`, `CameraState`, `ObjectiveState`, `FilterBankState`, `IOState`, `HookState`, `ExpanseState`, `CalibrationState`, `LightPathState`, `AutofocusState`, `UC2State`. The values they hold and the actions exchange are the models in `newswitch/models/`.
-- **Managers** are concrete implementations of the protocol interfaces (`newswitch/protocols/`):
-  - drivers (`newswitch/drivers/`): `VirtualStageManager`, `VirtualLEDManager`, `OpticsDetectorManager` (or `UC2DetectorManager` for real cameras, see below), `VirtualObjectiveManager`, `VirtualFilterBankManager`; on UC2 hardware the bus-based managers in `drivers/uc2/`
-  - services (`newswitch/services/`): `AcquisitionManager`, `LocalCacheManager`, `CalibrationManager`, `ExpanseManager`, `LocalFileIOManager`, `LightPathManager`, `MetadataManager`, `PythonHookManager`
+- **Managers** are concrete implementations of the protocol interfaces (`newswitch/managers/protocols/`):
+  - drivers (`newswitch/managers/drivers/`): `VirtualStageManager`, `VirtualLEDManager`, `OpticsDetectorManager` (or `UC2DetectorManager` for real cameras, see below), `VirtualObjectiveManager`, `VirtualFilterBankManager`; on UC2 hardware the bus-based managers in `managers/drivers/uc2/`
+  - services (`newswitch/managers/services/`): `AcquisitionManager`, `LocalCacheManager`, `CalibrationManager`, `ExpanseManager`, `LocalFileIOManager`, `LightPathManager`, `MetadataManager`, `PythonHookManager`
 - **FrameSink**: the context the detectors stream to, declared by the core registry and provided by the entry file's startup hook (`app.py`: a `LovekitSink`, of no cameras without detectors; `main_fastapi.py`: a `FrameBroadcaster`, which keeps the newest frame per detector for the websocket live view).
 - **Startup hooks** (`app.register_startup`, one per part): `provide_core`, `provide_values`, `provide_detector`, `provide_uc2`, and `provide_focus` for the focus group — module-level functions in `microscope/apps/` with static return annotations, each returning its part's managers and states to the agent. Startup hooks get only the app context injected (no states/contexts exist yet) and none sees another's result, which is why they share one `build_microscope`, held by `Run`; an absent part's manager is never constructed (on hardware nothing talks to the bus for it): the hook returns it as None, so that context is not provided, while every state is. The entry files add one module-level startup hook each that provides the `FrameSink` (`provide_lovekit_sink`, `provide_frame_broadcaster`).
 - **Shutdown hooks** (`app.register_shutdown`): `close_detector` closes the detector manager (stops and releases the cameras, which
@@ -82,10 +82,10 @@ What a tool reports as its result goes through `console("<tool>")` (loggers unde
 
 Libraries: a library that logs to a logger of its own name without a handler, or is handed a
 logger of the `newswitch` tree, follows these levels and this file. uc2_cam_py is such a library:
-`drivers/uc2/uc2_detector.py` hands each camera `logging.getLogger("newswitch.camera.<name>")`,
+`managers/drivers/uc2/uc2_detector.py` hands each camera `logging.getLogger("newswitch.camera.<name>")`,
 which also gets what its C++ core says. `route_to_root` and `log_prints` take away the handlers
 of a library that attaches its own, or turn its prints into records (uc2rest while its client is
-built, `drivers/uc2/rest_bus.py`). Not covered: `arkitekt run …` (arkitekt's command line sets up
+built, `managers/drivers/uc2/rest_bus.py`). Not covered: `arkitekt run …` (arkitekt's command line sets up
 logging itself and does not call `app.main`), uvicorn's reloader process under `--reload`,
 warnings raised while the backend is imported, prints of libraries outside `log_prints` (uc2rest
 while it runs), native output.
@@ -110,11 +110,11 @@ Managers are protocol implementations that mutate state and provide behavior:
   twin: its images come from what optismall's simulator traces, and it simulates the camera readout
   too (region of interest, binning, frame rate, acquisition sessions). newswitch never builds it: a
   twin hands it in (`Parts.detector`).
-- **UC2DetectorManager** (`drivers/uc2/uc2_detector.py`) drives real cameras through the
+- **UC2DetectorManager** (`managers/drivers/uc2/uc2_detector.py`) drives real cameras through the
   camera library uc2_cam_py (extra `camera`, see below); acquisition sessions are recorded to
   `.uc2rb` files.
 
-All implement `DetectorManager` (`protocols/detector.py`): besides activation, exposure and
+All implement `DetectorManager` (`managers/protocols/detector.py`): besides activation, exposure and
 gain it covers frame rate, binning and windows (`update_detector`; `frame_rate=0` removes the
 limit, an axis no window names is read whole), snapshots with their timing
 (`capture_image` returns a `DetectorFrame`, always the `(y, x)` image; `capture_channels` every
@@ -127,18 +127,18 @@ A detector has no width and height: it has **axes** (`Detector.axes`, from
 Of each spatial axis with a size it reads a **window** (`window_start`, `window_size`, in unbinned
 steps; `set_window`), and a sensor's own pixels bin (`binnable`); `delivered_size` is what an image
 has along it. For a camera the windows are its region of interest; for a scan the part scanned, at
-the same step: a smaller field, not a zoom. `newswitch/drivers/readout.py` checks windows and reads
+the same step: a smaller field, not a zoom. `newswitch/managers/drivers/readout.py` checks windows and reads
 them out for every manager. The `Detector` in
 `CameraState` holds everything about a detector: how it is configured and opened, what the
 device reports (identity, sensor, ranges, capabilities), the current settings and whether it
 records; the managers keep it up to date, so the frontend sees all of it.
 
 - **VirtualObjectiveManager** updates `ObjectiveState` (selected lens, magnification data).
-- **LocalFileIOManager** (`services/io/`) writes/reads image files in `image_dir` and updates `IOState`.
+- **LocalFileIOManager** (`managers/services/io/`) writes/reads image files in `image_dir` and updates `IOState`.
 
 ### Light paths, calibration and metadata
 
-- **LightPathManager** (`services/light_path.py`) derives the light paths from the parts the
+- **LightPathManager** (`managers/services/light_path.py`) derives the light paths from the parts the
   microscope has: light sources (behind a dichroic), stage, objective turret and filter bank
   appear only when configured, nothing is hardcoded. A detector-only instrument (e.g.
   `cam-test`) gets a path with just its detector, so capture works there too. The snapshot a frame carries is a `LightPathSnapshot`
@@ -150,7 +150,7 @@ records; the managers keep it up to date, so the frontend sees all of it.
   light path in `CalibrationState`, as the optics predict it where nothing was measured
   (`OpticsManager.scale_under`). A window is not part of what a calibration is of. The stage ends
   where it started.
-- **SpaceManager** (`services/space.py`) is the one place a pixel is placed: the coordinate graph
+- **SpaceManager** (`managers/services/space.py`) is the one place a pixel is placed: the coordinate graph
   of `newswitch/instrument/space.py`, modelled on mikro's, with each **sample** a hub of its own
   (`sample:<cube>`, on its stage `stage:<cube>`: an instrument may have several,
   `Instrument.samples`, each detector seeing one at a time, the one the swaps on its way leave
@@ -172,7 +172,7 @@ records; the managers keep it up to date, so the frontend sees all of it.
   (`systems`, `transformations`), each sample's mount and what it is mounted on (`samples`), every
   imaging detector's placement as a 4x4 and where each point detector measures (`points`), each
   with its sample.
-- **MetadataManager** (`services/metadata.py`) places each frame by `SpaceManager.placement`;
+- **MetadataManager** (`managers/services/metadata.py`) places each frame by `SpaceManager.placement`;
   an acquisition keeps a record per position and detector (`AcquiredRecord`), along its own axes,
   placed by its detector's route (`SpaceManager.record_map`, as BY_DIMENSION parts: `to_parts`).
 - **Holders** (`newswitch/instrument/holders/*.yml`): a slide, a dish, a 96-well plate, each a
@@ -182,11 +182,11 @@ records; the managers keep it up to date, so the frontend sees all of it.
 ### Hooks
 
 Acquisition hooks (`models/hooks.py`) run through `PythonHookManager`
-(`services/hooks/manager.py`), which runs each hook with the handler registered for its
+(`managers/services/hooks/manager.py`), which runs each hook with the handler registered for its
 type. `execute` refuses a hook without a handler (`UnsupportedHook`) rather than skipping
 it, and `check(hooks, level)` validates the hooks of an acquisition before anything moves.
 `SoftwareAutofocusHook` (`z_range`, `steps`) is handled by
-`services/hooks/software_autofocus.py`, registered only with a stage and a detector;
+`managers/services/hooks/software_autofocus.py`, registered only with a stage and a detector;
 `ZCalibrationHook` has no handler, so it is refused. In a multidimensional acquisition
 `m_hooks` run at the start, `t_hooks` per timepoint, `p_hooks` after the stage moved to the
 position (the stack is then centred on the refocused z), and an autofocus among the
@@ -211,7 +211,7 @@ is the entry's `vendor`, passed on unchanged; vendor-specific options come from 
   /opt/MVS`); without a fitting SDK it builds with its simulated camera only, and its import logs
   why. CI leaves the extra out; the camera tests skip there.
 - uc2_cam_py delivers every image as `(H, W, C)`, a single channel (mono, raw Bayer) with C = 1.
-  `_pixels` in `drivers/uc2/uc2_detector.py` drops that channel axis as a view (only it, so a
+  `_pixels` in `managers/drivers/uc2/uc2_detector.py` drops that channel axis as a view (only it, so a
   one-row window keeps its row), so a mono image is `(y, x)` everywhere and `capture_frame`
   hands its ring slot on without a copy.
 - The live stream does not poll: a streaming camera calls back with each new image
@@ -222,7 +222,7 @@ is the entry's `vendor`, passed on unchanged; vendor-specific options come from 
   may reuse while it is read: it is sent only if `ImgData.is_valid()` still holds afterwards. A
   sink that takes RGBA (`RgbaSink`: lovekit's) gets it scaled to the stream's width and converted
   by uc2_cam_py (`ImgData.to_rgba`, in C++ without the GIL, a few ms on a Pi; a gray image is
-  stretched between the levels `newswitch.drivers.stretch` samples from the slot), as an
+  stretched between the levels `newswitch.managers.drivers.stretch` samples from the slot), as an
   `RgbaFrame`; any other sink gets a copy.
 - A camera acquires while anyone holds it (live stream, snapshot, debug window); every
   start is a new session and, with `store_image_data`, a new `.uc2rb` file in
@@ -241,7 +241,7 @@ Managers are used in two places:
 
 ## Two ways to serve
 
-Files: backend/main.py, backend/app.py, backend/main_fastapi.py, newswitch/protocols/frame_sink.py, newswitch/infra/streaming/lovekit.py, newswitch/infra/ui/
+Files: backend/main.py, backend/app.py, backend/main_fastapi.py, newswitch/managers/protocols/frame_sink.py, newswitch/infra/streaming/lovekit.py, newswitch/infra/ui/
 
 - Both entry files declare the same microscope (both include `newswitch.microscope.registry.app`), register on it what is particular to them, among it a module-level startup hook that provides the `FrameSink`, and run it with a `Run` of the description `NEWSWITCH_CONFIG` names (`main.py`; `python main.py [arkitekt|fastapi]`, the agent by default).
 - Detectors only know the `FrameSink` protocol: `start_broadcasting()` and `broadcast_sync(slot, frame)`, called from the detector's thread. It is a context the microscope registry registers; each entry file provides it its way.
@@ -285,8 +285,8 @@ File: newswitch/infra/http/liveview.py
 - Managers and states of the configured parts: newswitch/microscope/parts.py
 - Actions, background and shutdown functions: newswitch/actions/ (one module per part); routines: newswitch/routines/
 - Locks: newswitch/microscope/locks.py
-- Manager protocols: newswitch/protocols/; states: newswitch/states/; models: newswitch/models/
+- Manager protocols: newswitch/managers/protocols/; states: newswitch/states/; models: newswitch/models/
 - The instrument: newswitch/instrument/ and configs/README.md
-- Manager implementations: newswitch/drivers/ (uc2/, held.py) and newswitch/services/
+- Manager implementations: newswitch/managers/drivers/ (uc2/, held.py) and newswitch/managers/services/
 - The twin and its frame generation: ../optismall/optismall/twin/
 - Routes: newswitch/infra/http/ (live view, files, cache) and newswitch/infra/accounts/routes.py (accounts)

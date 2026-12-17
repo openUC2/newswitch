@@ -15,7 +15,7 @@ from main_fastapi import provide_frame_broadcaster
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
 from newswitch.microscope.run import Run
-from newswitch.protocols.frame_sink import FrameSink, RgbaFrame, RgbaSink
+from newswitch.managers.protocols.frame_sink import FrameSink, RgbaFrame, RgbaSink
 from tests.conftest import run_settings
 
 pytest.importorskip("lovekit")

@@ -12,8 +12,8 @@ from collections.abc import AsyncIterator
 from arkitekt import App
 
 from newswitch.infra.mikro.store import MikroDatasetStore
+from newswitch.managers.protocols.dataset_store import DatasetStore
 from newswitch.microscope.run import Run
-from newswitch.protocols.dataset_store import DatasetStore
 
 app = App("newswitch", app_context=Run)
 app.register_context(DatasetStore)

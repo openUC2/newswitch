@@ -3,12 +3,12 @@
 from arkitekt import App
 
 from newswitch.actions import detector
+from newswitch.managers.protocols.acquisition import AcquisitionManager
+from newswitch.managers.protocols.detector import DetectorManager
 from newswitch.microscope import locks
 from newswitch.microscope.apps import core
 from newswitch.microscope.run import Run
 from newswitch.microscope.startup import provide_detector
-from newswitch.protocols.acquisition import AcquisitionManager
-from newswitch.protocols.detector import DetectorManager
 from newswitch.states.detector import DetectorState
 
 app = App("newswitch", app_context=Run)

@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 from newswitch.calibration.mount import bright_spot, calibrate_mount
 from newswitch.calibration.states import MountCalibrationState
-from newswitch.drivers.uc2.actuators import Laser, LedArray, Stepper
-from newswitch.drivers.uc2.dispatch import dispatch_uc2_events
+from newswitch.managers.drivers.uc2.actuators import Laser, LedArray, Stepper
+from newswitch.managers.drivers.uc2.dispatch import dispatch_uc2_events
 from newswitch.instrument import spec
 from newswitch.settings import CONFIGS_DIR, load_settings
 

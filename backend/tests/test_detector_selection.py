@@ -23,7 +23,7 @@ from newswitch.actions.detector import close_detector
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
 from newswitch.microscope.parts import build_detector_manager
-from newswitch.protocols import DetectorManager
+from newswitch.managers.protocols import DetectorManager
 from newswitch.settings import Settings
 from newswitch.states.detector import DetectorState
 from tests.conftest import run_settings
@@ -34,7 +34,7 @@ CAM_TEST = Path(__file__).parents[2] / "configs" / "cam-test"
 #: Modules that import uc2_cam_py; removed so a test can make the import fail.
 CAMERA_MODULES = (
     "uc2_cam_py",
-    "newswitch.drivers.uc2.uc2_detector",
+    "newswitch.managers.drivers.uc2.uc2_detector",
 )
 
 
@@ -112,7 +112,7 @@ def test_real_hardware_opens_the_cameras(
 ) -> None:
     """On real hardware wired cameras open through uc2_cam_py; shutdown closes them."""
     pytest.importorskip("uc2_cam_py")
-    from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager
+    from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager
 
     manager = _build(_settings(tmp_path), camera_instrument)
     try:
@@ -137,7 +137,7 @@ def test_camera_debug_window_is_passed_on(
     Without a display, so uc2_cam_py only logs an error instead of opening the window.
     """
     pytest.importorskip("uc2_cam_py")
-    from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager
+    from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager
 
     config = yaml.safe_load(sys_config.SYS_CONFIG_FILE.read_text(encoding="utf-8"))
     config["camera_debug_window"] = True

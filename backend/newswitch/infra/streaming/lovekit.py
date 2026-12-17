@@ -12,7 +12,7 @@ out (`placement_steps`), so a viewer can mount it in the sample's space (``Lovek
 
 A stream is a view, not the data: a frame is scaled down to at most `STREAM_MAX_WIDTH` pixels
 wide before it is sent, and a gray one stretched to eight bits from a sparse sample of its pixels
-(`newswitch.drivers.stretch`). A full 6 MP frame converted whole took 0.6 s on a Pi, and a
+(`newswitch.managers.drivers.stretch`). A full 6 MP frame converted whole took 0.6 s on a Pi, and a
 software encoder held to the stream's bitrate turned it to grain; scaled down, it averages the
 sensor's noise away. A real camera's driver hands its frames over converted already
 (`broadcast_rgba`: uc2_cam_py's ``ImgData.to_rgba``, in C++, a few milliseconds on a Pi); other
@@ -38,9 +38,9 @@ from lovekit import AxisInput, AxisType, VideoFormatInput, VideoStreamInput, to_
 from lovekit.api.schema import Stream
 from lovekit.lovekit import Lovekit
 
-from newswitch.drivers.stretch import STRETCH_PERCENTILES, STRETCH_SAMPLE, stretch_range
 from newswitch.infra.streaming.test_pattern import timestamp_rgba
-from newswitch.protocols.frame_sink import FrameSink, RgbaFrame
+from newswitch.managers.drivers.stretch import STRETCH_PERCENTILES, STRETCH_SAMPLE, stretch_range
+from newswitch.managers.protocols.frame_sink import FrameSink, RgbaFrame
 from newswitch.states.space import SpaceState
 
 logger = logging.getLogger(__name__)

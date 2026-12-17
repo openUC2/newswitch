@@ -1,4 +1,4 @@
-"""Where an acquisition is stored: the `DatasetStore`s (`newswitch.protocols.dataset_store`).
+"""Where an acquisition is stored: the `DatasetStore`s (`newswitch.managers.protocols.dataset_store`).
 
 - `store`: `MikroDatasetStore`, into a mikro (needs the extra ``mikro``);
 - `connection`: where a mikro is in FastAPI mode, from the environment;

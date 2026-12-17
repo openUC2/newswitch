@@ -28,7 +28,7 @@ from typing import Any, Literal
 
 from mikro import Mikro
 
-from newswitch.protocols.dataset_store import FrameMemory
+from newswitch.managers.protocols.dataset_store import FrameMemory
 
 logger = logging.getLogger(__name__)
 

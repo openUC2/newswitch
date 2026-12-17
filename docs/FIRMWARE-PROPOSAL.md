@@ -190,7 +190,7 @@ will carry it as `just uc2 conformance --node <id>`:
 
 ## 5 · What hosts can then drop
 
-newswitch carries these workarounds today (`newswitch/drivers/uc2/canopen_bus.py`), each to be
+newswitch carries these workarounds today (`newswitch/managers/drivers/uc2/canopen_bus.py`), each to be
 removed once the matching test passes:
 
 - **ignoring a 0 position** at rest from an axis known elsewhere (2.1);

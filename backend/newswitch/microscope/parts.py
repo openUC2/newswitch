@@ -16,16 +16,11 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-import newswitch.drivers.uc2.actuators  # noqa: F401 - makes the uc2.* drivers available
-from newswitch import models, protocols, states
+import newswitch.managers.drivers.uc2.actuators  # noqa: F401 - makes the uc2.* drivers available
+from newswitch import models, states
 from newswitch.calibration.manager import CalibrationManager
 from newswitch.calibration.states import CalibrationState
 from newswitch.calibration.store import CalibrationStore
-from newswitch.drivers.base import Context, Driver, Report, Unwired, build_driver
-from newswitch.drivers.held import held
-from newswitch.drivers.uc2.boards import UC2Boards
-from newswitch.drivers.uc2.canopen_bus import UC2CanBus
-from newswitch.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.instrument import parts as instrument_parts
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.hardware import Hardware
@@ -38,21 +33,27 @@ from newswitch.instrument.options import (
 from newswitch.instrument.predictions import Predictions, load_predictions
 from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import Drive, Instrument
+from newswitch.managers import protocols
+from newswitch.managers.drivers.base import Context, Driver, Report, Unwired, build_driver
+from newswitch.managers.drivers.held import held
+from newswitch.managers.drivers.uc2.boards import UC2Boards
+from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus
+from newswitch.managers.drivers.uc2.rest_bus import UC2RestBus
+from newswitch.managers.protocols import DetectorManager
+from newswitch.managers.protocols.io import IOManager
+from newswitch.managers.protocols.uc2 import UC2BusManager
+from newswitch.managers.services.acquisition import AcquisitionManager
+from newswitch.managers.services.cache.local_cache import LocalCacheConfig, LocalCacheManager
+from newswitch.managers.services.expanse import ExpanseManager
+from newswitch.managers.services.hooks.manager import PythonHookManager
+from newswitch.managers.services.hooks.software_autofocus import software_autofocus_hook
+from newswitch.managers.services.io import LocalFileConfig, LocalFileIOManager
+from newswitch.managers.services.metadata import MetadataManager
+from newswitch.managers.services.no_detectors import NoDetectors
+from newswitch.managers.services.optics import OpticsManager
+from newswitch.managers.services.space import SpaceManager
+from newswitch.managers.services.values import Values
 from newswitch.models.devices import Detector
-from newswitch.protocols import DetectorManager
-from newswitch.protocols.io import IOManager
-from newswitch.protocols.uc2 import UC2BusManager
-from newswitch.services.acquisition import AcquisitionManager
-from newswitch.services.cache.local_cache import LocalCacheConfig, LocalCacheManager
-from newswitch.services.expanse import ExpanseManager
-from newswitch.services.hooks.manager import PythonHookManager
-from newswitch.services.hooks.software_autofocus import software_autofocus_hook
-from newswitch.services.io import LocalFileConfig, LocalFileIOManager
-from newswitch.services.metadata import MetadataManager
-from newswitch.services.no_detectors import NoDetectors
-from newswitch.services.optics import OpticsManager
-from newswitch.services.space import SpaceManager
-from newswitch.services.values import Values
 from newswitch.settings import Settings
 from newswitch.states.autofocus import AutofocusState
 from newswitch.states.detector import DetectorState
@@ -205,7 +206,7 @@ def build_detector_manager(
         return NoDetectors(detector_state)
     cameras, vendor_options = found
     try:
-        from newswitch.drivers.uc2.uc2_detector import UC2DetectorManager
+        from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager
     except ImportError as exc:
         raise SpecError(
             f"{len(cameras)} camera(s) are wired, but uc2_cam_py cannot be imported ({exc}). "

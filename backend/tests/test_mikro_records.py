@@ -18,7 +18,7 @@ from newswitch.infra.mikro.store import (
 )
 from newswitch.instrument import spec
 from newswitch.models.acquisition import AcquisitionChannel
-from newswitch.protocols.dataset_store import AcquiredRecord
+from newswitch.managers.protocols.dataset_store import AcquiredRecord
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import StateStore
 from tests.test_probes import he, run

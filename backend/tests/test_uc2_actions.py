@@ -122,7 +122,7 @@ async def test_update_firmware_flashes_what_the_description_names(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """On the fake microscope's simulated bus: the board and the named nodes, nothing downloaded."""
-    from newswitch.drivers.uc2 import firmware
+    from newswitch.managers.drivers.uc2 import firmware
 
     async def fetch(spec: Any, pin: Any, full: bool) -> firmware.FirmwareImage:  # noqa: ANN401
         return firmware.FirmwareImage(

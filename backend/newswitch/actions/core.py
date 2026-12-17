@@ -1,6 +1,6 @@
 """The core every microscope has: the expanse of the current session."""
 
-from newswitch import protocols
+from newswitch.managers import protocols
 
 
 def clear_expanse(expanse_manager: protocols.ExpanseManager) -> None:

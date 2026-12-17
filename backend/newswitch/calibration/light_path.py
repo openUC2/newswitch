@@ -2,12 +2,13 @@
 
 import numpy as np
 
-from newswitch import protocols, states
+from newswitch import states
 from newswitch.calibration.affine import calibrate_pixel_to_stage
+from newswitch.managers import protocols
+from newswitch.managers.services.stage import Stage, stage_of
+from newswitch.managers.services.values import Values
 from newswitch.models.devices import Detector
 from newswitch.models.light_path import AffineMatrix, CalibratedLightPath
-from newswitch.services.stage import Stage, stage_of
-from newswitch.services.values import Values
 
 #: How much of the frame the measuring move should shift the image by: long enough for a
 #: fraction of a pixel to be a small error, short enough to keep most of the image in common.

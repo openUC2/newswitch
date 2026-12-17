@@ -25,7 +25,7 @@ from newswitch.models.acquisition import (
     AcquisitionStack,
 )
 from newswitch.routines.autofocus import autofocus_sweep
-from newswitch.services.stage import stage_of
+from newswitch.managers.services.stage import stage_of
 from tests.conftest import run_settings
 from tests.test_acquire import StateStore, acquire
 

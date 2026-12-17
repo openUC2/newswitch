@@ -163,7 +163,7 @@ class Simulator:
         self.mounted: Callable[[str], str | None] = lambda sample: (
             self.instrument.sample_holder(sample).mounted
         )
-        """Which holder each sample is mounted on: the space says (`newswitch.services.space`)."""
+        """Which holder each sample is mounted on: the space says (`newswitch.managers.services.space`)."""
 
     def simulation_of(self, sample: str) -> Simulation:
         """What is on `sample` now."""

@@ -12,7 +12,7 @@ from newswitch.routines.autofocus import (
     past_peak,
     peak_of,
 )
-from newswitch.services.stage import stage_of
+from newswitch.managers.services.stage import stage_of
 
 
 def test_compute_focus_metric_prefers_sharp_images() -> None:

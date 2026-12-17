@@ -9,7 +9,7 @@ from arkitekt import App
 from newswitch.actions import uc2
 from newswitch.calibration.mount import calibrate_mount
 from newswitch.calibration.states import MountCalibrationState
-from newswitch.drivers.uc2.boards import UC2Boards
+from newswitch.managers.drivers.uc2.boards import UC2Boards
 from newswitch.microscope import locks
 from newswitch.microscope.apps import core, detector, values
 from newswitch.microscope.run import Run

@@ -17,9 +17,9 @@ from optismall.twin.parts import build_microscope
 from optismall.twin.uc2_bus import VirtualUC2Bus
 from pydantic import ValidationError
 
-from newswitch.drivers.uc2.actuators import Laser, Stepper, Turret, Wheel
-from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
-from newswitch.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
+from newswitch.managers.drivers.uc2.actuators import Laser, Stepper, Turret, Wheel
+from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+from newswitch.managers.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
 from newswitch.instrument import hardware, parts, spec
 from newswitch.instrument.options import LaserConfig
 from newswitch.microscope.parts import build_drivers, build_uc2_bus, bus_config

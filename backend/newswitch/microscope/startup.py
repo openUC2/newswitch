@@ -9,19 +9,19 @@ name the contexts and states, which arkitekt reads.
 from typing import Tuple
 
 from newswitch.calibration.states import CalibrationState, MountCalibrationState
-from newswitch.drivers.uc2.boards import UC2Boards
+from newswitch.managers.drivers.uc2.boards import UC2Boards
+from newswitch.managers.protocols.acquisition import AcquisitionManager
+from newswitch.managers.protocols.cache import CacheManager
+from newswitch.managers.protocols.calibration import CalibrationManager
+from newswitch.managers.protocols.detector import DetectorManager
+from newswitch.managers.protocols.expanse import ExpanseManager
+from newswitch.managers.protocols.hook_manager import HookManager
+from newswitch.managers.protocols.io import IOManager
+from newswitch.managers.protocols.metadata import MetadataManager
+from newswitch.managers.protocols.optics import OpticsManager
+from newswitch.managers.services.space import SpaceManager
+from newswitch.managers.services.values import Values
 from newswitch.microscope.run import Run
-from newswitch.protocols.acquisition import AcquisitionManager
-from newswitch.protocols.cache import CacheManager
-from newswitch.protocols.calibration import CalibrationManager
-from newswitch.protocols.detector import DetectorManager
-from newswitch.protocols.expanse import ExpanseManager
-from newswitch.protocols.hook_manager import HookManager
-from newswitch.protocols.io import IOManager
-from newswitch.protocols.metadata import MetadataManager
-from newswitch.protocols.optics import OpticsManager
-from newswitch.services.space import SpaceManager
-from newswitch.services.values import Values
 from newswitch.states.autofocus import AutofocusState
 from newswitch.states.detector import DetectorState
 from newswitch.states.expanse import ExpanseState

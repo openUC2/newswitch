@@ -11,10 +11,11 @@ The microscope:
 - `microscope`: the parts it has (`parts`) and the app registry they fill (`registry`);
 - `actions`, `routines`: what the app offers, per part;
 - `models`, `states`: the values exchanged and the states published;
-- `protocols`: what each part (and each service) can do, and where detectors send frames
-  (`FrameSink`);
-- `drivers`: the parts' implementations (UC2 hardware, simulation); `services`: the shared
-  managers (acquisition, light path, metadata, calibration, hooks, io, cache, expanse);
+- `managers`: what runs it: `managers.protocols` (what each part and each service can do, and where
+  detectors send frames, `FrameSink`), implemented by `managers.drivers` (the hardware: UC2,
+  cameras) and `managers.services` (what every microscope shares: values, optics, space,
+  acquisition, hooks, io, cache, metadata, expanse);
+- `calibration`: what measures how this copy differs from its design;
 - `tools`: compiling an instrument, exporting schemas;
 - `reference`: the complete microscope (every part) the tests run on.
 

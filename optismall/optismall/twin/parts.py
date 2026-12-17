@@ -21,10 +21,10 @@ from typing import Any, Literal, get_args
 from newswitch.instrument import parts as instrument_parts
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.spec import Instrument
+from newswitch.managers.protocols import DetectorManager
+from newswitch.managers.protocols.uc2 import UC2BusManager
 from newswitch.microscope.parts import Microscope, Parts, bus_config
 from newswitch.microscope.parts import build_microscope as build_real
-from newswitch.protocols import DetectorManager
-from newswitch.protocols.uc2 import UC2BusManager
 from newswitch.settings import Settings
 from newswitch.states.detector import DetectorState
 from newswitch.states.uc2 import UC2State
@@ -72,7 +72,7 @@ def _cameras_open(instrument: Instrument) -> bool:
     if not instrument.hardware.cameras:
         return False
     try:
-        import newswitch.drivers.uc2.uc2_detector  # noqa: F401
+        import newswitch.managers.drivers.uc2.uc2_detector  # noqa: F401
     except ImportError as exc:
         logger.warning(
             "%d camera(s) configured, but uc2_cam_py cannot be imported (%s); rendering from the "

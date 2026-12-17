@@ -16,7 +16,7 @@ from newswitch.models.light_path import CalibratedLightPath
 from newswitch.models.optics import DetectorOptics
 from newswitch.routines.autofocus import autofocus_sweep
 from newswitch.routines.common import focus_range, z_sweep
-from newswitch.services.stage import stage_of
+from newswitch.managers.services.stage import stage_of
 from newswitch.settings import Settings
 from tests.conftest import run_settings
 

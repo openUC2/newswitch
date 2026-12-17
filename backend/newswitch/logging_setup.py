@@ -12,7 +12,7 @@ like every other record.
 
 Libraries: one that logs to a logger of its own name and attaches no handler, or that is handed a
 logger of the ``newswitch`` tree, follows these levels and this file without anything else to do.
-uc2_cam_py is such a library: `newswitch.drivers.uc2.uc2_detector` hands each camera
+uc2_cam_py is such a library: `newswitch.managers.drivers.uc2.uc2_detector` hands each camera
 ``logging.getLogger("newswitch.camera.<name>")``, which also gets what its C++ core says, and its
 own logger ``uc2_cam_py`` has no handler. A library that attaches handlers of its own bypasses the
 levels; `route_to_root` takes them away (uvicorn, uc2rest). `log_prints` turns what a library

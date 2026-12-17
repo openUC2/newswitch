@@ -16,7 +16,10 @@ from typing import Annotated, Any
 
 from arkitekt import Key, Task
 
-from newswitch import protocols
+from newswitch.managers import protocols
+from newswitch.managers.protocols.dataset_store import DatasetStore
+from newswitch.managers.services.space import SpaceManager
+from newswitch.managers.services.values import Values
 from newswitch.models.acquisition import (
     AcquiredDataset,
     AcquisitionChannel,
@@ -28,10 +31,7 @@ from newswitch.models.hooks import SoftwareAutofocusHook
 from newswitch.models.optics import OpticalChannel
 from newswitch.models.space import Position
 from newswitch.models.values import LightSource
-from newswitch.protocols.dataset_store import DatasetStore
 from newswitch.routines.acquire import acquire
-from newswitch.services.space import SpaceManager
-from newswitch.services.values import Values
 from newswitch.states.optics import OpticsState
 from newswitch.states.values import SourceState
 

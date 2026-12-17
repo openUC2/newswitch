@@ -3,11 +3,11 @@
 from arkitekt import App
 
 from newswitch.actions import space, values
+from newswitch.managers.services.values import Values
 from newswitch.microscope import locks
 from newswitch.microscope.apps import core
 from newswitch.microscope.run import Run
 from newswitch.microscope.startup import provide_values
-from newswitch.services.values import Values
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 
 app = App("newswitch", app_context=Run)

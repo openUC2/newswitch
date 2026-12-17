@@ -82,7 +82,7 @@ def test_it_loads_as_the_devices_of_a_server(settings: Settings) -> None:
 def test_on_real_hardware_what_nothing_wires_is_held() -> None:
     """The fake microscope's tube lens has no axis left on the board: a real run does not refuse
     it, and holds it where it is set, as a part turned by hand."""
-    from newswitch.drivers.held import HeldMove, held
+    from newswitch.managers.drivers.held import HeldMove, held
     from newswitch.microscope.parts import check_wired
 
     instrument = spec.load(INSTRUMENT)

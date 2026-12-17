@@ -12,13 +12,13 @@ import yaml
 from arkitekt import Task
 from main_fastapi import create_fastapi_registry
 from newswitch.actions import values as actions
-from newswitch.drivers.base import register_driver
+from newswitch.managers.drivers.base import register_driver
 from newswitch.instrument import spec
 from newswitch.instrument.roles import Roles
 from newswitch.microscope.parts import Microscope
 from newswitch.routines.autofocus import run_autofocus
-from newswitch.services.stage import stage_of, where
-from newswitch.services.values import Values
+from newswitch.managers.services.stage import stage_of, where
+from newswitch.managers.services.values import Values
 from newswitch.settings import CONFIGS_DIR
 
 from optismall.compiler import influences

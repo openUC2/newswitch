@@ -2,8 +2,8 @@
 
 from typing import Any, Mapping
 
+from newswitch.managers.protocols.dataset_store import AcquiredRecord
 from newswitch.models.acquisition import AcquiredDataset
-from newswitch.protocols.dataset_store import AcquiredRecord
 
 
 class NoDatasetStore:

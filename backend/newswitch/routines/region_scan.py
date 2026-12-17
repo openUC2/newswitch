@@ -6,16 +6,16 @@ from typing import Annotated
 
 from arkitekt import Description, Task
 
-from newswitch import protocols
 from newswitch.instrument.space import SAMPLE
+from newswitch.managers import protocols
+from newswitch.managers.services.space import SpaceManager
+from newswitch.managers.services.values import Values
 from newswitch.models.acquisition import (
     ScanOrder,
 )
 from newswitch.models.frames import Frame
 from newswitch.models.space import Position
 from newswitch.routines.common import acquire_step
-from newswitch.services.space import SpaceManager
-from newswitch.services.values import Values
 
 logger = logging.getLogger(__name__)
 

@@ -1,7 +1,7 @@
 """The detectors of a simulated instrument: sessions, the live loop, binning and windows, as any
 detector has them, with images rendered from what its optics do under the current values.
 
-Everything is rendered whole and unbinned, then read out (`newswitch.drivers.readout`): a window
+Everything is rendered whole and unbinned, then read out (`newswitch.managers.drivers.readout`): a window
 of a scan is the part of it that is scanned, at the same step.
 """
 
@@ -15,16 +15,16 @@ from typing import TYPE_CHECKING, Any
 
 import koil
 import numpy as np
-from newswitch.drivers import readout as windows_of
 from newswitch.instrument.spec import Instrument
+from newswitch.managers.drivers import readout as windows_of
+from newswitch.managers.protocols.detector import DetectorFrame, DetectorSessionInfo
 from newswitch.models.devices import AxisWindow, Detector
-from newswitch.protocols.detector import DetectorFrame, DetectorSessionInfo
 from newswitch.states.detector import DetectorState
 
 from optismall.twin.simulator import Simulator
 
 if TYPE_CHECKING:
-    from newswitch.protocols.frame_sink import FrameSink
+    from newswitch.managers.protocols.frame_sink import FrameSink
 
 #: Binning factors a simulated detector offers.
 BINNINGS = [1, 2, 4]
@@ -242,7 +242,7 @@ class SimulatedDetectorManager:
 
         Raises:
             ValueError: No such detector, a frame rate < 0, a binning < 1, or windows
-                `newswitch.drivers.readout.check_windows` refuses.
+                `newswitch.managers.drivers.readout.check_windows` refuses.
         """
         detector = self.state.get(name)
         if frame_rate is not None and frame_rate < 0:

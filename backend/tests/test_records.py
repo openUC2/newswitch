@@ -13,8 +13,8 @@ from pydantic import ValidationError
 
 from newswitch.calibration.models import CalibratedMount
 from newswitch.calibration.store import CalibrationStore, Stored
-from newswitch.drivers.base import Context, build_driver, register_driver
-from newswitch.drivers.uc2.replies import (
+from newswitch.managers.drivers.base import Context, build_driver, register_driver
+from newswitch.managers.drivers.uc2.replies import (
     EmergencyStop,
     GalvoFlags,
     Homed,

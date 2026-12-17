@@ -1,6 +1,6 @@
 """What is calibrated of this copy of the microscope: kept in its store, read by the runtime.
 
-The runtime asks it through `newswitch.protocols.calibration.CalibrationManager` (a light path's
+The runtime asks it through `newswitch.managers.protocols.calibration.CalibrationManager` (a light path's
 measured matrix, a holder's measured mount); the calibration routines tell it what they measured,
 and it keeps that in the store, as the deviation of this copy from its design where there is a
 design value to deviate from (a holder's mount).

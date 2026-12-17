@@ -57,8 +57,8 @@ from newswitch.logging_setup import setup_logging
 from newswitch.microscope import registry
 from newswitch.microscope.registry import DESCRIPTION, IDENTIFIER, VERSION
 from newswitch.microscope.run import Run
-from newswitch.protocols.dataset_store import DatasetStore
-from newswitch.protocols.frame_sink import FrameSink
+from newswitch.managers.protocols.dataset_store import DatasetStore
+from newswitch.managers.protocols.frame_sink import FrameSink
 from newswitch.settings import BACKEND_DIR, load_settings
 
 

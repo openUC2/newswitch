@@ -40,7 +40,7 @@ annotation. It works, and for one bench it is fine. It cannot answer four
 questions we now need answered:
 
 1. **What is the light path?** `LightPathManager.calculate_possible_light_paths()`
-   ([backend/newswitch/services/light_path.py](../backend/newswitch/services/light_path.py))
+   ([backend/newswitch/managers/services/light_path.py](../backend/newswitch/managers/services/light_path.py))
    invents it — `translate_z(120)` for the dichroic, a 40 mm ring for the
    illumination sources, edges wired by hand. The real answer lives in an
    optikit design and is never consulted.
@@ -633,7 +633,7 @@ Two rules govern the graph:
 `LightPathSnapshot.hash` and `LightPathSnapshot.transformation_hash` already exist in
 [backend/newswitch/models/light_path.py](../backend/newswitch/models/light_path.py) with
 placeholder implementations (`f"hash_{objective.slot}_{detector.slot}_…"` in
-[backend/newswitch/services/light_path.py](../backend/newswitch/services/light_path.py)). Here
+[backend/newswitch/managers/services/light_path.py](../backend/newswitch/managers/services/light_path.py)). Here
 is what they should be.
 
 ### 8.1 `path_hash` — "this exact optical configuration"
@@ -943,7 +943,7 @@ computed:
 | `electronics`, `mechanics` | *not in the light path* | BOM identity only |
 | anything else | `GenericKube` | |
 
-`newswitch.protocols.core` needs no new kube types for this. What changes is
+`newswitch.managers.protocols.core` needs no new kube types for this. What changes is
 where the numbers come from.
 
 ### 12.3 Which frame the affine speaks
@@ -1039,7 +1039,7 @@ that grew into designs are specified in
 3. **Sample formats.** → **Holders, from a library** (`newswitch/instrument/holders`:
    extent, and a plate's rows, columns, pitch, A1 and well), named by the sample
    element with where each sits on the stage; the sample's frame is the mounted
-   holder's, and its wells are places in the coordinate graph (`services/space.py`).
+   holder's, and its wells are places in the coordinate graph (`managers/services/space.py`).
 4. **Fibers.** → **A fiber is a teleport.** The kube graph re-anchors the
    source (or point detector) at the far port; the fiber contributes optical
    path length but no geometric edge. `LightEdge` gains `kind: fiber`.

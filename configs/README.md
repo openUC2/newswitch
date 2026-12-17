@@ -276,7 +276,7 @@ its sensor's (µm of pitch, and they bin); a scan's are its scanner's (degrees, 
 a stepped `z` is its wire's; a color camera's `c` its colors; FLIM's `m` its arrival-time bins. Of
 every spatial axis with a size a part can be read (`set_window`): of a camera its region of interest,
 of a scan the part scanned, at the same step. Where the pixels are on the sample is not the axes' to
-say: the coordinate graph places them (`services/space.py`), so a turned sensor is turned there.
+say: the coordinate graph places them (`managers/services/space.py`), so a turned sensor is turned there.
 
 **A point scanner** has a `scanner` with `axes` of `size` and `step` (the optical angle, not the
 mirror's, which is half of it), a `pinhole`, and a `point_detector` wired to the scan. The pixel size
@@ -543,7 +543,7 @@ What a driver and a board's bus take is in `newswitch/instrument/options.py`, an
 description is read, on a twin as on a rig: an option that is misspelled, missing or out of range is
 refused with its path.
 
-Others can be added: `register_driver(name, factory, options)` in `newswitch/drivers/base.py`, with
+Others can be added: `register_driver(name, factory, options)` in `newswitch/managers/drivers/base.py`, with
 `options` a model of what it takes (a `DriverOptions`), which its factory is handed. A wire in `drives` has no driver
 that can arm it yet, so one whose ends are real is refused.
 

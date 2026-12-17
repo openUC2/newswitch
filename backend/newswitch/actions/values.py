@@ -9,7 +9,7 @@ from typing import Annotated, Optional
 from arkitekt import Task
 from arkitekt.widgets import withStateChoices
 
-from newswitch.services.values import Values
+from newswitch.managers.services.values import Values
 
 
 def move(

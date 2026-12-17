@@ -16,7 +16,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
 
-from newswitch.protocols.dataset_store import FrameMemory, RecordStream
+from newswitch.managers.protocols.dataset_store import FrameMemory, RecordStream
 
 logger = logging.getLogger(__name__)
 

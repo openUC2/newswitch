@@ -13,14 +13,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
-from newswitch.drivers import readout
+from newswitch.managers.drivers import readout
 from newswitch.instrument import parts, spec
 from newswitch.microscope.parts import Microscope
 from newswitch.models.devices import AxisWindow
-from newswitch.protocols import DetectorManager
-from newswitch.protocols.detector import DetectorFrame
+from newswitch.managers.protocols import DetectorManager
+from newswitch.managers.protocols.detector import DetectorFrame
 from newswitch.reference import REFERENCE_INSTRUMENT
-from newswitch.services.values import Values
+from newswitch.managers.services.values import Values
 from newswitch.settings import CONFIGS_DIR
 from newswitch.states.detector import DetectorState
 

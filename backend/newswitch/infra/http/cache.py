@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from newswitch.infra.http import running_context
-from newswitch.protocols.cache import CacheManager
+from newswitch.managers.protocols.cache import CacheManager
 
 router = APIRouter(tags=["Cache"])
 

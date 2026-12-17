@@ -130,8 +130,8 @@ RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("newswitch.instrument",),
         (
             "newswitch.calibration",
-            "newswitch.services",
-            "newswitch.drivers",
+            "newswitch.managers.services",
+            "newswitch.managers.drivers",
             "newswitch.routines",
             "newswitch.actions",
             "newswitch.microscope",

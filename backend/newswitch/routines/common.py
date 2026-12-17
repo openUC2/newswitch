@@ -4,7 +4,7 @@ from typing import Optional
 
 from arkitekt import Task
 
-from newswitch import protocols
+from newswitch.managers import protocols
 from newswitch.models.devices import Detector
 from newswitch.models.frames import Frame
 

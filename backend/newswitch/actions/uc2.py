@@ -13,12 +13,12 @@ from typing import Optional
 from arkitekt import Task
 from koil import unkoil
 
-from newswitch.drivers.uc2 import firmware
-from newswitch.drivers.uc2.boards import BoardName, UC2Boards
-from newswitch.drivers.uc2.dispatch import dispatch_uc2_events
+from newswitch.managers.drivers.uc2 import firmware
+from newswitch.managers.drivers.uc2.boards import BoardName, UC2Boards
+from newswitch.managers.drivers.uc2.dispatch import dispatch_uc2_events
+from newswitch.managers.protocols.uc2 import UC2BusManager
+from newswitch.managers.services.values import Values
 from newswitch.models.uc2 import UC2Node
-from newswitch.protocols.uc2 import UC2BusManager
-from newswitch.services.values import Values
 from newswitch.states.uc2 import UC2State
 
 logger = logging.getLogger(__name__)

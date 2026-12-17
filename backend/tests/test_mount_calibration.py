@@ -205,7 +205,7 @@ def run(
     state: Any = None,  # noqa: ANN401
 ) -> Any:  # noqa: ANN401
     from newswitch.calibration.states import MountCalibrationState
-    from newswitch.drivers.uc2.boards import UC2Boards
+    from newswitch.managers.drivers.uc2.boards import UC2Boards
     from newswitch.states.uc2 import UC2State
 
     task = task or Task(frame)
