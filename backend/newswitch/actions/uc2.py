@@ -169,9 +169,9 @@ def galvo_get_status(uc2: UC2Boards, board: BoardName) -> GalvoStatus:
     """Read decoded galvo status flags (moving, scan_active, error, ...)."""
     status = unkoil(uc2[board].agalvo_status)
     return GalvoStatus(
-        raw=int(status.get("raw", 0)),
-        moving=bool(status.get("moving", False)),
-        scan_active=bool(status.get("scan_active", False)),
-        scan_complete=bool(status.get("scan_complete", False)),
-        error=bool(status.get("error", False)),
+        raw=status.raw,
+        moving=status.moving,
+        scan_active=status.scan_active,
+        scan_complete=status.scan_complete,
+        error=status.error,
     )

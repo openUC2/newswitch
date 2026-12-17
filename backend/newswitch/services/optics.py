@@ -19,7 +19,7 @@ import numpy as np
 
 from newswitch.instrument import spec
 from newswitch.instrument.naming import apart
-from newswitch.instrument.predict import Answer, Channel
+from newswitch.instrument.predict import Answer, Channel, Landing, Sheet
 from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import Instrument
@@ -254,43 +254,43 @@ class OpticsManager:
         )
         path = None if seeing is None else self.table.lights(seeing, values).get(name)
         band = None if path is None else path.band_nm
-        arriving = {} if seeing is None else self._lands(name, seeing, values)
+        landing = Landing() if seeing is None else self._lands(name, seeing, values)
         found = {
             "name": name,
             "side": side,
             "band_nm": band,
             "band_color": None if band is None else spectrum_color(band),
         }
-        sheet = arriving.get("sheet")
+        sheet = landing.sheet
         if sheet is not None:
             return SourceOptics(
                 shape="sheet",
-                field_um=arriving.get("field_um"),
-                thickness_um=2.0 * sheet["waist_um"],
-                reach_um=sheet["rayleigh_um"],
-                along=sheet["along"],
+                field_um=landing.field_um,
+                thickness_um=2.0 * sheet.waist_um,
+                reach_um=sheet.rayleigh_um,
+                along=sheet.along,
                 edge_share=None if seeing is None else self._edge_share(sheet, values, seeing),
                 **found,
             )
-        if "field_um" in arriving:
-            return SourceOptics(shape="field", field_um=arriving["field_um"], **found)
+        if landing.field_um is not None:
+            return SourceOptics(shape="field", field_um=landing.field_um, **found)
         return SourceOptics(shape="spot", **found)
 
-    def _lands(self, name: str, detector: str, values: Mapping[str, Any]) -> Mapping[str, Any]:
-        """What of the sample `detector` sees the light of `name` lands on: ``field_um`` or a
-        ``sheet``, as predicted where it makes a channel; or else (a filter holds it back) as it
+    def _lands(self, name: str, detector: str, values: Mapping[str, Any]) -> Landing:
+        """What of the sample `detector` sees the light of `name` lands on: a field or a
+        sheet, as predicted where it makes a channel; or else (a filter holds it back) as it
         lands where it makes one, or as the description says."""
         assert self.table is not None and self.instrument is not None
         path = self.table.lights(detector, values).get(name)
-        if path is not None:
+        if path is not None and path.signal is not None:
             return path.signal
         sample = self.instrument.seen_sample(detector, values)
         for one in self.table.configurations:
-            if one.light == name and one.sample == sample:
+            if one.light == name and one.sample == sample and one.signal is not None:
                 return one.signal
         routes = self.instrument.routes(self.instrument.illumination, name, sample)
         fields = [route[-1].field for route in routes if route[-1].field is not None]
-        return {"field_um": fields[-1] * 1000.0} if fields else {}
+        return Landing(field_um=fields[-1] * 1000.0) if fields else Landing()
 
     def _named(self, channel: Channel, values: Mapping[str, Any]) -> tuple[str, str]:
         """A channel's name and description, as predicted for its light path."""
@@ -310,14 +310,12 @@ class OpticsManager:
             return "open"
         return element.kind
 
-    def _edge_share(
-        self, sheet: Mapping[str, Any], values: Mapping[str, Any], detector: str
-    ) -> float:
+    def _edge_share(self, sheet: Sheet, values: Mapping[str, Any], detector: str) -> float:
         """How strong a sheet still is at the edge of what `detector`, which sees it, sees."""
         assert self.table is not None and self.instrument is not None
         width, height = self.table.answer(detector, values).field_of_view_um
-        half = (width if sheet["along"] == "x" else height) / 2.0
-        return 1.0 / math.sqrt(1.0 + (half / sheet["rayleigh_um"]) ** 2)
+        half = (width if sheet.along == "x" else height) / 2.0
+        return 1.0 / math.sqrt(1.0 + (half / sheet.rayleigh_um) ** 2)
 
     def _publish(self, field: str, value: Any) -> None:  # noqa: ANN401 - any of the state's fields
         """Set a field of the state, if it changed: what clients hold stays what they hold.

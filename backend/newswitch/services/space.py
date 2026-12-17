@@ -33,9 +33,9 @@ from __future__ import annotations
 import json
 import threading
 import uuid
-from datetime import datetime, timezone
 from collections.abc import Mapping
 from dataclasses import asdict
+from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
@@ -69,10 +69,10 @@ from newswitch.models.space import (
     DimensionPart,
     HolderShape,
     MeasuredPoint,
+    PlaceShape,
     Position,
     SampleSpace,
     Transformation,
-    PlaceShape,
 )
 from newswitch.protocols.calibration import CalibrationManager
 from newswitch.services.optics import OpticsManager

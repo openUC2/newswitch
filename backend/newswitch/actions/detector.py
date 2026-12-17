@@ -5,10 +5,10 @@ from typing import Annotated
 from arkitekt.widgets import withStateChoices
 
 from newswitch import protocols
-from newswitch.protocols.frame_sink import FrameSink
 from newswitch.models.devices import AxisWindow
 from newswitch.models.frames import Frame
 from newswitch.protocols import DetectorManager
+from newswitch.protocols.frame_sink import FrameSink
 from newswitch.states.detector import DetectorState
 
 #: A detector, chosen from those the microscope has.

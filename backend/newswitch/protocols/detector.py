@@ -12,10 +12,12 @@ The dataclasses here do not depend on a camera library.
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Optional, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Optional, Protocol, runtime_checkable
 
 import numpy as np
+from pydantic import ConfigDict
 
+from newswitch.instrument.records import Reply
 from newswitch.models.devices import AxisWindow, Detector
 from newswitch.protocols.base import Manager
 from newswitch.states.detector import DetectorState
@@ -42,6 +44,20 @@ class DetectorFrame:
     """The same instant as UTC epoch ns; None without session metadata."""
 
 
+class SessionSettings(Reply):
+    """What a detector was set to when a session started, as whatever delivers its images says it:
+    what is read here, and the rest as it came (a vendor's model, serial number, pixel format)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    exposure_time_ms: float | None = None
+    gain_db: float | None = None
+    frame_rate_per_sec: float | None = None
+    binning: int | None = None
+    windows: dict[str, tuple[int, int]] | None = None
+    """By axis: where what is read of it starts, and its size, in unbinned steps."""
+
+
 @dataclass
 class DetectorSessionInfo:
     """Metadata of an acquisition session (one start..stop, one file when recording)."""
@@ -61,7 +77,7 @@ class DetectorSessionInfo:
     """UTC epoch ns at the session start."""
     start_mono_ns: int
     """Monotonic ns at the same instant."""
-    settings: dict[str, Any]
+    settings: SessionSettings
     """Detector settings at the session start (vendor, model, exposure, gain, windows, ...)."""
     recording_file: str | None
     """File the session is recorded to; None when images are not stored."""

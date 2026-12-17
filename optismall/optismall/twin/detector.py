@@ -181,12 +181,7 @@ class SimulatedDetectorManager:
             slot_count=1,
             start_wall_ns=time.time_ns(),
             start_mono_ns=time.monotonic_ns(),
-            settings={
-                "exposure_time_ms": detector.current_exposure_ms,
-                "gain_db": detector.current_gain,
-                "frame_rate_per_sec": detector.current_frame_rate,
-                **windows_of.settings(detector),
-            },
+            settings=windows_of.settings(detector),
             recording_file=None,
         )
         readout.sequence = 0

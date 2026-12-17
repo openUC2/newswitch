@@ -378,11 +378,17 @@ async def logout(request: Request) -> Response:
     return Response(status_code=204)
 
 
+class Health(BaseModel):
+    """That the server answers."""
+
+    status: str = "ok"
+
+
 @router.get("/health")
-async def health() -> dict[str, str]:
+async def health() -> Health:
     """Liveness probe.
 
     Public and free of dependencies on `app.state.agent`, so container healthchecks
     do not need credentials and do not double as a readiness check on the agent.
     """
-    return {"status": "ok"}
+    return Health()

@@ -78,9 +78,7 @@ def test_what_a_sample_does_decides_how_much_arrives(
     state = instrument.initial_state()
     beads = light.traced(instrument, "camera_green", state)
     empty = light.traced(instrument, "camera_green", state, "empty-slide")
-    assert (
-        beads["laser_488"]["electrons_per_mw_ms"] > 1e3 * empty["laser_488"]["electrons_per_mw_ms"]
-    )
+    assert beads["laser_488"].electrons_per_mw_ms > 1e3 * empty["laser_488"].electrons_per_mw_ms
 
 
 def test_impacts_are_those_of_the_design(instrument: spec.Instrument) -> None:

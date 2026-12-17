@@ -131,7 +131,7 @@ def test_a_turret_drives_the_bus_and_says_what_is_in_place() -> None:
         assert values.swap_state.swaps["objective"]["slot"].current == 2
         assert values.swap_state.swaps["objective"]["slot"].label == "f10 NA 0.4"
         assert swap["slot"].options[1].facts["magnification"] == "20x"
-        assert unkoil(bus.aobjective_status)["slot"] == 2
+        assert unkoil(bus.aobjective_status).slot == 2
 
         values.set({"objective.slot": 1})
         assert values["objective.slot"] == 1
@@ -201,16 +201,18 @@ def test_an_led_array_fills_with_its_color_scaled_by_the_power() -> None:
 
 
 def test_an_led_array_needs_a_full_scale_and_a_color_it_can_show() -> None:
-    """A power with no max, or a channel beyond 255, is refused when it is built."""
+    """A power with no max is refused when it is built, a channel beyond 255 when it is stated."""
     from types import SimpleNamespace
 
-    from newswitch.drivers.base import build_driver
-    from newswitch.instrument.errors import SpecError
+    from pydantic import ValidationError
 
-    context = {"bus": RecordingLeds()}
+    from newswitch.drivers.base import Context, build_driver
+    from newswitch.instrument.errors import SpecError
+    from newswitch.instrument.options import LedArrayConfig
+
+    context = Context(RecordingLeds())  # type: ignore[arg-type]
+    unbounded = SimpleNamespace(name="ring.power", max=None)
     with pytest.raises(SpecError, match="needs a max"):
-        build_driver("uc2.ledarray", SimpleNamespace(name="ring.power", max=None), {}, context)  # type: ignore[arg-type]
-    with pytest.raises(SpecError, match="0-255"):
-        build_driver(
-            "uc2.ledarray", SimpleNamespace(name="ring.power", max=50.0), {"r": 300}, context
-        )  # type: ignore[arg-type]
+        build_driver("uc2.ledarray", unbounded, LedArrayConfig(), context)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError, match="less than or equal to 255"):
+        LedArrayConfig(r=300)

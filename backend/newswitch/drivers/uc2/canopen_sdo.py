@@ -20,6 +20,8 @@ import zlib
 from collections.abc import Callable
 from typing import Any, Optional
 
+from newswitch.drivers.uc2.replies import ScannedNode
+
 logger = logging.getLogger(__name__)
 
 FIRMWARE_VERSION = 0x2500
@@ -92,16 +94,17 @@ def _string(node: Any, index: int) -> str:  # noqa: ANN401
         return ""
 
 
-def read_identity(attached: Attached, node_id: int) -> dict[str, str]:
-    """What a node says of itself: ``fwVersion``, ``fwImage``, ``build``, ``mac`` (the keys of the
-    master's scan, so `newswitch.drivers.uc2.firmware.node_from_scan` reads both)."""
+def read_identity(attached: Attached, node_id: int) -> ScannedNode:
+    """What a node says of itself, as the master's scan would say it."""
     node = attached.node(node_id)
-    return {
-        "fwVersion": _string(node, FIRMWARE_VERSION),
-        "fwImage": _string(node, BOARD_IMAGE),
-        "build": _string(node, BUILD_TIMESTAMP),
-        "mac": _string(node, MAC_ADDRESS),
-    }
+    return ScannedNode(
+        can_id=node_id,
+        status="online",
+        firmware=_string(node, FIRMWARE_VERSION),
+        image=_string(node, BOARD_IMAGE),
+        build=_string(node, BUILD_TIMESTAMP),
+        mac=_string(node, MAC_ADDRESS),
+    )
 
 
 def flash_node(

@@ -21,14 +21,20 @@ from newswitch import models, protocols, states
 from newswitch.calibration.manager import CalibrationManager
 from newswitch.calibration.states import CalibrationState
 from newswitch.calibration.store import CalibrationStore
-from newswitch.drivers.base import Driver, Report, Unwired, build_driver
+from newswitch.drivers.base import Context, Driver, Report, Unwired, build_driver
 from newswitch.drivers.held import held
 from newswitch.drivers.uc2.boards import UC2Boards
-from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
-from newswitch.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
+from newswitch.drivers.uc2.canopen_bus import UC2CanBus
+from newswitch.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.instrument import parts as instrument_parts
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.hardware import Hardware
+from newswitch.instrument.options import (
+    StepperConfig,
+    TurretConfig,
+    UC2CanBusConfig,
+    UC2RestBusConfig,
+)
 from newswitch.instrument.predictions import Predictions, load_predictions
 from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import Drive, Instrument
@@ -131,34 +137,22 @@ class Parts:
     """Told the microscope once it is built (a twin's detectors follow its mounts)."""
 
 
-def _driver_config(cls: type, options: Mapping[str, Any], where: str) -> Any:  # noqa: ANN401
-    """The driver's config from what the description states.
-
-    Raises:
-        SpecError: An option is not one the driver has.
-    """
-    try:
-        return cls(**options)
-    except TypeError as exc:
-        raise SpecError(f"hardware: {where}: {exc}") from exc
-
-
-def bus_options(hardware: Hardware) -> dict[str, Any]:
+def bus_config(hardware: Hardware) -> UC2RestBusConfig | UC2CanBusConfig:
     """What the bus of the board is built with: its options, and what its actuators say of it."""
     board = hardware.board
     assert board is not None
-    options = dict(board.options)
+    told: dict[str, Any] = {}
     for actuator in hardware.actuators.values():
-        if actuator.driver == "uc2.stepper" and {"axis", "steps_per_um"} <= set(actuator.options):
-            axis = str(actuator.options["axis"]).lower()
-            options[f"steps_per_um_{axis}"] = actuator.options["steps_per_um"]
-        if actuator.driver == "uc2.turret" and "positions" in actuator.options:
-            positions = actuator.options["positions"]
-            if board.transport == "canopen":
-                options["objective_slot_positions_steps"] = [
-                    positions[s] for s in sorted(positions)
-                ]
-    return options
+        match actuator.options:
+            case StepperConfig(axis=axis, steps_per_um=steps) if axis.upper() == "A":
+                told["steps_per_deg_a"] = steps
+            case StepperConfig(axis=axis, steps_per_um=steps):
+                told[f"steps_per_um_{axis.lower()}"] = steps
+            case TurretConfig(positions=dict(positions)) if board.transport == "canopen":
+                told["objective_slot_positions_steps"] = tuple(
+                    positions[slot] for slot in sorted(positions)
+                )
+    return board.options.model_copy(update=told)
 
 
 def build_uc2_bus(
@@ -171,14 +165,12 @@ def build_uc2_bus(
     board = instrument.hardware.board
     assert board is not None
     logger.info("UC2 transport: %s", board.transport)
-    options = bus_options(instrument.hardware)
-    where = f"boards.{board.name}"
-    if board.transport == "rest":
-        options["serialport"] = board.resolved_port()
-        config = _driver_config(UC2RestBusConfig, options, where)
+    config = bus_config(instrument.hardware)
+    port = board.resolved_port()
+    if isinstance(config, UC2RestBusConfig):
+        config = config.model_copy(update={"serialport": port})
         return UC2RestBus(state=uc2_state, config=config, firmware=board.firmware)
-    options["port"] = board.resolved_port()
-    config = _driver_config(UC2CanBusConfig, options, where)
+    config = config.model_copy(update={"port": port})
     return UC2CanBus(state=uc2_state, config=config, firmware=board.firmware)
 
 
@@ -247,7 +239,7 @@ def build_drivers(
         actuator = instrument.hardware.actuators.get(variable.actuator or "")
         if not wired or actuator is None:
             continue
-        drivers[name] = build_driver(actuator.driver, variable, actuator.options, {"bus": bus})
+        drivers[name] = build_driver(actuator.driver, variable, actuator.options, Context(bus))
     return drivers
 
 

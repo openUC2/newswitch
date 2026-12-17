@@ -20,14 +20,15 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
+from pydantic import Field, field_validator
 
 from newswitch.instrument.errors import SpecError
-from newswitch.instrument.predict import Compiled, Configuration, Focus
+from newswitch.instrument.predict import Compiled, Configuration
+from newswitch.instrument.records import Record, read
 from newswitch.instrument.spec import Instrument
 
 #: The predictions' name in an instrument's folder.
@@ -39,8 +40,49 @@ FORMAT = "newswitch/predictions/v1"
 NOTHING = 1e-9
 
 
-@dataclass(frozen=True)
-class Predictions:
+#: What changing a variable can change in an image (`newswitch.instrument.roles`).
+Change = Literal["position", "scale", "blur", "colour", "light", "pixels", "sample"]
+
+
+class _Detector(Record):
+    """What a file says of one detector."""
+
+    matrix_depends_on: tuple[str, ...]
+    changes: dict[str, dict[str, tuple[Change, ...]]]
+    """By the sample it sees, then by variable."""
+    configurations: tuple[Configuration, ...]
+
+
+class _File(Record):
+    """``predictions.yml``, as it is written."""
+
+    spec: Literal["newswitch/predictions/v1"]
+    design: str
+    generator: str = ""
+    detectors: dict[str, _Detector]
+
+    @field_validator("detectors", mode="before")
+    @classmethod
+    def _each_under_its_detector(cls, detectors: Any) -> Any:  # noqa: ANN401 - raw input
+        """A configuration is told the detector it is under."""
+        if not isinstance(detectors, Mapping):
+            return detectors
+        return {name: _told(name, of) for name, of in detectors.items()}
+
+
+def _told(detector: str, of: Any) -> Any:  # noqa: ANN401 - raw input of any shape
+    if not isinstance(of, Mapping) or not isinstance(of.get("configurations"), (list, tuple)):
+        return of
+    return {
+        **of,
+        "configurations": [
+            {**one, "detector": detector} if isinstance(one, Mapping) else one
+            for one in of["configurations"]
+        ],
+    }
+
+
+class Predictions(Record):
     """What optismall found the optics of one design to do."""
 
     design: str
@@ -49,9 +91,9 @@ class Predictions:
     """What made it."""
     configurations: tuple[Configuration, ...]
     """Every light path to every detector."""
-    influences: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    influences: dict[str, frozenset[str]] = Field(default_factory=dict)
     """By detector: the variables found to change its pixels, which a calibration depends on."""
-    roles: Mapping[tuple[str, str], Mapping[str, frozenset[str]]] = field(default_factory=dict)
+    roles: dict[tuple[str, str], dict[str, frozenset[Change]]] = Field(default_factory=dict)
     """By detector and a sample it can see, then by variable: what changing it changes
     (`newswitch.instrument.roles`). A variable that changes nothing there may be left out."""
 
@@ -60,31 +102,30 @@ class Predictions:
         return Compiled(instrument, self.configurations)
 
     def to_data(self) -> dict[str, Any]:
-        """As the file holds it."""
+        """As the file holds it, for YAML to write."""
         detectors = dict.fromkeys(
             [*self.influences, *(one.detector for one in self.configurations)]
         )
-        return {
-            "spec": FORMAT,
-            "design": self.design,
-            "generator": self.generator,
-            "detectors": {
-                detector: {
-                    "matrix_depends_on": sorted(self.influences.get(detector, ())),
-                    "changes": {
-                        sample: {name: sorted(found) for name, found in row.items() if found}
+        file = _File.model_construct(
+            spec=FORMAT,
+            design=self.design,
+            generator=self.generator,
+            detectors={
+                detector: _Detector(
+                    matrix_depends_on=tuple(sorted(self.influences.get(detector, ()))),
+                    changes={
+                        sample: {name: tuple(sorted(found)) for name, found in row.items() if found}
                         for (of, sample), row in self.roles.items()
                         if of == detector
                     },
-                    "configurations": [
-                        _plain(_configuration_data(one))
-                        for one in self.configurations
-                        if one.detector == detector
-                    ],
-                }
+                    configurations=tuple(
+                        one for one in self.configurations if one.detector == detector
+                    ),
+                )
                 for detector in detectors
             },
-        }
+        )
+        return _plain(file.model_dump())
 
     def dump(self) -> str:
         """As the file holds it, as text: a matrix' row, or a few numbers of a kind, on one line."""
@@ -97,94 +138,62 @@ class Predictions:
         )
 
     @classmethod
-    def from_data(cls, data: Mapping[str, Any], where: str = PREDICTIONS) -> Predictions:
+    def from_data(cls, data: Any, where: str = PREDICTIONS) -> Predictions:  # noqa: ANN401
         """What `data` says, as the file holds it.
 
         Raises:
-            SpecError: It is no predictions of this format.
+            SpecError: It is no predictions of this format, or says something that cannot be:
+                every such problem is listed.
         """
         if not isinstance(data, Mapping) or data.get("spec") != FORMAT:
             found = data.get("spec") if isinstance(data, Mapping) else None
             raise SpecError(f"{where}: is no {FORMAT} (spec: {found!r}): predict it again")
-        detectors = data.get("detectors") or {}
+        file = read(_File, data, where)
         return cls(
-            design=str(data["design"]),
-            generator=str(data.get("generator", "")),
+            design=file.design,
+            generator=file.generator,
             configurations=tuple(
-                _configuration(detector, one)
-                for detector, of in detectors.items()
-                for one in of["configurations"]
+                one for of in file.detectors.values() for one in of.configurations
             ),
             influences={
-                detector: frozenset(of["matrix_depends_on"]) for detector, of in detectors.items()
+                name: frozenset(of.matrix_depends_on) for name, of in file.detectors.items()
             },
             roles={
                 (detector, sample): {name: frozenset(found) for name, found in row.items()}
-                for detector, of in detectors.items()
-                for sample, row in of["changes"].items()
+                for detector, of in file.detectors.items()
+                for sample, row in of.changes.items()
             },
         )
 
-
-def _configuration_data(one: Configuration) -> dict[str, Any]:
-    """`one`, as the file holds it: what it has nothing to say of left out."""
-    x, y = one.pixel_to_stage
-    data: dict[str, Any] = {"channel": one.channel or None, "light": one.light}
-    if one.description:
-        data["description"] = one.description
-    data |= {"slots": one.slots, "sample": one.sample}
-    if one.light is not None:
-        data |= {"kind": one.kind, "dyes": one.dyes, "band_nm": one.band_nm}
-    data |= {"pixel_to_stage": {"x": x, "y": y}, "axes": one.axes}
-    if one.pixel_to_stage_per_um:
-        data["pixel_to_stage_per_um"] = {
-            name: {"x": row_x, "y": row_y}
-            for name, (row_x, row_y) in one.pixel_to_stage_per_um.items()
-        }
-    data["focus"] = {
-        "na_on_sensor": one.focus.na_on_sensor,
-        "depth_of_field_um": one.focus.depth_of_field_um,
-        "spot_um": one.focus.spot_um,
-        "blur_um_per_um": one.focus.blur_um_per_um,
-    }
-    data["corner"] = {"light": one.corner_light, "distortion_percent": one.distortion_percent}
-    if one.signal:
-        data["signal"] = one.signal
-    return data
-
-
-def _configuration(detector: str, data: Mapping[str, Any]) -> Configuration:
-    """What `_configuration_data` wrote."""
-
-    def rows(matrix: Mapping[str, Any]) -> Any:  # noqa: ANN401 - as many columns as it has
-        return tuple(matrix["x"]), tuple(matrix["y"])
-
-    focus = data["focus"]
-    return Configuration(
-        detector=detector,
-        light=data["light"],
-        slots=data["slots"],
-        sample=data["sample"],
-        pixel_to_stage=rows(data["pixel_to_stage"]),
-        axes={name: tuple(rates) for name, rates in data["axes"].items()},
-        focus=Focus(
-            na_on_sensor=focus["na_on_sensor"],
-            depth_of_field_um=focus["depth_of_field_um"],
-            spot_um=focus["spot_um"],
-            blur_um_per_um=tuple(focus["blur_um_per_um"]),
-        ),
-        channel=data["channel"] or "",
-        description=data.get("description", ""),
-        kind=data.get("kind", ""),
-        dyes=tuple(data.get("dyes", ())),
-        band_nm=data.get("band_nm"),
-        pixel_to_stage_per_um={
-            name: rows(matrix) for name, matrix in data.get("pixel_to_stage_per_um", {}).items()
-        },
-        corner_light=data["corner"]["light"],
-        distortion_percent=data["corner"]["distortion_percent"],
-        signal=data.get("signal", {}),
-    )
+    def unknown_to(self, instrument: Instrument) -> list[str]:
+        """What it names that `instrument` does not have, or sets as it cannot be set."""
+        variables = instrument.variables
+        swaps = {name: v.slots for name, v in variables.items() if v.verb == "swaps"}
+        found = [
+            f"detectors: {name} is no detector"
+            for name in {*self.influences, *(of for of, _ in self.roles)}
+            if name not in instrument.cubes
+        ]
+        named = {name for row in self.roles.values() for name in row}.union(
+            *self.influences.values()
+        )
+        for index, one in enumerate(self.configurations):
+            where = f"{one.detector}.configurations.{index}"
+            if one.detector not in instrument.cubes:
+                continue
+            if one.sample not in instrument.samples():
+                found.append(f"{where}: {one.sample} is no sample")
+            if one.light is not None and one.light not in instrument.sources():
+                found.append(f"{where}: {one.light} is no light")
+            if set(one.slots) != set(swaps):
+                found.append(f"{where}: sets {sorted(one.slots)}, the swaps are {sorted(swaps)}")
+            found += [
+                f"{where}: {name} has no slot {slot}"
+                for name, slot in one.slots.items()
+                if name in swaps and slot not in swaps[name]
+            ]
+            named |= {*one.axes, *one.pixel_to_stage_per_um}
+        return found + [f"{name} is no variable" for name in sorted(named - set(variables))]
 
 
 def _plain(value: Any) -> Any:  # noqa: ANN401 - whatever the table holds
@@ -276,4 +285,6 @@ def load_predictions(instrument: Instrument) -> Predictions:
             f"{instrument.name}: {PREDICTIONS} is of another design ({found.design[:12]}, the "
             f"description is {instrument.design_hash()[:12]}); {again}"
         )
+    if unknown := found.unknown_to(instrument):
+        raise SpecError(f"{path}: " + "; ".join(unknown) + f"; {again}")
     return found

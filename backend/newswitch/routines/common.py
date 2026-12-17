@@ -8,7 +8,6 @@ from newswitch import protocols
 from newswitch.models.devices import Detector
 from newswitch.models.frames import Frame
 
-
 #: How finely a sweep for focus samples what a lens sees sharply.
 PLANES_PER_DEPTH_OF_FIELD = 2
 

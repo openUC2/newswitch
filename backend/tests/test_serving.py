@@ -13,9 +13,9 @@ from fastapi.testclient import TestClient
 
 from main_fastapi import provide_frame_broadcaster
 from newswitch.infra.streaming import FrameBroadcaster
-from newswitch.protocols.frame_sink import FrameSink, RgbaFrame, RgbaSink
 from newswitch.instrument import spec
 from newswitch.microscope.run import Run
+from newswitch.protocols.frame_sink import FrameSink, RgbaFrame, RgbaSink
 from tests.conftest import run_settings
 
 pytest.importorskip("lovekit")
@@ -25,10 +25,10 @@ from app import (  # noqa: E402  (needs the extra "agent")
     provide_lovekit_sink,
 )
 from newswitch.infra.streaming.lovekit import (  # noqa: E402
+    PLACEMENT_INTERVAL_S,
     STREAM_MAX_WIDTH,
     CameraStream,
     CameraStreams,
-    PLACEMENT_INTERVAL_S,
     LovekitSink,
     PlacementStep,
     _Placements,

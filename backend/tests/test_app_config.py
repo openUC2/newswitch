@@ -12,8 +12,8 @@ import yaml
 from newswitch.instrument import spec
 from newswitch.settings import (
     BACKEND_DIR,
-    CONFIGS_DIR,
     CONFIG_ENV_VAR,
+    CONFIGS_DIR,
     description_path,
     load_devices,
     load_settings,

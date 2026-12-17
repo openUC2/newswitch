@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 
+from newswitch.drivers.uc2.actuators import Stepper
 from newswitch.models.uc2 import (
     BusError,
     ButtonPressed,
@@ -20,7 +21,6 @@ from newswitch.models.uc2 import (
     UC2Event,
 )
 from newswitch.protocols.uc2 import UC2BusManager
-from newswitch.drivers.uc2.actuators import Stepper
 from newswitch.services.values import Values
 from newswitch.states.uc2 import UC2State
 

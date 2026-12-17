@@ -37,16 +37,28 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import (
     ConfigDict,
     Field,
+    JsonValue,
+    SerializeAsAny,
     StrictBool,
     StrictInt,
     TypeAdapter,
     ValidationError,
+    field_serializer,
     model_validator,
 )
 from pydantic.dataclasses import dataclass
 from pydantic_core import ArgsKwargs
 
 from newswitch.instrument.errors import SpecError, problems_of
+from newswitch.instrument.options import (
+    BUSES,
+    DriverOptions,
+    Options,
+    OtherOptions,
+    UC2CanBusConfig,
+    UC2RestBusConfig,
+    options_of,
+)
 
 #: Unknown keys are errors. The fields are strict types too: a value is what it says, so a serial
 #: number is quoted, and ``true`` is no channel. (``strict=True`` here would refuse nested mappings.)
@@ -70,6 +82,32 @@ def _named(entries: Any) -> Any:  # noqa: ANN401 - raw input of any shape
         name: {**entry, "name": name} if isinstance(entry, Mapping) else entry
         for name, entry in entries.items()
     }
+
+
+def _with_options(data: Any, fields: set[str], model: type[Options] | None, of: str) -> Any:  # noqa: ANN401
+    """What is stated beside `fields`, as the ``options`` a `model` checks; `data` as it is when
+    its options already are one (built in code), or when nothing says which model.
+
+    Raises:
+        ValueError: They are not what `model` takes: every problem is listed.
+    """
+    given = dict(data.kwargs or {}) if isinstance(data, ArgsKwargs) else data
+    if not isinstance(given, Mapping) or model is None or isinstance(given.get("options"), Options):
+        return data
+    known = {key: value for key, value in given.items() if key in fields and key != "options"}
+    rest = {key: value for key, value in given.items() if key not in known}
+    try:
+        options = model.model_validate(rest)
+    except ValidationError as exc:
+        raise ValueError(f"{of}: " + "; ".join(problems_of(exc))) from exc
+    found = {**known, "options": options}
+    return ArgsKwargs(data.args, found) if isinstance(data, ArgsKwargs) else found
+
+
+def _stated(data: Any, key: str) -> Any:  # noqa: ANN401 - raw input of any shape
+    """What `data` states under `key`, read from a description or given in code."""
+    given = data.kwargs if isinstance(data, ArgsKwargs) else data
+    return given.get(key) if isinstance(given, Mapping) else None
 
 
 def _pinned(value: Any) -> Any:  # noqa: ANN401 - raw input of any shape
@@ -158,16 +196,21 @@ class Board:
     port: str | None = None
     port_pattern: str | None = None
     firmware: Firmware | None = None
-    options: dict[str, Any] = field(default_factory=dict)
+    options: UC2RestBusConfig | UC2CanBusConfig = field(default_factory=UC2RestBusConfig)
+    """What its bus is built with: of its transport."""
 
     @model_validator(mode="before")
     @classmethod
     def _rest_are_driver_options(cls, data: Any) -> Any:  # noqa: ANN401 - raw input of any shape
-        # The driver's config checks them when the bus is built, on real hardware only.
-        if not isinstance(data, Mapping):
-            return data
-        known = {key: value for key, value in data.items() if key in _BOARD_FIELDS}
-        return {**known, "options": {k: v for k, v in data.items() if k not in _BOARD_FIELDS}}
+        transport = _stated(data, "transport")
+        model = BUSES.get(transport) if isinstance(transport, str) else None
+        if _stated(data, "serialport") is not None:
+            raise ValueError("serialport: a board states its `port`")
+        return _with_options(data, _BOARD_FIELDS, model, f"transport {transport}")
+
+    @field_serializer("options")
+    def _options_as_stated(self, options: Options) -> dict[str, Any]:
+        return options.stated()
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -192,16 +235,19 @@ class Actuator:
     name: str
     driver: str
     board: str | None = None
-    options: dict[str, Any] = field(default_factory=dict)
+    options: SerializeAsAny[DriverOptions] = field(default_factory=OtherOptions)
+    """What its driver takes (`newswitch.instrument.options`)."""
 
     @model_validator(mode="before")
     @classmethod
     def _rest_are_driver_options(cls, data: Any) -> Any:  # noqa: ANN401 - raw input of any shape
-        # The driver's config checks them when the driver is built.
-        if not isinstance(data, Mapping):
-            return data
-        known = {key: value for key, value in data.items() if key in _ACTUATOR_FIELDS}
-        return {**known, "options": {k: v for k, v in data.items() if k not in _ACTUATOR_FIELDS}}
+        driver = _stated(data, "driver")
+        model = options_of(driver) if isinstance(driver, str) else None
+        return _with_options(data, _ACTUATOR_FIELDS, model, f"driver {driver}")
+
+    @field_serializer("options")
+    def _options_as_stated(self, options: Options) -> dict[str, Any]:
+        return options.stated()
 
 
 @dataclass(frozen=True, config=STRICT)
@@ -214,7 +260,8 @@ class Camera:
     index: Annotated[StrictInt, Field(ge=0)] | None = None
     buffer_size: Annotated[StrictInt, Field(ge=2)] | None = None
     store_image_data: StrictBool | None = None
-    vendor_options: dict[str, Any] = field(default_factory=dict)
+    vendor_options: dict[str, JsonValue] = field(default_factory=dict)
+    """Passed to uc2_cam_py as they are: which there are is its vendor's camera's."""
 
     @model_validator(mode="after")
     def _one_selector(self) -> Self:

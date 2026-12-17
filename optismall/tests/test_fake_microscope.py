@@ -179,7 +179,7 @@ def test_the_dichroic_keeps_the_laser_from_the_camera(
     ]
     assert laser.kind == "emitted"
     arriving = light.traced(instrument, "camera_a", instrument.initial_state())
-    assert arriving["laser_488"]["band_mean_nm"] == pytest.approx(515.0, abs=5.0)
+    assert arriving["laser_488"].band_mean_nm == pytest.approx(515.0, abs=5.0)
 
 
 # --- what impacts what: calculated

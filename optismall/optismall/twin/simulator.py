@@ -494,7 +494,7 @@ class Simulator:
         lit = np.ones(depth.shape)
         for sheet in answer.sheet_by_source.values():
             plane = sum(float(state[move.name]) for move in self.instrument.sheet_moves(sample))
-            lit = lit * np.exp(-2.0 * ((depth + sample_um - plane) / sheet["waist_um"]) ** 2)
+            lit = lit * np.exp(-2.0 * ((depth + sample_um - plane) / sheet.waist_um) ** 2)
         if self.instrument.scanner_of(detector) is not None:
             # A focused spot and what it passes back section the sample: nothing else is lit.
             section = self._table.depth_of_field_um(detector, state)
@@ -593,8 +593,8 @@ class Simulator:
             sheet = answer.sheet_by_source.get(source)
             if sheet is not None:
                 # It widens away from its waist: fixed to the microscope, not to the stage.
-                along = positions["xy".index(sheet["along"])]
-                lit = lit / np.sqrt(1.0 + (along / sheet["rayleigh_um"]) ** 2)
+                along = positions["xy".index(sheet.along)]
+                lit = lit / np.sqrt(1.0 + (along / sheet.rayleigh_um) ** 2)
             counts = counts + lit
         counts = ndimage.gaussian_filter(counts, answer.in_focus_px)
         return counts * (1.0 - (1.0 - answer.relative_illumination) * radius**2)

@@ -8,13 +8,24 @@ a digital twin hands in drivers of its own (optismall).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
-from typing import Any, Protocol, runtime_checkable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from arkitekt import Task
 
 from newswitch.instrument.errors import SpecError
+from newswitch.instrument.options import (
+    DriverOptions,
+    OtherOptions,
+    options_of,
+    register_options,
+)
+from newswitch.instrument.records import read
 from newswitch.instrument.spec import Variable
+
+if TYPE_CHECKING:  # pragma: no cover
+    from newswitch.protocols.uc2 import UC2BusManager
 
 #: Called with where a value got to, on its way.
 Report = Callable[[Any], None]
@@ -62,20 +73,32 @@ class Stops(Protocol):
 #: Builds the driver of a variable no hardware reaches: from the variable, and where it is now.
 Unwired = Callable[[Variable, Callable[[], Any]], Driver]
 
+
+@dataclass(frozen=True)
+class Context:
+    """What a driver may need of the microscope it is built for."""
+
+    bus: UC2BusManager | None = None
+    """The bus of its board; None, when it has none."""
+
+
 #: Builds a driver: from the variable it drives, the actuator's options, and what it may need.
-Factory = Callable[[Variable, Mapping[str, Any], Mapping[str, Any]], Driver]
+Factory = Callable[[Variable, Any, Context], Driver]
 
 _drivers: dict[str, Factory] = {}
 
 
-def register_driver(name: str, factory: Factory) -> None:
-    """Make a driver available as ``driver: name``."""
+def register_driver(
+    name: str, factory: Factory, options: type[DriverOptions] = OtherOptions
+) -> None:
+    """Make a driver available as ``driver: name``. Its `factory` is handed an `options`: what its
+    actuator states, checked when the description is read. Without one it takes anything, and its
+    factory is handed an `OtherOptions`."""
     _drivers[name] = factory
+    register_options(name, options)
 
 
-def build_driver(
-    name: str, variable: Variable, options: Mapping[str, Any], context: Mapping[str, Any]
-) -> Driver:
+def build_driver(name: str, variable: Variable, options: DriverOptions, context: Context) -> Driver:
     """The driver `name` of `variable`.
 
     Raises:
@@ -83,6 +106,9 @@ def build_driver(
     """
     if name not in _drivers:
         raise SpecError(f"{variable.name}: no driver is called {name}: {sorted(_drivers)}")
+    model = options_of(name)
+    if not isinstance(options, model):  # registered after the description was read
+        options = read(model, options.stated(), f"{variable.name}: driver {name}")
     try:
         return _drivers[name](variable, options, context)
     except TypeError as error:

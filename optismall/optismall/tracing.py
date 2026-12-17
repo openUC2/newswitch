@@ -24,9 +24,11 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
+from newswitch.instrument.predict import Coupling, Landing, Sheet
+from newswitch.instrument.records import Positive, Record
 from newswitch.instrument.spec import (
     BandPass,
     Curve,
@@ -228,15 +230,25 @@ def design_wavelength(instrument: Instrument, detector: str, state: Mapping[str,
     return float(grid[len(grid) // 2])
 
 
-def _sheet(lens: Element, along: str, wavelength_nm: float) -> dict[str, Any]:
+def _sheet(lens: Element, along: str, wavelength_nm: float) -> Sheet:
     """A light sheet as the Gaussian beam `lens` focuses: how thin it is, and for how far."""
     wavelength_um = wavelength_nm / 1000.0
     waist = wavelength_um / (math.pi * lens.na)
-    return {
-        "waist_um": waist,
-        "rayleigh_um": math.pi * waist**2 * lens.index / wavelength_um,
-        "along": along,
-    }
+    return Sheet(
+        waist_um=waist, rayleigh_um=math.pi * waist**2 * lens.index / wavelength_um, along=along
+    )
+
+
+class Reach(Record):
+    """A channel a source makes at a detector, as the design alone says."""
+
+    kind: Literal["direct", "emitted"]
+    band_nm: Positive
+    """The mean of what arrives, for a direct one; of what the way passes of its dyes' emission."""
+    dyes: tuple[str, ...] = ()
+    excitation: tuple[tuple[float, float], ...] = ()
+    """Each dye's window, in nanometres."""
+    emission: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -250,7 +262,7 @@ class Transfer:
     qe: float
     gathered: float  # the share of what a point emits that the objective gathers
     colors: Mapping[str, np.ndarray]  # a color sensor's channels, each its band on the grid
-    shape: Mapping[str, Any]  # a sheet, a field (field_um) or a spot
+    landing: Landing  # a sheet, a field or a spot
 
 
 def transfer(
@@ -275,7 +287,7 @@ def transfer(
         # photons per milliwatt and millisecond: a microjoule's worth, at its wavelength
         photons = 1e-6 * emitter.wavelength * 1e-9 / _HC
         lit: list[tuple[str | None, np.ndarray]] = []
-        shape: dict[str, Any] = {}
+        sheet, field_um, spot = None, None, False
         for edges in instrument.routes(instrument.illumination, source, stage):
             lit.append(
                 (
@@ -285,12 +297,13 @@ def transfer(
             )
             if edges[-1].side == "orthogonal":
                 lens = instrument.cubes[edges[-1].source].element_at(state)
-                shape["sheet"] = _sheet(lens, edges[-1].along, emitter.wavelength)
+                sheet = _sheet(lens, edges[-1].along, emitter.wavelength)
             if edges[-1].field is not None:
-                shape["field_um"] = edges[-1].field * 1000.0
+                field_um = edges[-1].field * 1000.0
             else:
-                shape["spot"] = True
-        found[source] = Transfer(tuple(lit), through, element.readout.qe, gathered, bands, shape)
+                spot = True
+        landing = Landing(field_um=field_um, spot=spot, sheet=sheet)
+        found[source] = Transfer(tuple(lit), through, element.readout.qe, gathered, bands, landing)
     return found
 
 
@@ -300,7 +313,7 @@ Direct = Callable[[str | None], float]
 Emits = Callable[[np.ndarray], np.ndarray]
 
 
-def couple(found: Transfer, grid: np.ndarray, direct: Direct, emits: Emits) -> dict[str, Any]:
+def couple(found: Transfer, grid: np.ndarray, direct: Direct, emits: Emits) -> Coupling:
     """How many electrons a source makes at the detector, per milliwatt and millisecond, on a
     sample that sends back `direct` of what lands on it and emits what `emits` says.
 
@@ -325,17 +338,15 @@ def couple(found: Transfer, grid: np.ndarray, direct: Direct, emits: Emits) -> d
         passed = passed + unchanged * route
     total = float(through.sum())
     mean = float((through * grid).sum() / total) if total > 0.0 else None
-    result = {
-        "electrons_per_mw_ms": total,
-        "band_mean_nm": mean,
-        "direct_share": float(passed.sum() * found.qe / total) if total > 0.0 else 0.0,
-        **found.shape,
-    }
-    if found.colors:
-        result["colors"] = {
-            name: float((through * band).sum()) for name, band in found.colors.items()
-        }
-    return result
+    return Coupling(
+        field_um=found.landing.field_um,
+        spot=found.landing.spot,
+        sheet=found.landing.sheet,
+        electrons_per_mw_ms=total,
+        band_mean_nm=mean,
+        direct_share=float(passed.sum() * found.qe / total) if total > 0.0 else 0.0,
+        colors={name: float((through * band).sum()) for name, band in found.colors.items()},
+    )
 
 
 def _box(grid: np.ndarray, windows: Iterable[tuple[float, float]]) -> np.ndarray:
@@ -346,9 +357,7 @@ def _box(grid: np.ndarray, windows: Iterable[tuple[float, float]]) -> np.ndarray
     return inside.astype(float)
 
 
-def reference_coupling(
-    found: Transfer, reach: Mapping[str, Any] | None, grid: np.ndarray
-) -> dict[str, Any]:
+def reference_coupling(found: Transfer, reach: Reach | None, grid: np.ndarray) -> Coupling:
     """`couple` against a stated reference rather than a sample: for a channel of light sent
     straight back (`reach` kind ``direct``), a sample that sends back all of it; for one of light
     emitted, a dye absorbing all of what lands in its excitation windows and emitting it, evenly,
@@ -359,10 +368,10 @@ def reference_coupling(
     """
     if reach is None:
         return couple(found, grid, lambda side: 0.0, lambda on_sample: np.zeros(grid.shape))
-    if reach["kind"] == "direct":
+    if reach.kind == "direct":
         return couple(found, grid, lambda side: 1.0, lambda on_sample: np.zeros(grid.shape))
-    excitation = _box(grid, reach["excitation"])
-    emission = _box(grid, reach["emission"])
+    excitation = _box(grid, reach.excitation)
+    emission = _box(grid, reach.emission)
     emission = emission / emission.sum() if emission.sum() > 0.0 else emission
 
     def emits(on_sample: np.ndarray) -> np.ndarray:

@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
+from newswitch.infra.http.liveview import router
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.infra.streaming.frame import DetectorFrameMessage
 from newswitch.infra.streaming.wire import (
@@ -23,7 +24,6 @@ from newswitch.infra.streaming.wire import (
     binning_for,
     pack_frame,
 )
-from newswitch.infra.http.liveview import router
 
 
 @pytest.fixture

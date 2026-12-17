@@ -18,7 +18,7 @@ from optismall.twin.simulator import SimulatedMicroscope, _add_blurred, _beads
 
 from newswitch.calibration.affine import calibrate_pixel_to_stage
 from newswitch.instrument import spec
-from newswitch.instrument.predict import Compiled
+from newswitch.instrument.predict import Compiled, Landing
 from newswitch.models.acquisition import (
     AcquisitionChannel,
     AcquisitionPlan,
@@ -61,9 +61,9 @@ def test_its_thickness_and_reach_come_from_the_lens(
     """A Gaussian beam: nothing states them."""
     sheet = table.answer("camera", instrument.initial_state()).sheet_by_source["laser_488"]
     waist = 0.488 / (math.pi * 0.02)
-    assert sheet["waist_um"] == pytest.approx(waist)
-    assert sheet["rayleigh_um"] == pytest.approx(math.pi * waist**2 / 0.488)
-    assert sheet["along"] == "x"
+    assert sheet.waist_um == pytest.approx(waist)
+    assert sheet.rayleigh_um == pytest.approx(math.pi * waist**2 / 0.488)
+    assert sheet.along == "x"
 
 
 def test_its_only_channel_is_fluorescence(instrument: spec.Instrument, table: Compiled) -> None:
@@ -100,7 +100,7 @@ def test_the_image_fades_along_the_sheet_not_across_it(instrument: spec.Instrume
     """On an even slide: the two edges are equally far from the middle, so only the sheet differs."""
     answer = compile_instrument(instrument).answer("camera", instrument.initial_state())
     half = answer.field_of_view_um[0] / 2.0
-    rayleigh = answer.sheet_by_source["laser_488"]["rayleigh_um"]
+    rayleigh = answer.sheet_by_source["laser_488"].rayleigh_um
     expected = 1.0 / math.sqrt(1.0 + (half / rayleigh) ** 2)
     assert expected < 0.95  # it has to be visible for this to mean anything
 
@@ -162,15 +162,16 @@ def test_a_sheet_that_cannot_work_is_refused_when_parsed(
 def test_a_sheet_is_in_the_table_only_where_there_is_one(instrument: spec.Instrument) -> None:
     """Every other instrument's table stays as it was."""
 
-    def shapes(of: spec.Instrument, detector: str) -> dict[str, Any]:
+    def shapes(of: spec.Instrument, detector: str) -> dict[str, Landing]:
         grid = wavelengths(of)
         return {
-            s: found.shape for s, found in transfer(of, detector, of.initial_state(), grid).items()
+            s: found.landing
+            for s, found in transfer(of, detector, of.initial_state(), grid).items()
         }
 
-    assert "sheet" in shapes(instrument, "camera")["laser_488"]
+    assert shapes(instrument, "camera")["laser_488"].sheet is not None
     other = spec.load(INSTRUMENT.parent / "dual-camera")
-    assert all("sheet" not in shape for shape in shapes(other, "camera_green").values())
+    assert all(shape.sheet is None for shape in shapes(other, "camera_green").values())
 
 
 # --- two things move along z: the sheet, and the stage
@@ -272,7 +273,7 @@ def test_far_out_of_focus_a_bead_is_drawn_as_it_would_be_near(tmp_path: Path) ->
     pixel_um = abs(to_sample[0, 0])
     grown = pattern.radius / pixel_um
     sigma = float(np.hypot(grown, answer.blur_px_per_um * (depth[0] + 100.0)))
-    lit = math.exp(-2.0 * (depth[0] / answer.sheet_by_source["laser_488"]["waist_um"]) ** 2)
+    lit = math.exp(-2.0 * (depth[0] / answer.sheet_by_source["laser_488"].waist_um) ** 2)
     across, down = np.meshgrid(np.arange(512.0), np.arange(512.0))
     expected = (
         lit

@@ -7,7 +7,6 @@ than random: a run repeats.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +16,9 @@ from arkitekt import Task
 from optismall.twin.drivers import Simulated
 from optismall.twin.parts import build_microscope
 
-from newswitch.drivers.base import Report, register_driver
+from newswitch.drivers.base import Context, Report, register_driver
 from newswitch.instrument import spec
+from newswitch.instrument.options import OtherOptions
 from newswitch.instrument.spec import Variable
 from newswitch.microscope.parts import Microscope
 from newswitch.models.acquisition import AcquisitionChannel
@@ -77,8 +77,8 @@ class Faulty(Simulated):
         report(self.value)
 
 
-def _faulty(variable: Variable, options: Mapping[str, Any], context: Mapping[str, Any]) -> Faulty:
-    return Faulty(variable.name, **options)
+def _faulty(variable: Variable, options: OtherOptions, context: Context) -> Faulty:
+    return Faulty(variable.name, **options.stated())
 
 
 register_driver("test.faulty", _faulty)

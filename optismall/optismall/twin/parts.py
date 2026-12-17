@@ -21,7 +21,7 @@ from typing import Any, Literal, get_args
 from newswitch.instrument import parts as instrument_parts
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.spec import Instrument
-from newswitch.microscope.parts import Microscope, Parts, bus_options
+from newswitch.microscope.parts import Microscope, Parts, bus_config
 from newswitch.microscope.parts import build_microscope as build_real
 from newswitch.protocols import DetectorManager
 from newswitch.protocols.uc2 import UC2BusManager
@@ -63,7 +63,7 @@ def _bare_bus(instrument: Instrument, state: UC2State) -> UC2BusManager:
 def _board_bus(instrument: Instrument, state: UC2State) -> UC2BusManager:
     board = instrument.hardware.board
     assert board is not None
-    config = VirtualUC2BusConfig.from_board(bus_options(instrument.hardware), board.transport)
+    config = VirtualUC2BusConfig.from_board(bus_config(instrument.hardware))
     return VirtualUC2Bus(state=state, config=config, firmware=board.firmware)
 
 

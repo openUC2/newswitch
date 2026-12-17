@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
+from newswitch.instrument.predict import Coupling
 from newswitch.instrument.spec import Fluorophore, Instrument, Simulation
 
 from optismall.tracing import Transfer, couple, gaussian, transfer, wavelengths
@@ -28,7 +29,7 @@ def emitted(
     return (on_sample * excitation).sum() * absorbed * fluorophore.quantum_yield * emission
 
 
-def coupling(found: Transfer, simulation: Simulation, grid: np.ndarray) -> dict[str, Any]:
+def coupling(found: Transfer, simulation: Simulation, grid: np.ndarray) -> Coupling:
     """How many electrons a source makes at a detector, per milliwatt and millisecond, on what
     `simulation` puts on the sample (`couple`)."""
     return couple(
@@ -69,7 +70,7 @@ def traced(
     detector: str,
     state: Mapping[str, Any],
     simulation: str | None = None,
-) -> dict[str, dict[str, Any]]:
+) -> dict[str, Coupling]:
     """Each source's coupling at `detector` under `state`, traced, on the sample it sees with
     `simulation` on it (default: what its holder says is)."""
     holder = instrument.sample_holder(instrument.seen_sample(detector, state))

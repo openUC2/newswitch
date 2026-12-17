@@ -14,12 +14,21 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, AsyncIterator, Optional
 
 from newswitch.drivers.uc2 import firmware as fw
 from newswitch.drivers.uc2.event_broker import UC2EventBroker
+from newswitch.drivers.uc2.replies import (
+    EmergencyStop,
+    GalvoFlags,
+    Homed,
+    ObjectiveStatus,
+    StepperPosition,
+    accept,
+    scan_of,
+)
 from newswitch.instrument.hardware import Firmware
+from newswitch.instrument.options import UC2RestBusConfig
 from newswitch.logging_setup import log_prints, route_to_root
 from newswitch.models.uc2 import (
     BusError,
@@ -40,33 +49,6 @@ logger = logging.getLogger(__name__)
 
 # Firmware stepper ids: A=0, X=1, Y=2, Z=3 (uc2rest convention).
 STEPPER_ID_TO_AXIS = {0: "A", 1: "X", 2: "Y", 3: "Z"}
-
-
-@dataclass
-class UC2RestBusConfig:
-    """Configuration for the serial (uc2rest) transport."""
-
-    serialport: Optional[str] = None  # None = autodetect
-    baudrate: int = 115200
-    identity: str = "UC2_Feather"
-    device_id: Optional[str] = None
-    require_master: bool = False
-    # Steps per micrometer (per degree for axis A). Must match the mechanics.
-    steps_per_um_x: float = 1.0
-    steps_per_um_y: float = 1.0
-    steps_per_um_z: float = 1.0
-    steps_per_deg_a: float = 1.0  # TODO: How do we deal with additional axes?
-    default_speed: float = 5000.0  # micrometers per second
-    move_timeout_s: float = 120.0
-    home_timeout_s: float = 30.0
-    reconnect_backoff_initial_s: float = 1.0
-    reconnect_backoff_max_s: float = 30.0
-    # False: every motion command (moves, homing, the objective changer) is refused before it
-    # reaches the board; stopping still works. For a frame whose stage must not move.
-    allow_motion: bool = True
-    # Minimum spacing of PositionUpdate events per axis; the firmware's
-    # `steppers` stream can flood during fast moves.
-    position_update_min_interval_s: float = 0.05
 
 
 class UC2RestBus:
@@ -226,16 +208,23 @@ class UC2RestBus:
             async for event in client.events():
                 if isinstance(event, SteppersEvent):
                     for stepper in event.steppers:
-                        axis = STEPPER_ID_TO_AXIS.get(stepper.get("stepperid", -1))
-                        position = stepper.get("position")
-                        if axis is not None and position is not None:
-                            self._publish_position_throttled(axis, self.to_units(axis, position))
+                        found = accept(StepperPosition, stepper)
+                        axis = None if found is None else STEPPER_ID_TO_AXIS.get(found.stepper)
+                        if found is not None and found.position is not None and axis is not None:
+                            self._publish_position_throttled(
+                                axis, self.to_units(axis, found.position)
+                            )
                 elif isinstance(event, HomeEvent):
-                    axis = str(event.data.get("axis", "")).upper() or "X"
-                    is_homed = bool(event.data.get("isHomed", event.data.get("state", 0)))
-                    self._broker.publish(HomingChanged(axis=axis, status=2 if is_homed else 1))
+                    homed = accept(Homed, event.data)
+                    if homed is not None:
+                        self._broker.publish(
+                            HomingChanged(
+                                axis=homed.axis.upper() or "X", status=2 if homed.done else 1
+                            )
+                        )
                 elif isinstance(event, EmergencyEvent):
-                    active = bool(event.data.get("active", 1))
+                    # One that makes no sense counts as pressed.
+                    active = (accept(EmergencyStop, event.data) or EmergencyStop()).active
                     self.state.estop_active = active
                     self._broker.publish(EStopChanged(active=active))
                 elif isinstance(event, MessageEvent):
@@ -334,9 +323,8 @@ class UC2RestBus:
         as it identifies itself."""
         client = await self._require_client()
         reply = await client.call(lambda: client.sync.can.scan(timeout=max(timeout, 3.0)))
-        _, entries = fw.scan_entries(reply)
         nodes = sorted(
-            (fw.wanting(fw.node_from_scan(entry), self.firmware) for entry in entries),
+            (fw.wanting(fw.node_from_scan(node), self.firmware) for node in scan_of(reply).nodes),
             key=lambda node: node.can_id,
         )
         self.state.nodes_online = sorted(
@@ -404,11 +392,10 @@ class UC2RestBus:
         client = await self._require_client()
         await client.objective_home(is_blocking=True)
 
-    async def aobjective_status(self) -> dict[str, Any]:
+    async def aobjective_status(self) -> ObjectiveStatus:
         """Read the objective slider status from the firmware."""
         client = await self._require_client()
-        status = await client.objective_status()
-        return status if isinstance(status, dict) else {"raw": status}
+        return accept(ObjectiveStatus, await client.objective_status()) or ObjectiveStatus()
 
     # -- illumination -------------------------------------------------------------------
 
@@ -462,11 +449,10 @@ class UC2RestBus:
         client = await self._require_client()
         await client.galvo_stop()
 
-    async def agalvo_status(self) -> dict[str, Any]:
+    async def agalvo_status(self) -> GalvoFlags:
         """Read the galvo status."""
         client = await self._require_client()
-        status = await client.galvo_status()
-        return status if isinstance(status, dict) else {"raw": status}
+        return accept(GalvoFlags, await client.galvo_status()) or GalvoFlags()
 
     # -- events -----------------------------------------------------------------------
 

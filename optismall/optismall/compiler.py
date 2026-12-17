@@ -21,9 +21,13 @@ from newswitch.instrument.predict import (
     Channel,
     Compiled,
     Configuration,
+    Corner,
+    Coupling,
+    Electrons,
     Focus,
     Image,
     Linear,
+    Signal,
     assemble,
     live_light,
     state_key,
@@ -89,7 +93,7 @@ def _lights(
     detector: str,
     state: Mapping[str, Any],
     grid: np.ndarray,
-) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+) -> tuple[dict[str, tracing.Reach], dict[str, Coupling]]:
     """The channels the sources make at `detector` under `state` (`reach`), and what each source
     makes arrive there on the reference sample."""
     found, reached = _through(instrument, detector, state, grid)
@@ -103,13 +107,13 @@ def _light_on(
     instrument: Instrument,
     detector: str,
     state: Mapping[str, Any],
-    reached: Mapping[str, dict[str, Any]],
-    coupling: Mapping[str, dict[str, Any]],
+    reached: Mapping[str, tracing.Reach],
+    coupling: Mapping[str, Coupling],
 ) -> str | None:
     """Which of the lights that make a channel `detector`'s image is of (`predict.live_light`)."""
     if len(reached) < 2:
         return next(iter(reached), None)
-    first = next(iter(reached.values()))["band_nm"]
+    first = next(iter(reached.values())).band_nm
     linear, _ = _on_the_stage(
         instrument, detector, tracing.imaging(instrument, detector, state, first)
     )
@@ -217,7 +221,7 @@ def reach(
     found: tracing.Transfer,
     grid: np.ndarray,
     naming: Naming | None = None,
-) -> dict[str, Any] | None:
+) -> tracing.Reach | None:
     """Whether `source` makes a channel at `detector`, from the design alone, and of what kind.
 
     ``direct``: light landing on the sample from the detector's side or through it, of which the
@@ -244,13 +248,7 @@ def reach(
         through = sum(arriving * route for route in found.detection)
         total = float(np.sum(through))
         if total > 0.0:
-            return {
-                "kind": "direct",
-                "band_nm": float((through * grid).sum() / total),
-                "dyes": (),
-                "excitation": (),
-                "emission": (),
-            }
+            return tracing.Reach(kind="direct", band_nm=float((through * grid).sum() / total))
     dyes = [
         dye
         for dye in rules.dyes
@@ -264,18 +262,18 @@ def reach(
     for dye in dyes:
         windows = np.maximum(windows, (wide >= dye.emission[0]) & (wide <= dye.emission[1]))
     seen = passed * windows
-    return {
-        "kind": "emitted",
-        "band_nm": float((seen * wide).sum() / seen.sum()),
-        "dyes": tuple(dye.name for dye in dyes),
-        "excitation": tuple(dye.excitation for dye in dyes),
-        "emission": tuple(dye.emission for dye in dyes),
-    }
+    return tracing.Reach(
+        kind="emitted",
+        band_nm=float((seen * wide).sum() / seen.sum()),
+        dyes=tuple(dye.name for dye in dyes),
+        excitation=tuple(dye.excitation for dye in dyes),
+        emission=tuple(dye.emission for dye in dyes),
+    )
 
 
 def _through(
     instrument: Instrument, detector: str, state: Mapping[str, Any], grid: np.ndarray
-) -> tuple[dict[str, tracing.Transfer], dict[str, dict[str, Any]]]:
+) -> tuple[dict[str, tracing.Transfer], dict[str, tracing.Reach]]:
     """What each source's light goes through to `detector` under `state`, and the channels the
     sources make there."""
     found = tracing.transfer(instrument, detector, state, grid)
@@ -291,14 +289,14 @@ def _wavelength(
     instrument: Instrument,
     detector: str,
     state: Mapping[str, Any],
-    reached: Mapping[str, Mapping[str, Any]],
+    reached: Mapping[str, tracing.Reach],
     light: str | None,
 ) -> float:
     """What the path of `light` to `detector` is traced at: the mean of what arrives there, or where
     no light makes a channel, what the path passes."""
     if light is None:
         return tracing.design_wavelength(instrument, detector, state)
-    return float(reached[light]["band_nm"])
+    return reached[light].band_nm
 
 
 #: How far from focus a detector's blur per micrometre is measured.
@@ -418,22 +416,21 @@ def _configurations(
         of_light: dict[str, Any] = {}
         if light is not None:
             reach = reached[light]
-            channel = Channel(light, detector, 0.0, reach["band_nm"], sample, {}, (0.0, 0.0))
+            channel = Channel(light, detector, 0.0, reach.band_nm, sample, {}, (0.0, 0.0))
             name, description = named(instrument, channel, state)
             made = tracing.reference_coupling(through[light], reach, grid)
             of_light = {
                 "channel": name,
                 "description": description,
-                "kind": reach["kind"],
-                "dyes": reach["dyes"],
-                "band_nm": reach["band_nm"],
-                "signal": {
-                    **{key: made[key] for key in ("field_um", "spot", "sheet") if key in made},
-                    "electrons_per_mw_ms": {
-                        "total": made["electrons_per_mw_ms"],
-                        **made.get("colors", {}),
-                    },
-                },
+                "kind": reach.kind,
+                "dyes": reach.dyes,
+                "band_nm": reach.band_nm,
+                "signal": Signal(
+                    field_um=made.field_um,
+                    spot=made.spot,
+                    sheet=made.sheet,
+                    electrons_per_mw_ms=Electrons(total=made.electrons_per_mw_ms, **made.colors),
+                ),
             }
         found.append(
             Configuration(
@@ -445,8 +442,10 @@ def _configurations(
                 axes=axes,
                 pixel_to_stage_per_um=per_um,
                 focus=_focus(instrument, detector, state, wavelength, errors),
-                corner_light=imaging.relative_illumination,
-                distortion_percent=imaging.distortion_percent,
+                corner=Corner(
+                    light=imaging.relative_illumination,
+                    distortion_percent=imaging.distortion_percent,
+                ),
                 **of_light,
             )
         )
@@ -561,7 +560,7 @@ def influences(instrument: Instrument) -> dict[str, frozenset[str]]:
 
 
 #: Builds a source's coupling at a detector from what its light goes through: what a sample does.
-Couple = Callable[[tracing.Transfer], Mapping[str, Any]]
+Couple = Callable[[tracing.Transfer], Coupling]
 
 
 @dataclass(frozen=True)
@@ -582,7 +581,7 @@ class Traced(Compiled):
         *,
         light: str | None = None,
         couple: Couple | None = None,
-        coupling: Mapping[str, Mapping[str, Any]] | None = None,
+        coupling: Mapping[str, Coupling] | None = None,
         depth_um: float | None = None,
     ) -> Answer:
         """What `detector` sees under `state`: on the reference sample, or on one that does what

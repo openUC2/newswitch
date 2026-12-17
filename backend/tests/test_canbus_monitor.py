@@ -2,6 +2,7 @@
 
 import pytest
 
+from newswitch.instrument.options import UC2CanBusConfig
 from newswitch.tools.canbus import Decoder, ObjectType, node_names
 
 TYPES = {
@@ -98,7 +99,7 @@ def test_a_block_write_ends_with_the_servers_answer() -> None:
 
 def test_nodes_are_named_by_the_board_and_share_an_id() -> None:
     """The board's node map names the nodes; two on one id share it."""
-    names = node_names({"node_a": 10, "node_laser": 20, "node_led": 20})
+    names = node_names(UC2CanBusConfig(node_a=10, node_laser=20, node_led=20))
     assert names[10] == "A" and names[20] == "laser/led" and names[1] == "master"
     assert names[13] == "Z"  # left out: uc2canopen's default
 

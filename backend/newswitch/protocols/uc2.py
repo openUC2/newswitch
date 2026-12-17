@@ -20,7 +20,7 @@ emergency stop, buttons) are exposed as a typed async event stream via
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, AsyncIterator, Optional, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, AsyncIterator, Optional, Protocol, runtime_checkable
 
 from newswitch.instrument.hardware import Firmware
 from newswitch.models.uc2 import UC2Event, UC2Node
@@ -29,6 +29,7 @@ from newswitch.states.uc2 import UC2State
 
 if TYPE_CHECKING:  # pragma: no cover
     from newswitch.drivers.uc2.firmware import FirmwareImage, Report
+    from newswitch.drivers.uc2.replies import GalvoFlags, ObjectiveStatus
 
 # ---------------------------------------------------------------------------
 # Typed hardware events
@@ -118,7 +119,7 @@ class UC2BusManager(BackgroundManager, Protocol):
         """Home the objective changer and wait."""
         ...
 
-    async def aobjective_status(self) -> dict[str, Any]:
+    async def aobjective_status(self) -> "ObjectiveStatus":
         """Read the objective changer status (current slot, homed, ...)."""
         ...
 
@@ -162,7 +163,7 @@ class UC2BusManager(BackgroundManager, Protocol):
         """Stop any active galvo scan."""
         ...
 
-    async def agalvo_status(self) -> dict[str, Any]:
+    async def agalvo_status(self) -> "GalvoFlags":
         """Read the galvo status flags."""
         ...
 

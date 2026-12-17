@@ -410,7 +410,7 @@ def test_image_info(manager: UC2DetectorManager) -> None:
     assert (info.dims, info.shape, info.dtype) == (["y", "x"], list(PLANE), "uint16")
     assert info.slot_count == 8
     assert "SIM-0001" in info.detector_id
-    assert info.settings["exposure_time_ms"] == pytest.approx(4.0)
+    assert info.settings.exposure_time_ms == pytest.approx(4.0)
     assert info.recording_file is None  # not storing
 
 

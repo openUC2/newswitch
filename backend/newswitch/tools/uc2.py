@@ -61,13 +61,13 @@ def _bus_of(args: argparse.Namespace) -> UC2BusManager:
             board = instrument.hardware.board
             if args.transport in (None, board.transport):
                 bus = build_uc2_bus(instrument, state)
-                if args.port:
-                    if isinstance(bus, UC2RestBus):
-                        bus.config.serialport = args.port
-                    elif isinstance(bus, UC2CanBus):
-                        bus.config.port = args.port
-                if args.baudrate and isinstance(bus, UC2RestBus):
-                    bus.config.baudrate = args.baudrate
+                given = {"port": args.port, "baudrate": args.baudrate}
+                if isinstance(bus, UC2RestBus):
+                    given = {"serialport": args.port, "baudrate": args.baudrate}
+                elif isinstance(bus, UC2CanBus):
+                    given = {"port": args.port}
+                over = {name: value for name, value in given.items() if value}
+                bus.config = bus.config.model_copy(update=over)
                 return bus
             firmware = board.firmware
     if (args.transport or "rest") == "rest":

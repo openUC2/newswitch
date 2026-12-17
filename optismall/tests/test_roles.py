@@ -373,7 +373,7 @@ def test_a_driver_of_someone_elses_needs_no_board(tmp_path: Path) -> None:
         pass
 
     def factory(variable: Any, options: Any, context: Any) -> Elsewhere:  # noqa: ANN401
-        built.update(variable=variable.name, options=dict(options))
+        built.update(variable=variable.name, options=options.stated())
         return Elsewhere()
 
     register_driver("someone.else", factory)

@@ -15,10 +15,11 @@ change): a UI names the one its bloks were written against as ``newswitch@<versi
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 
 from arkitekt import App
 from arkitekt_spec.declare.catalogs import Catalog, parse_ui_catalog
-
+from pydantic import BaseModel, Field, StrictInt, ValidationError
 
 #: Written by the frontend: ``cd frontend && yarn catalog:export``.
 CATALOG_FILE = Path(__file__).parent / "newswitch-catalog.json"
@@ -38,6 +39,12 @@ class PublishedCatalog:
         return f"{CATALOG_NAME}@{self.version}"
 
 
+class _Versioned(BaseModel):
+    """The version a published catalog states."""
+
+    version: Annotated[StrictInt, Field(ge=1)]
+
+
 def load_catalog(path: Path = CATALOG_FILE) -> PublishedCatalog:
     """Read the catalog the frontend published.
 
@@ -45,12 +52,15 @@ def load_catalog(path: Path = CATALOG_FILE) -> PublishedCatalog:
         ValueError: It is not the newswitch catalog, or has no version.
     """
     raw = json.loads(path.read_text(encoding="utf-8"))
-    catalog = parse_ui_catalog(raw)
+    catalog = parse_ui_catalog(raw)  # validates it, but for the version, which is newswitch's
     if catalog.name != CATALOG_NAME:
         raise ValueError(f"{path.name} is the catalog {catalog.name!r}, not {CATALOG_NAME!r}")
-    version = raw.get("version")
-    if not isinstance(version, int) or version < 1:
-        raise ValueError(f"{path.name} has no version: re-export it (yarn catalog:export)")
+    try:
+        version = _Versioned.model_validate(raw).version
+    except ValidationError as error:
+        raise ValueError(
+            f"{path.name} has no version: re-export it (yarn catalog:export)"
+        ) from error
     return PublishedCatalog(catalog=catalog, version=version)
 
 

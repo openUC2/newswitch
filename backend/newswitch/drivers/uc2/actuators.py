@@ -3,25 +3,22 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable
 from typing import Any
 
 from arkitekt import Task
 from koil import unkoil
 
-from newswitch.drivers.base import Driver, Report, register_driver
+from newswitch.drivers.base import Context, Driver, Report, register_driver
+from newswitch.instrument.options import (
+    LaserConfig,
+    LedArrayConfig,
+    StepperConfig,
+    TurretConfig,
+    WheelConfig,
+)
 from newswitch.instrument.spec import Swap, Variable
 from newswitch.protocols.uc2 import UC2BusManager
-
-
-@dataclass(frozen=True)
-class StepperConfig:
-    """One axis of a board's steppers."""
-
-    axis: str
-    steps_per_um: float
-    """Nothing can be said about this one: a wrong guess moves the sample somewhere else."""
 
 
 class Stepper:
@@ -88,16 +85,6 @@ class _OneAtATime:
             driver.set(value, report, task)
 
 
-@dataclass(frozen=True)
-class LaserConfig:
-    """A channel of a board's lasers, and on a canopen bus the CAN node it is on (default: the
-    bus's laser node)."""
-
-    channel: int
-    pwm_max: int = 1023
-    node: int | None = None
-
-
 class Laser(_OneAtATime):
     """A source's power, as a share of the board's full scale."""
 
@@ -120,15 +107,6 @@ class Laser(_OneAtATime):
         else:
             unkoil(self.bus.aset_laser, self.config.channel, counts, self.config.node)
         report(value)
-
-
-@dataclass(frozen=True)
-class LedArrayConfig:
-    """The color a board's LED array fills with at full power (0-255 each)."""
-
-    r: int = 255
-    g: int = 255
-    b: int = 255
 
 
 class LedArray(_OneAtATime):
@@ -154,15 +132,6 @@ class LedArray(_OneAtATime):
             r, g, b = (round(share * c) for c in (self.config.r, self.config.g, self.config.b))
             unkoil(self.bus.aled_fill, r, g, b)
         report(value)
-
-
-@dataclass(frozen=True)
-class WheelConfig:
-    """A wheel on one axis of the board."""
-
-    axis: str
-    positions: dict[int, float]
-    """Where each slot is, along the axis."""
 
 
 class Wheel(_OneAtATime):
@@ -200,53 +169,48 @@ class Turret(_OneAtATime):
         report(self.first)
 
 
-def _bus(context: Mapping[str, Any]) -> UC2BusManager:
+def _bus(context: Context) -> UC2BusManager:
     """The board a driver goes through; a third party's driver may need none, these do."""
-    if context.get("bus") is None:
+    if context.bus is None:
         raise TypeError("it needs a board in hardware.boards")
-    return context["bus"]
+    return context.bus
 
 
-def _stepper(variable: Variable, options: Mapping[str, Any], context: Mapping[str, Any]) -> Driver:
-    return Stepper(_bus(context), StepperConfig(**options), variable.speed)
+def _stepper(variable: Variable, options: StepperConfig, context: Context) -> Driver:
+    return Stepper(_bus(context), options, variable.speed)
 
 
-def _laser(variable: Variable, options: Mapping[str, Any], context: Mapping[str, Any]) -> Driver:
+def _laser(variable: Variable, options: LaserConfig, context: Context) -> Driver:
     if variable.max is None:
         raise TypeError("a laser's power needs a max: it is what the board's full scale means")
-    return Laser(_bus(context), LaserConfig(**options), variable.max)
+    return Laser(_bus(context), options, variable.max)
 
 
-def _ledarray(variable: Variable, options: Mapping[str, Any], context: Mapping[str, Any]) -> Driver:
+def _ledarray(variable: Variable, options: LedArrayConfig, context: Context) -> Driver:
     if variable.max is None:
         raise TypeError("an LED array's power needs a max: it is what a full fill means")
-    config = LedArrayConfig(**options)
-    if not all(0 <= c <= 255 for c in (config.r, config.g, config.b)):
-        raise TypeError("an LED array's color is 0-255 per channel")
-    return LedArray(_bus(context), config, variable.max)
+    return LedArray(_bus(context), options, variable.max)
 
 
-def _wheel(variable: Variable, options: Mapping[str, Any], context: Mapping[str, Any]) -> Driver:
-    config = WheelConfig(**options)
-    if sorted(config.positions) != sorted(variable.slots):
+def _wheel(variable: Variable, options: WheelConfig, context: Context) -> Driver:
+    if sorted(options.positions) != sorted(variable.slots):
         raise TypeError(f"a wheel needs a position for each of the slots {sorted(variable.slots)}")
-    return Wheel(_bus(context), config)
+    return Wheel(_bus(context), options)
 
 
-def _turret(variable: Variable, options: Mapping[str, Any], context: Mapping[str, Any]) -> Driver:
+def _turret(variable: Variable, options: TurretConfig, context: Context) -> Driver:
     # Where each slot is, in steps, is the board's to know: the bus is built with them.
     if not isinstance(variable, Swap):
         raise TypeError("a turret swaps: its variable is a slot")
-    unknown = set(options) - {"positions"}
-    if unknown:
-        raise TypeError(f"a turret takes its positions, not {sorted(unknown)}")
-    if options and not hasattr(_bus(context).config, "objective_slot_positions_steps"):
+    if options.positions is not None and not hasattr(
+        _bus(context).config, "objective_slot_positions_steps"
+    ):
         raise TypeError("only a canopen board takes positions, this board's firmware keeps its own")
     return Turret(_bus(context), min(variable.slots))
 
 
-register_driver("uc2.stepper", _stepper)
-register_driver("uc2.laser", _laser)
-register_driver("uc2.ledarray", _ledarray)
-register_driver("uc2.wheel", _wheel)
-register_driver("uc2.turret", _turret)
+register_driver("uc2.stepper", _stepper, StepperConfig)
+register_driver("uc2.laser", _laser, LaserConfig)
+register_driver("uc2.ledarray", _ledarray, LedArrayConfig)
+register_driver("uc2.wheel", _wheel, WheelConfig)
+register_driver("uc2.turret", _turret, TurretConfig)

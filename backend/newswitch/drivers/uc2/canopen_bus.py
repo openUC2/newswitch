@@ -16,13 +16,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 
 from newswitch.drivers.uc2 import canopen_sdo
 from newswitch.drivers.uc2 import firmware as fw
 from newswitch.drivers.uc2.event_broker import UC2EventBroker
+from newswitch.drivers.uc2.replies import GalvoFlags, ObjectiveStatus, accept
 from newswitch.instrument.hardware import Firmware
+from newswitch.instrument.options import AxisHoming, UC2CanBusConfig
 from newswitch.models.uc2 import (
     BusError,
     HomingChanged,
@@ -38,61 +39,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from uc2canopen.aio import AsyncUC2Client
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class UC2CanBusConfig:
-    """Configuration for the CANopen transport (node map, scaling, link)."""
-
-    interface: Optional[str] = None  # "socketcan" | "waveshare" | None (auto)
-    channel: Optional[str] = None  # SocketCAN interface, e.g. "can0"
-    port: Optional[str] = None  # Waveshare USB-CAN-A serial port
-    bitrate: int = 500_000
-    sdo_timeout: float = 2.0
-    # Default openUC2 node map (one motor board per axis).
-    node_x: int = 11
-    node_y: int = 12
-    node_z: int = 13
-    node_a: int = 14
-    node_led: int = 20
-    node_laser: int = 21
-    node_galvo: int = 30
-    # Sub-axis index on the node (0-based) for boards driving several motors.
-    # With one motor board per axis (default node map) these stay 0.
-    sub_x: int = 0
-    sub_y: int = 0
-    sub_z: int = 0
-    sub_a: int = 0
-    # Steps per micrometer (per degree for axis A). Must match the mechanics.
-    steps_per_um_x: float = 1.0
-    steps_per_um_y: float = 1.0
-    steps_per_um_z: float = 1.0
-    steps_per_deg_a: float = 1.0
-    default_speed: float = 5000.0  # micrometers per second
-    home_speed_steps: int = 15000
-    home_direction: int = -1
-    home_timeout_ms: int = 20000
-    # How each axis homes, by axis (X, Y, Z, A): any of direction (-1 / +1), speed (steps/s),
-    # timeout_ms, release (steps to back off from the endstop after touching it) and polarity
-    # (0 normally low, 1 normally high). What an axis leaves out is the home_* above; release
-    # and polarity, then, what the node holds. Written to the node before every homing.
-    homing: dict[str, dict[str, int]] = field(default_factory=dict)
-    move_timeout_s: float = 120.0
-    # How often a moving axis's position is passed on at most: a motor node broadcasts it every
-    # 10 ms while running, and each one passed on is a state update and a new coordinate graph.
-    # Where it stops is always passed on.
-    position_update_min_interval_s: float = 0.1
-    reconnect_backoff_initial_s: float = 1.0
-    reconnect_backoff_max_s: float = 30.0
-    # False: every motion command (moves, homing, the objective changer) is refused before it
-    # reaches the board; stopping still works. For a frame whose stage must not move.
-    allow_motion: bool = True
-    # Objective changer, realized as a motor node driving between calibrated
-    # slot positions (steps). Index 0 = slot 1, index 1 = slot 2, ...
-    objective_node: int = 15
-    objective_sub: int = 0
-    objective_slot_positions_steps: list[int] = field(default_factory=lambda: [0, 20000])
-    objective_speed_steps: int = 20000
 
 
 def _arrived(motor: Any, steps: int, since: float) -> bool:  # noqa: ANN401 - uc2canopen's MotorState
@@ -190,20 +136,19 @@ class UC2CanBus:
         """Convert hardware steps into micrometers (degrees for A)."""
         return steps / self.scale_for_axis(axis)
 
-    def homing_for_axis(self, axis: str) -> dict[str, int]:
+    def homing_for_axis(self, axis: str) -> AxisHoming:
         """How an axis homes: its own settings over the home_* defaults."""
-        own = {str(key).upper(): value for key, value in self.config.homing.items()}.get(
-            axis.upper(), {}
+        own = next(
+            (how for name, how in self.config.homing.items() if name.upper() == axis.upper()),
+            AxisHoming(),
         )
-        unknown = set(own) - {"direction", "speed", "timeout_ms", "release", "polarity"}
-        if unknown:
-            raise ValueError(f"homing of axis {axis}: unknown {sorted(unknown)}")
-        return {
-            "direction": self.config.home_direction,
-            "speed": self.config.home_speed_steps,
-            "timeout_ms": self.config.home_timeout_ms,
-            **own,
-        }
+        return AxisHoming(
+            direction=self.config.home_direction if own.direction is None else own.direction,
+            speed=own.speed or self.config.home_speed_steps,
+            timeout_ms=own.timeout_ms or self.config.home_timeout_ms,
+            release=own.release,
+            polarity=own.polarity,
+        )
 
     # -- lifecycle ------------------------------------------------------------------
 
@@ -453,16 +398,17 @@ class UC2CanBus:
         self._may_move("ahome_axis")
         client = await self._require_client()
         homing = self.homing_for_axis(axis)
+        assert homing.timeout_ms is not None  # `homing_for_axis` fills it in
         node, sub = self.node_for_axis(axis), self.sub_for_axis(axis)
         await self._write_homing(client, node, sub, homing)
         await client.home(
             axis=sub,
-            speed=homing["speed"],
-            direction=homing["direction"],
-            timeout_ms=homing["timeout_ms"],
+            speed=homing.speed,
+            direction=homing.direction,
+            timeout_ms=homing.timeout_ms,
             node_id=node,
         )
-        homed = await self._homed(client, node, sub, homing["timeout_ms"] / 1000.0 + 10.0)
+        homed = await self._homed(client, node, sub, homing.timeout_ms / 1000.0 + 10.0)
         if not homed:
             raise RuntimeError(f"Homing axis {axis} failed or timed out")
 
@@ -492,19 +438,19 @@ class UC2CanBus:
 
     @staticmethod
     async def _write_homing(
-        client: "AsyncUC2Client", node: int, sub: int, homing: dict[str, int]
+        client: "AsyncUC2Client", node: int, sub: int, homing: AxisHoming
     ) -> None:
         """Write the endstop's polarity and the back-off to the node, where they are given."""
         from uc2canopen.od import OD
 
         sdo = client.sync._sdo  # noqa: SLF001 - uc2canopen has no call for these two
-        if "polarity" in homing:
+        if homing.polarity is not None:
             await asyncio.to_thread(
-                sdo.write_u8, node, OD.HOMING_ENDSTOP_POLARITY, sub + 1, homing["polarity"]
+                sdo.write_u8, node, OD.HOMING_ENDSTOP_POLARITY, sub + 1, homing.polarity
             )
-        if "release" in homing:
+        if homing.release is not None:
             await asyncio.to_thread(
-                sdo.write_i32, node, OD.HOMING_ENDSTOP_RELEASE, sub + 1, homing["release"]
+                sdo.write_i32, node, OD.HOMING_ENDSTOP_RELEASE, sub + 1, homing.release
             )
 
     async def aget_position(self, axis: str) -> float:
@@ -528,13 +474,7 @@ class UC2CanBus:
             try:
                 return [
                     fw.wanting(
-                        fw.node_from_scan(
-                            {
-                                "canId": can_id,
-                                "statusStr": "online",
-                                **canopen_sdo.read_identity(attached, can_id),
-                            }
-                        ),
+                        fw.node_from_scan(canopen_sdo.read_identity(attached, can_id)),
                         self.firmware,
                     )
                     for can_id in ids
@@ -610,13 +550,13 @@ class UC2CanBus:
             raise RuntimeError("Homing the objective changer failed or timed out")
         self._objective_slot = 1
 
-    async def aobjective_status(self) -> dict[str, Any]:
+    async def aobjective_status(self) -> ObjectiveStatus:
         """Return the last commanded objective slot and node position."""
         client = await self._require_client()
         position = await client.get_position(
             axis=self.config.objective_sub, node_id=self.config.objective_node
         )
-        return {"slot": self._objective_slot, "position_steps": position}
+        return ObjectiveStatus(slot=self._objective_slot, position_steps=position)
 
     # -- illumination -----------------------------------------------------------------
 
@@ -676,10 +616,11 @@ class UC2CanBus:
         client = await self._require_client()
         await client.galvo_stop(node_id=self.config.node_galvo)
 
-    async def agalvo_status(self) -> dict[str, Any]:
+    async def agalvo_status(self) -> GalvoFlags:
         """Read decoded galvo status flags."""
         client = await self._require_client()
-        return await client.galvo_status(node_id=self.config.node_galvo)
+        status = await client.galvo_status(node_id=self.config.node_galvo)
+        return accept(GalvoFlags, status) or GalvoFlags()
 
     # -- events -----------------------------------------------------------------------
 

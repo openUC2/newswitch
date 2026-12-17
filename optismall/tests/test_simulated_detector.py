@@ -392,8 +392,8 @@ class TestSessions:
         assert info is not None
         assert (info.dims, info.shape, info.dtype) == (["y", "x"], [256, 256], "uint16")
         assert info.recording_file is None
-        assert info.settings["exposure_time_ms"] == pytest.approx(200.0)
-        assert info.settings["binning"] == 2
+        assert info.settings.exposure_time_ms == pytest.approx(200.0)
+        assert info.settings.binning == 2
         assert first.wall_time_ns == info.wall_time_ns(first.time_ns)
 
         second = manager.capture_image("camera")

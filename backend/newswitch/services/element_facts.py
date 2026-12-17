@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from newswitch.instrument import spec
 
-
 #: The colours of the spectrum the theme has, up to which wavelength in nm each goes.
 _SPECTRUM = (
     (430.0, "violet"),

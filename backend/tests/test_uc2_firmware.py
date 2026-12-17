@@ -9,12 +9,14 @@ from typing import Any
 
 import pytest
 from optismall.twin.uc2_bus import VirtualUC2Bus
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from newswitch.drivers.uc2 import firmware as fw
+from newswitch.drivers.uc2.replies import Scan, scan_of
 from newswitch.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.instrument import spec
 from newswitch.instrument.hardware import Board, Firmware, FirmwarePin
+from newswitch.instrument.options import AxisHoming
 from newswitch.models.uc2 import UC2Node
 from newswitch.states.uc2 import UC2State
 
@@ -44,7 +46,7 @@ def test_the_description_names_the_firmware_apart_from_the_link() -> None:
     assert board is not None and board.firmware is not None
     assert board.firmware.release.startswith("v")
     assert board.firmware.nodes[10].env.startswith("UC2_canopen_slave_motor")
-    assert "firmware" not in board.options
+    assert "firmware" not in board.options.stated()
 
 
 @pytest.mark.parametrize(
@@ -89,9 +91,9 @@ SCAN_REPLY = {
 @pytest.mark.parametrize("reply", [SCAN_REPLY, [SCAN_REPLY], [{"qid": 0}, SCAN_REPLY]])
 def test_a_scan_reply_lists_each_node_as_it_says(reply: Any) -> None:  # noqa: ANN401
     """A dict, or a list of replies holding one."""
-    master, entries = fw.scan_entries(reply)
-    assert master is not None and master["canId"] == 1
-    nodes = [fw.node_from_scan(entry) for entry in entries]
+    found = scan_of(reply)
+    assert found.master is not None and found.master.can_id == 1
+    nodes = [fw.node_from_scan(node) for node in found.nodes]
     assert [(n.can_id, n.kind, n.status) for n in nodes] == [
         (11, "motor", "idle"),
         (20, "led", "unreachable"),
@@ -103,7 +105,7 @@ def test_a_scan_reply_lists_each_node_as_it_says(reply: Any) -> None:  # noqa: A
 @pytest.mark.parametrize("reply", [None, {}, [], {"qid": 1}, "garbage"])
 def test_an_empty_scan_reply_is_no_nodes(reply: Any) -> None:  # noqa: ANN401
     """Nothing to list, nothing listed."""
-    assert fw.scan_entries(reply) == (None, [])
+    assert scan_of(reply) == Scan()
 
 
 def test_the_board_identifies_itself_by_its_state() -> None:
@@ -462,9 +464,9 @@ def test_a_node_is_identified_and_updated_over_sdo() -> None:
     try:
         attached = canopen_sdo.Attached(client_bus, notifier, response_timeout=2.0)
         identity = canopen_sdo.read_identity(attached, 20)
-        assert identity["fwVersion"] == RELEASE
-        assert identity["fwImage"] == "esp32_UC2_canopen_slave_led_release.bin"
-        assert identity["mac"] == "AA:BB:CC:DD:EE:14"
+        assert identity.firmware == RELEASE
+        assert identity.image == "esp32_UC2_canopen_slave_led_release.bin"
+        assert identity.mac == "AA:BB:CC:DD:EE:14"
         image = esp_image(9, size=10_000)
         percents: list[int] = []
         canopen_sdo.flash_node(attached, 20, image, percents.append)
@@ -645,13 +647,13 @@ def test_johannes_frame_moves_its_stage_on_its_board() -> None:
         "stage.z": "stg-z",
     }
     axes = {
-        a.name: a.options["axis"]
+        a.name: a.options.axis
         for a in instrument.hardware.actuators.values()
         if a.driver == "uc2.stepper"
     }
     assert axes == {"stg-x": "X", "stg-y": "Y", "stg-z": "Z"}
     board = instrument.hardware.board
-    assert board is not None and board.options.get("allow_motion", True) is True
+    assert board is not None and board.options.allow_motion is True
 
 
 def test_johannes_frame_talks_canopen_on_can0_with_its_node_ids(tmp_path: Path) -> None:
@@ -716,7 +718,7 @@ def test_an_axis_homes_as_it_says_over_the_defaults() -> None:
         homing={"Z": {"direction": 1, "speed": 10000, "release": -10000, "polarity": 1}},
     )
     bus = UC2CanBus(UC2State(), config)
-    assert bus.homing_for_axis("X") == {"direction": -1, "speed": 15000, "timeout_ms": 20000}
+    assert bus.homing_for_axis("X") == AxisHoming(direction=-1, speed=15000, timeout_ms=20000)
     calls: list[tuple] = []
 
     class Sdo:
@@ -764,8 +766,8 @@ def test_an_axis_homes_as_it_says_over_the_defaults() -> None:
     # it waited through the stale "done" for this homing's own end
     assert motor.statuses == [2] and len([c for c in calls if c[0] == "read"]) == 5
 
-    with pytest.raises(ValueError, match="unknown"):
-        UC2CanBus(UC2State(), UC2CanBusConfig(homing={"X": {"dir": 1}})).homing_for_axis("X")
+    with pytest.raises(ValidationError, match="dir"):
+        UC2CanBusConfig(homing={"X": {"dir": 1}})
 
 
 def test_a_move_that_never_says_it_runs_is_over_soon() -> None:

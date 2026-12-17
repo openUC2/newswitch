@@ -35,7 +35,7 @@ def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> spec.I
 def electrons(instrument: spec.Instrument, detector: str = "camera_green") -> float:
     """What the laser makes at `detector`, per milliwatt and millisecond."""
     entry = light.traced(instrument, detector, instrument.initial_state())
-    return entry["laser_488"]["electrons_per_mw_ms"]
+    return entry["laser_488"].electrons_per_mw_ms
 
 
 def lens(data: dict[str, Any]) -> dict[str, Any]:

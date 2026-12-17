@@ -22,12 +22,47 @@ import os
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import yaml
+from pydantic import BeforeValidator, ValidationError
 
 from newswitch.calibration.models import CalibratedMount
+from newswitch.instrument.errors import problems_of
+from newswitch.instrument.records import Real, Record
 from newswitch.models.light_path import CalibratedLightPath
+
+
+def _as_text(when: Any) -> Any:  # noqa: ANN401 - raw input of any shape
+    """A time as text: YAML reads one that is not quoted as a time."""
+    return when.isoformat() if hasattr(when, "isoformat") else when
+
+
+When = Annotated[str, BeforeValidator(_as_text)]
+Row = tuple[Real, Real, Real, Real]
+
+
+class _LightPath(Record):
+    key: str
+    affine_matrix: tuple[Row, Row, Row, Row]
+
+
+class _Mount(Record):
+    sample: str
+    holder: str
+    offset_um: tuple[Real, Real]
+    rotation_deg: Real = 0.0
+    measured: When = ""
+
+
+class _File(Record):
+    """A store's file, as it is written."""
+
+    microscope: str
+    design: str
+    saved: When = ""
+    light_paths: tuple[_LightPath, ...] = ()
+    mounts: tuple[_Mount, ...] = ()
 
 
 @dataclass
@@ -56,60 +91,63 @@ class CalibrationStore:
         """
         if not self.path.is_file():
             return None
-        data: dict[str, Any] = yaml.safe_load(self.path.read_text()) or {}
         try:
-            return Stored(
-                microscope=str(data["microscope"]),
-                design=str(data["design"]),
-                saved=str(data.get("saved", "")),
-                light_paths=[
-                    CalibratedLightPath(
-                        affine_matrix=[[float(v) for v in row] for row in entry["affine_matrix"]],
-                        key=str(entry["key"]),
-                    )
-                    for entry in data.get("light_paths") or []
-                ],
-                mounts=[
-                    CalibratedMount(
-                        sample=str(entry["sample"]),
-                        holder=str(entry["holder"]),
-                        offset_x_um=float(entry["offset_um"][0]),
-                        offset_y_um=float(entry["offset_um"][1]),
-                        rotation_deg=float(entry.get("rotation_deg", 0.0)),
-                        measured=str(entry.get("measured", "")),
-                    )
-                    for entry in data.get("mounts") or []
-                ],
-            )
-        except (KeyError, TypeError, IndexError, ValueError) as error:
-            raise ValueError(f"{self.path}: no calibration store ({error!r})") from error
+            file = _File.model_validate(yaml.safe_load(self.path.read_text()))
+        except (ValidationError, yaml.YAMLError) as error:
+            why = problems_of(error) if isinstance(error, ValidationError) else [str(error)]
+            raise ValueError(f"{self.path}: no calibration store: {'; '.join(why)}") from error
+        return Stored(
+            microscope=file.microscope,
+            design=file.design,
+            saved=file.saved,
+            light_paths=[
+                CalibratedLightPath(
+                    affine_matrix=[list(row) for row in one.affine_matrix], key=one.key
+                )
+                for one in file.light_paths
+            ],
+            mounts=[
+                CalibratedMount(
+                    sample=one.sample,
+                    holder=one.holder,
+                    offset_x_um=one.offset_um[0],
+                    offset_y_um=one.offset_um[1],
+                    rotation_deg=one.rotation_deg,
+                    measured=one.measured,
+                )
+                for one in file.mounts
+            ],
+        )
 
     def save(self, stored: Stored) -> None:
         """Keep `stored`, replacing what was: written beside it, then moved over it."""
-        data = {
-            "microscope": stored.microscope,
-            "design": stored.design,
-            "saved": stored.saved,
-            "light_paths": [
-                {"key": entry.key, "affine_matrix": [list(map(float, row)) for row in entry.affine_matrix]}
-                for entry in stored.light_paths
-            ],
-            "mounts": [
-                {
-                    "sample": entry.sample,
-                    "holder": entry.holder,
-                    "offset_um": [entry.offset_x_um, entry.offset_y_um],
-                    "rotation_deg": entry.rotation_deg,
-                    "measured": entry.measured,
-                }
-                for entry in stored.mounts
-            ],
-        }
+        file = _File(
+            microscope=stored.microscope,
+            design=stored.design,
+            saved=stored.saved,
+            light_paths=tuple(
+                _LightPath(
+                    key=one.key,
+                    affine_matrix=tuple(tuple(map(float, row)) for row in one.affine_matrix),
+                )
+                for one in stored.light_paths
+            ),
+            mounts=tuple(
+                _Mount(
+                    sample=one.sample,
+                    holder=one.holder,
+                    offset_um=(float(one.offset_x_um), float(one.offset_y_um)),
+                    rotation_deg=float(one.rotation_deg),
+                    measured=one.measured,
+                )
+                for one in stored.mounts
+            ),
+        )
         self.path.parent.mkdir(parents=True, exist_ok=True)
         handle, temporary = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
         try:
-            with os.fdopen(handle, "w") as file:
-                yaml.safe_dump(data, file, sort_keys=False)
+            with os.fdopen(handle, "w") as out:
+                yaml.safe_dump(file.model_dump(mode="json"), out, sort_keys=False)
             os.replace(temporary, self.path)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)

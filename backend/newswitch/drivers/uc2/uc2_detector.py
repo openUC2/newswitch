@@ -35,7 +35,6 @@ Units: exposure times are in milliseconds, as in uc2_cam_py.
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 import time
@@ -48,12 +47,14 @@ from typing import Any
 import koil
 import numpy as np
 import uc2_cam_py
+from pydantic import ValidationError
 
 from newswitch.drivers import readout as windows_of
 from newswitch.drivers.stretch import STRETCH_SAMPLE, stretch_range
+from newswitch.instrument.errors import problems_of
 from newswitch.models.devices import AxisWindow, Detector
 from newswitch.protocols.dataset_store import FrameMemory
-from newswitch.protocols.detector import DetectorFrame, DetectorSessionInfo
+from newswitch.protocols.detector import DetectorFrame, DetectorSessionInfo, SessionSettings
 from newswitch.protocols.frame_sink import FrameSink, NewestOnlySink, RgbaFrame, RgbaSink
 from newswitch.states.detector import DetectorState
 
@@ -218,14 +219,14 @@ def _describe(detector: Detector, camera: uc2_cam_py.Camera) -> None:
     _mirror(detector, camera)
 
 
-def _session_settings(comment: str) -> dict[str, Any]:
-    """Parse the settings uc2_cam_py writes as JSON into the session header."""
+def _session_settings(comment: str) -> SessionSettings:
+    """The settings uc2_cam_py writes as JSON into the session header; none, if it makes no sense:
+    images are no worse for it."""
     try:
-        settings = json.loads(comment)
-    except ValueError:
-        logger.warning("session comment is not JSON: %r", comment)
-        return {}
-    return settings if isinstance(settings, dict) else {}
+        return SessionSettings.model_validate_json(comment)
+    except ValidationError as error:
+        logger.warning("the session's settings make no sense: %s", "; ".join(problems_of(error)))
+        return SessionSettings()
 
 
 def _capture_timeout(camera: uc2_cam_py.Camera) -> float:

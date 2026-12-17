@@ -539,7 +539,12 @@ stage unwired, while its stage must not move.
 On a HAT+ CAN master, `uc2.laser` channels 0-3 reach the laser satellite (node 20) and channel 4 the
 illumination board's white LED (node 30); `uc2.ledarray` reaches that board's RGB ring.
 
-Others can be added: `register_driver` in `newswitch/drivers/base.py`. A wire in `drives` has no driver
+What a driver and a board's bus take is in `newswitch/instrument/options.py`, and is checked when the
+description is read, on a twin as on a rig: an option that is misspelled, missing or out of range is
+refused with its path.
+
+Others can be added: `register_driver(name, factory, options)` in `newswitch/drivers/base.py`, with
+`options` a model of what it takes (a `DriverOptions`), which its factory is handed. A wire in `drives` has no driver
 that can arm it yet, so one whose ends are real is refused.
 
 ### UC2 master over USB serial

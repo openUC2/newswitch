@@ -13,6 +13,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from newswitch.models.devices import AxisWindow, Detector, DetectorAxis
+from newswitch.protocols.detector import SessionSettings
 
 
 def windowable(axis: DetectorAxis) -> bool:
@@ -102,13 +103,16 @@ def read_out(data: np.ndarray, detector: Detector, dims: Sequence[str]) -> np.nd
     return np.ascontiguousarray(data, dtype=np.dtype(detector.data_type))
 
 
-def settings(detector: Detector) -> dict[str, object]:
-    """The windows and binning of `detector`, as a session's settings say them."""
-    return {
-        "binning": detector.binning(),
-        "windows": {
-            axis.name: [axis.window_start, axis.windowed()]
+def settings(detector: Detector) -> SessionSettings:
+    """What `detector` is set to, as a session says it."""
+    return SessionSettings(
+        exposure_time_ms=detector.current_exposure_ms,
+        gain_db=detector.current_gain,
+        frame_rate_per_sec=detector.current_frame_rate,
+        binning=detector.binning(),
+        windows={
+            axis.name: (axis.window_start, axis.windowed())
             for axis in detector.axes
             if axis.window_size is not None
         },
-    }
+    )

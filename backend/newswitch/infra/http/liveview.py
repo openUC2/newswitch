@@ -8,12 +8,13 @@ import asyncio
 import logging
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel
 
 from newswitch.infra.accounts.auth import Authenticator
+from newswitch.infra.http import running_context
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.infra.streaming.frame import FrameSubscription
 from newswitch.infra.streaming.wire import pack_frame
-from newswitch.infra.http import running_context
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,12 @@ AUTH_FRAME_TIMEOUT = 10.0
 #: compression; a slower link gets fewer frames: a viewer only gets the next once it took the last.
 DEFAULT_MAX_SIZE = 640
 DEFAULT_MAX_FPS = 30.0
+
+
+class AuthFrame(BaseModel):
+    """What a client opens a stream with."""
+
+    token: str | None = None
 
 
 async def authenticate_stream_websocket(websocket: WebSocket) -> bool:
@@ -46,13 +53,14 @@ async def authenticate_stream_websocket(websocket: WebSocket) -> bool:
     authenticator: Authenticator = websocket.app.state.authenticator
 
     try:
-        frame = await asyncio.wait_for(websocket.receive_json(), timeout=AUTH_FRAME_TIMEOUT)
-    except (asyncio.TimeoutError, WebSocketDisconnect, ValueError):
+        frame = AuthFrame.model_validate_json(
+            await asyncio.wait_for(websocket.receive_text(), timeout=AUTH_FRAME_TIMEOUT)
+        )
+    except (asyncio.TimeoutError, WebSocketDisconnect, KeyError, ValueError):
         await _close_unauthorized(websocket)
         return False
 
-    token = frame.get("token") if isinstance(frame, dict) else None
-    if not authenticator.check_token(token):
+    if not authenticator.check_token(frame.token):
         await _close_unauthorized(websocket)
         return False
 

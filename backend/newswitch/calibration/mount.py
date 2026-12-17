@@ -16,8 +16,8 @@ The stage's own 0 is where homing puts it: nothing of the sample is measured fro
 
 import logging
 import math
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, Iterator, Optional
 
 import numpy as np

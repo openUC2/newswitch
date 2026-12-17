@@ -33,6 +33,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from newswitch.instrument.options import UC2CanBusConfig
+
 #: How long a periodic frame that came before is left out when it comes again, in seconds.
 REPEATS_S = 3.0
 
@@ -104,16 +106,7 @@ STANDARD_OBJECTS = {
     0x1F57: "flash_status",
 }
 
-#: Which node is which when no description says: uc2canopen's defaults (`UC2CanBusConfig`).
-DEFAULT_NODE_MAP = {
-    "node_a": 14,
-    "node_x": 11,
-    "node_y": 12,
-    "node_z": 13,
-    "node_laser": 21,
-    "node_led": 20,
-    "node_galvo": 30,
-}
+#: The options of a board that name its nodes (`UC2CanBusConfig`), and what each is called here.
 _NODE_LABELS = {
     "node_a": "A",
     "node_x": "X",
@@ -146,13 +139,11 @@ def object_types() -> dict[int, ObjectType]:
     return types
 
 
-def node_names(options: dict[str, object]) -> dict[int, str]:
+def node_names(options: UC2CanBusConfig) -> dict[int, str]:
     """Each node's name from a board's options (``node_x: 11``, ...); several on one id share it."""
     names: dict[int, list[str]] = {1: ["master"]}
     for key, label in _NODE_LABELS.items():
-        node = options.get(key, DEFAULT_NODE_MAP[key])
-        if isinstance(node, int) and 0 < node < 128:
-            names.setdefault(node, []).append(label)
+        names.setdefault(getattr(options, key), []).append(label)
     return {node: "/".join(labels) for node, labels in names.items()}
 
 
@@ -428,19 +419,20 @@ def _bus_state(channel: str) -> str:
     return ", ".join(found) or "state unknown"
 
 
-def _description(path: str | None) -> tuple[dict[str, object], str | None]:
+def _description(path: str | None) -> tuple[UC2CanBusConfig, str | None]:
     """The board options of the description at `path` (else ``NEWSWITCH_CONFIG``), and its name."""
     from newswitch.settings import CONFIG_ENV_VAR, description_path
 
     path = path or os.environ.get(CONFIG_ENV_VAR)
     if not path:
-        return {}, None
+        return UC2CanBusConfig(), None
     from newswitch.instrument import spec
 
     instrument = spec.load(description_path(path))
-    if instrument.hardware.board is None:
-        return {}, instrument.name
-    return dict(instrument.hardware.board.options), instrument.name
+    board = instrument.hardware.board
+    if board is None or not isinstance(board.options, UC2CanBusConfig):  # no node map of its own
+        return UC2CanBusConfig(), instrument.name
+    return board.options, instrument.name
 
 
 def _wanted(nodes: list[str], names: dict[int, str]) -> set[int] | None:
@@ -465,7 +457,7 @@ def watch(args: argparse.Namespace) -> int:
 
     options, instrument = _description(args.config)
     names = node_names(options)
-    channel = args.channel or str(options.get("channel") or "can0")
+    channel = args.channel or options.channel or "can0"
     wanted = _wanted(args.node, names)
     style = _Style(sys.stdout.isatty() and not args.no_color)
     motors = {node for node, name in names.items() if set(name.split("/")) & {"A", "X", "Y", "Z"}}

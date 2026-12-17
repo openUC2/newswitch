@@ -21,7 +21,8 @@ from newswitch.drivers.uc2.actuators import Laser, Stepper, Turret, Wheel
 from newswitch.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
 from newswitch.drivers.uc2.rest_bus import UC2RestBus, UC2RestBusConfig
 from newswitch.instrument import hardware, parts, spec
-from newswitch.microscope.parts import build_drivers, build_uc2_bus, bus_options
+from newswitch.instrument.options import LaserConfig
+from newswitch.microscope.parts import build_drivers, build_uc2_bus, bus_config
 from newswitch.microscope.parts import build_microscope as build_real
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.settings import Settings
@@ -77,7 +78,18 @@ def actuators(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
         ({"boards": {"uc2": {"transport": "bluetooth"}}}, "bluetooth"),
         ({"boards": {"a": {"transport": "rest"}, "b": {"transport": "rest"}}}, "one board"),
         ({"boards": {"uc2": {"transport": "rest", "port": "a", "port_pattern": "b"}}}, "only one"),
-        ({"actuators": {"stg-x": {"driver": "uc2.stepper", "board": "nope"}}}, "no board 'nope'"),
+        ({"actuators": {"turret": {"driver": "uc2.turret", "board": "nope"}}}, "no board 'nope'"),
+        ({"actuators": {"stg-x": {"driver": "uc2.stepper", "axis": "X"}}}, "steps_per_um"),
+        (
+            {"actuators": {"x": {"driver": "uc2.stepper", "axis": "B", "steps_per_um": 1.0}}},
+            "driver uc2.stepper: axis",
+        ),
+        ({"boards": {"uc2": {"transport": "rest", "serialport": "/dev/x"}}}, "states its `port`"),
+        ({"boards": {"uc2": {"transport": "canopen", "node_x": 128}}}, "node_x"),
+        (
+            {"boards": {"uc2": {"transport": "canopen", "homing": {"X": {"dir": 1}}}}},
+            "homing.X.dir",
+        ),
         ({"actuators": {"stg-x": {"board": "uc2", "axis": "X"}}}, "driver"),
         ({"cameras": {"cam": {"protocol": "firewire"}}}, "firewire"),
         ({"cameras": {"cam": {"protocol": "usb3-vision", "serial_number": 12}}}, "serial_number"),
@@ -108,7 +120,7 @@ def test_no_section_is_nothing_wired() -> None:
     "changes, finding",
     [
         (
-            {"actuators": actuators(ghost={"driver": "uc2.stepper", "board": "uc2", "axis": "X"})},
+            {"actuators": actuators(ghost={"driver": "uc2.turret", "board": "uc2"})},
             "no variable has",
         ),
         ({"cameras": {"nope": {"protocol": "usb3-vision"}}}, "no sensor 'nope'"),
@@ -145,9 +157,10 @@ def test_the_documented_setups_are_what_the_drivers_take(block: str) -> None:
     board = parsed.board
     assert board is not None
     config = UC2RestBusConfig if board.transport == "rest" else UC2CanBusConfig
-    built = config(**bus_options(parsed))
+    built = bus_config(parsed)
+    assert isinstance(built, config)
     assert built.steps_per_um_x == pytest.approx(3.2)
-    assert [a.options["channel"] for a in parsed.actuators.values() if "channel" in a.options]
+    assert any(isinstance(a.options, LaserConfig) for a in parsed.actuators.values())
 
 
 # --- simulated
@@ -231,21 +244,19 @@ def test_a_rest_board_keeps_its_own_objective_positions(tmp_path: Path, wired: S
         build_microscope(wired, instrument, "unwired")
 
 
-def test_an_option_the_driver_does_not_have_is_refused(tmp_path: Path, real: Settings) -> None:
-    """A misspelled option is an error, not ignored."""
-    instrument = rewired(tmp_path, boards={"uc2": {"transport": "canopen", "bitrte": 500000}})
+def test_an_option_the_driver_does_not_have_is_refused(tmp_path: Path) -> None:
+    """A misspelled option is an error, not ignored: as the description is read."""
     with pytest.raises(spec.SpecError, match="bitrte"):
-        build_real(real, instrument, real_parts(instrument))
+        rewired(tmp_path, boards={"uc2": {"transport": "canopen", "bitrte": 500000}})
 
 
-def test_a_board_has_no_stage_of_its_own(tmp_path: Path, real: Settings) -> None:
+def test_a_board_has_no_stage_of_its_own(tmp_path: Path) -> None:
     """What moves is what its actuators say: a ``stage`` is an option no bus has."""
-    instrument = rewired(
-        tmp_path,
-        boards={"uc2": {"transport": "canopen", "stage": {"home_axes": ["Z", "X", "Y"]}}},
-    )
     with pytest.raises(spec.SpecError, match="stage"):
-        build_real(real, instrument, real_parts(instrument))
+        rewired(
+            tmp_path,
+            boards={"uc2": {"transport": "canopen", "stage": {"home_axes": ["Z", "X", "Y"]}}},
+        )
 
 
 def test_what_is_not_wired_can_be_simulated_beside_what_is(tmp_path: Path) -> None:
@@ -272,7 +283,7 @@ def test_it_runs_on_what_the_description_wires(wired: Settings) -> None:
     assert isinstance(bus, UC2CanBus)
     assert bus.config.channel == "can0"
     assert bus.config.steps_per_um_x == pytest.approx(3.2)
-    assert bus.config.objective_slot_positions_steps == [0, 20000]
+    assert bus.config.objective_slot_positions_steps == (0, 20000)
 
     drivers = built.values.drivers
     for name, axis in (("stage.x", "X"), ("stage.y", "Y"), ("stage.z", "Z")):

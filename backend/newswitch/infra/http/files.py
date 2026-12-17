@@ -6,8 +6,8 @@ import os
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from newswitch.models.io import FileHandle
 from newswitch.infra.http import running_context
+from newswitch.models.io import FileHandle
 from newswitch.protocols.io import IOManager
 
 router = APIRouter(tags=["Files"])

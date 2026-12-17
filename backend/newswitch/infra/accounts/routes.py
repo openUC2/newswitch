@@ -56,6 +56,12 @@ class SetPasswordRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class PasswordReset(BaseModel):
+    """That another account's password was reset."""
+
+    detail: str = "Password reset"
+
+
 class ChangeMyPasswordRequest(BaseModel):
     """Body of `POST /auth/me/password`."""
 
@@ -193,13 +199,13 @@ async def reset_user_password(
     body: SetPasswordRequest,
     admin: User = Depends(require_admin),
     store: UserStore = Depends(get_user_store),
-) -> dict[str, str]:
+) -> PasswordReset:
     """Reset another account's password. Admin only. Revokes that account's sessions."""
     try:
         store.change_password(username, body.password)
     except UserNotFoundError as error:
         raise HTTPException(status_code=404, detail="User not found") from error
-    return {"detail": "Password reset"}
+    return PasswordReset()
 
 
 @router.delete("/users/{username}", status_code=204)

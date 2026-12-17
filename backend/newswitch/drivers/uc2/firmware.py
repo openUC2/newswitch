@@ -26,11 +26,12 @@ import re
 import struct
 import sys
 import urllib.request
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
+from newswitch.drivers.uc2.replies import ScannedNode, board_state_of
 from newswitch.instrument.hardware import Firmware, FirmwarePin
 from newswitch.models.uc2 import UC2Node
 
@@ -64,10 +65,6 @@ def _cache_root() -> Path:
 # --- what a board reports ---------------------------------------------------------------------
 
 
-def _text(value: Any) -> str:  # noqa: ANN401 - a firmware reply's value, of any type
-    return "" if value is None else str(value)
-
-
 def _kind_of_image(image: str) -> str:
     """What a board is, from the image it runs (``…slave_motor…`` is a motor)."""
     found = re.search(r"(master|standalone|slave_([a-z]+)|bridge_([a-z0-9]+))", image)
@@ -76,65 +73,39 @@ def _kind_of_image(image: str) -> str:
     return found.group(2) or (f"bridge {found.group(3)}" if found.group(3) else found.group(1))
 
 
-def node_from_scan(entry: Mapping[str, Any], wanted: Optional[str] = None) -> UC2Node:
-    """A node of the master's CAN scan (``/can_act {"scan": true}``), e.g.
-    ``{"canId": 11, "deviceTypeStr": "motor", "statusStr": "idle", "fwVersion": "…",
-    "fwImage": "esp32_UC2_canopen_slave_motor_release_motX.bin", "build": "…", "mac": "…"}``."""
-    image = _text(entry.get("fwImage"))
+def node_from_scan(node: ScannedNode, wanted: Optional[str] = None) -> UC2Node:
+    """A node, as the master's scan or the node itself says it is."""
     return UC2Node(
-        can_id=int(entry["canId"]),
-        kind=_text(entry.get("deviceTypeStr")) or _kind_of_image(image),
-        status=_text(entry.get("statusStr")),
-        firmware=_text(entry.get("fwVersion")),
-        image=image,
-        build=_text(entry.get("build")),
-        mac=_text(entry.get("mac")),
+        can_id=node.can_id,
+        kind=node.kind or _kind_of_image(node.image),
+        status=node.status,
+        firmware=node.firmware,
+        image=node.image,
+        build=node.build,
+        mac=node.mac,
         wanted=wanted,
     )
 
 
-def scan_entries(reply: Any) -> tuple[Optional[Mapping[str, Any]], list[Mapping[str, Any]]]:  # noqa: ANN401
-    """The master and the nodes of a scan reply: a ``{"master": …, "scan": […]}`` dict, or a list
-    of replies holding one."""
-    replies = reply if isinstance(reply, (list, tuple)) else [reply]
-    for candidate in replies:
-        if isinstance(candidate, Mapping) and "scan" in candidate:
-            nodes = [
-                n for n in candidate.get("scan") or [] if isinstance(n, Mapping) and "canId" in n
-            ]
-            master = candidate.get("master")
-            return (master if isinstance(master, Mapping) else None), nodes
-    return None, []
-
-
 def board_from_state(
-    reply: Any, wanted: Optional[str] = None, can_id: int = 1
-) -> Optional[UC2Node]:  # noqa: ANN401
-    """The board on the port, from its ``/state_get`` reply: ``{"state": {"identifier_version": …,
-    "identifier_image": "esp32_UC2_canopen_master_release.bin", "pindef": …, …}}``; None if it
-    says nothing of itself."""
-    replies = reply if isinstance(reply, (list, tuple)) else [reply]
-    for candidate in replies:
-        if not isinstance(candidate, Mapping):
-            continue
-        state = candidate.get("state", candidate)
-        if not isinstance(state, Mapping) or not any(k.startswith("identifier_") for k in state):
-            continue
-        image = _text(state.get("identifier_image"))
-        pindef = _text(state.get("pindef"))
-        return UC2Node(
-            can_id=can_id,
-            kind=_kind_of_image(image)
-            or _kind_of_image(pindef)
-            or _text(state.get("identifier_name")),
-            status="connected",
-            firmware=_text(state.get("identifier_version") or state.get("identifier_id")),
-            image=image,
-            build=_text(state.get("identifier_date")),
-            mac=_text(state.get("mac")),
-            wanted=wanted,
-        )
-    return None
+    reply: Any,  # noqa: ANN401
+    wanted: Optional[str] = None,
+    can_id: int = 1,
+) -> Optional[UC2Node]:
+    """The board on the port, from its ``/state_get`` reply; None if it says nothing of itself."""
+    board = board_state_of(reply)
+    if board is None:
+        return None
+    return UC2Node(
+        can_id=can_id,
+        kind=_kind_of_image(board.image) or _kind_of_image(board.pindef) or board.name,
+        status="connected",
+        firmware=board.version or board.id,
+        image=board.image,
+        build=board.date,
+        mac=board.mac,
+        wanted=wanted,
+    )
 
 
 def wanting(node: UC2Node, firmware: Optional[Firmware], board: bool = False) -> UC2Node:

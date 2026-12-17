@@ -8,13 +8,15 @@ typed events a real transport would.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from newswitch.drivers.uc2.event_broker import UC2EventBroker
 from newswitch.drivers.uc2.firmware import wanting
+from newswitch.drivers.uc2.replies import GalvoFlags, ObjectiveStatus
 from newswitch.instrument.hardware import Firmware
+from newswitch.instrument.options import AxisHoming, UC2CanBusConfig, UC2RestBusConfig
 from newswitch.models.uc2 import (
     STAGE_AXES,
     HomingChanged,
@@ -64,7 +66,7 @@ class VirtualUC2BusConfig:
     fake_nodes: list[int] | None = None  # None -> [11, 12, 13, 20, 21]
     node_kinds: dict[int, str] | None = None
     """What each node is (a board's node map); None: uc2canopen's defaults."""
-    homing: dict[str, dict[str, int]] = field(default_factory=dict)
+    homing: dict[str, AxisHoming] = field(default_factory=dict)
     """How each axis homes, as a real board's ``homing``: here only its ``release`` (steps backed
     off from the endstop) matters."""
     steps_per_um: dict[str, float] = field(default_factory=dict)
@@ -74,29 +76,30 @@ class VirtualUC2BusConfig:
     """Whether the board is on a port (the serial master); a CAN bus has none."""
 
     @classmethod
-    def from_board(cls, options: Mapping[str, Any], transport: str) -> VirtualUC2BusConfig:
-        """The virtual twin of a board, from the options it is built with (`bus_options`): its node
+    def from_board(cls, config: UC2RestBusConfig | UC2CanBusConfig) -> VirtualUC2BusConfig:
+        """The virtual twin of a board, from what its bus is built with (`bus_config`): its node
         map, how its axes home and how many steps they take, whether it may move. What only the
         link needs (channel, bitrate, port) means nothing here."""
-        kinds = {int(options[name]): kind for name, kind in _NODE_FIELDS.items() if name in options}
+        stated = config.model_fields_set
+        kinds = {getattr(config, n): kind for n, kind in _NODE_FIELDS.items() if n in stated}
         steps = {
-            axis: float(options[key])
-            for axis, key in (
+            axis: float(getattr(config, name))
+            for axis, name in (
                 ("X", "steps_per_um_x"),
                 ("Y", "steps_per_um_y"),
                 ("Z", "steps_per_um_z"),
                 ("A", "steps_per_deg_a"),
             )
-            if key in options
+            if name in stated
         }
-        homing = {str(axis).upper(): dict(how) for axis, how in options.get("homing", {}).items()}
+        canopen = isinstance(config, UC2CanBusConfig)
         return cls(
             fake_nodes=sorted(kinds) if kinds else None,
             node_kinds=kinds or None,
-            homing=homing,
+            homing={axis.upper(): how for axis, how in config.homing.items()} if canopen else {},
             steps_per_um=steps,
-            allow_motion=bool(options.get("allow_motion", True)),
-            port_board=transport != "canopen",
+            allow_motion=config.allow_motion,
+            port_board=not canopen,
         )
 
 
@@ -212,7 +215,7 @@ class VirtualUC2Bus:
     def released(self, axis: str) -> float:
         """Where homing leaves `axis`: the endstop (0), less the back-off its homing states, in
         micrometres (degrees for A)."""
-        release = self.config.homing.get(axis.upper(), {}).get("release", 0)
+        release = self.config.homing.get(axis.upper(), AxisHoming()).release or 0
         steps_per_unit = self.config.steps_per_um.get(axis.upper())
         return release / steps_per_unit if release and steps_per_unit else 0.0
 
@@ -278,9 +281,9 @@ class VirtualUC2Bus:
         await asyncio.sleep(self.config.update_interval_s)
         self._objective_slot = 1
 
-    async def aobjective_status(self) -> dict[str, Any]:
+    async def aobjective_status(self) -> ObjectiveStatus:
         """Return the simulated objective status."""
-        return {"slot": self._objective_slot, "homed": True}
+        return ObjectiveStatus(slot=self._objective_slot, homed=True)
 
     # -- illumination ---------------------------------------------------------------
 
@@ -321,15 +324,13 @@ class VirtualUC2Bus:
         """Stop the simulated galvo scan."""
         self._galvo_scanning = False
 
-    async def agalvo_status(self) -> dict[str, Any]:
+    async def agalvo_status(self) -> GalvoFlags:
         """Return simulated galvo status flags."""
-        return {
-            "raw": 2 if self._galvo_scanning else 0,
-            "moving": False,
-            "scan_active": self._galvo_scanning,
-            "scan_complete": not self._galvo_scanning,
-            "error": False,
-        }
+        return GalvoFlags(
+            raw=2 if self._galvo_scanning else 0,
+            scan_active=self._galvo_scanning,
+            scan_complete=not self._galvo_scanning,
+        )
 
     # -- events ---------------------------------------------------------------------------
 
