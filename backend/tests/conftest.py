@@ -47,6 +47,43 @@ from newswitch.settings import Settings
 CAM_TEST = Path(__file__).parents[2] / "configs" / "cam-test"
 
 
+async def _listen_losing_nothing(self: AsyncAgentTestClient) -> None:
+    """`AsyncAgentTestClient._ws_listener`, without losing what comes slowly.
+
+    arkitekt_fastapi's waits for each message with ``wait_for(run_in_executor(receive), 0.1)``:
+    when the 0.1 s pass, the wait is given up but its thread still receives, and the next message
+    goes to it and is dropped. On a slow machine a task's result went that way (its YIELD, while
+    its COMPLETED came). Here a receive that is still waited for is kept, not given up.
+    """
+    loop = asyncio.get_running_loop()
+
+    def receive() -> str | None:
+        try:
+            return self._websocket.receive_text() if self._websocket is not None else None
+        except Exception:  # noqa: BLE001 - the socket closed: the listener ends, as arkitekt's
+            return None
+
+    pending: asyncio.Future[str | None] | None = None
+    while not self._stop_ws.is_set():
+        if pending is None:
+            pending = loop.run_in_executor(None, receive)
+        done, _ = await asyncio.wait({pending}, timeout=0.1)
+        if not done:
+            continue
+        data, pending = pending.result(), None
+        if data is None:
+            break
+        event = BufferedEvent.from_json(data)
+        self._buffer.add(event)
+        await self._event_queue.put(event)
+
+
+@pytest.fixture(autouse=True)
+def agent_test_client_losing_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every agent test client listens with `_listen_losing_nothing`."""
+    monkeypatch.setattr(AsyncAgentTestClient, "_ws_listener", _listen_losing_nothing)
+
+
 @pytest.fixture(autouse=True)
 def views_beside_copies(tmp_path: Path) -> None:
     """A description names its views relative to itself, so copies of one keep them in reach."""
@@ -182,13 +219,21 @@ async def state_of(client: AsyncAgentTestClient, name: str, timeout: float = 10.
     """The state `name` as the agent serves it, once it is there: the client is let in while the
     startup hooks still run, and a state is published by one of them.
 
+    Between the state being set and the agent holding what it serves of it, arkitekt_fastapi
+    raises AgentException ("No shrunk state found") rather than its 404: waited out as well.
+
     Raises:
         TimeoutError: It was not published within `timeout` seconds.
     """
+    from arkitekt_spec.declare.agents.errors import AgentException
+
     deadline = time.monotonic() + timeout
     while True:
-        served = (await client.get(f"/states/{name}")).json()
-        if "state" in served:
+        try:
+            served = (await client.get(f"/states/{name}")).json()
+        except AgentException as not_yet:
+            served = str(not_yet)
+        if isinstance(served, dict) and "state" in served:
             return served["state"]
         if time.monotonic() > deadline:
             raise TimeoutError(f"the state {name} was not published in time: {served}")
