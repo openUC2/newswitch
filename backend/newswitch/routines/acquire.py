@@ -409,7 +409,8 @@ def _plan_position(
     at = {**values.snapshot(), **values.resolved(going)}
     for sweep in sweeps.values():
         if sweep is not None:
-            values.check({sweep.name: at[sweep.name] + offset for offset in offsets})
+            for offset in offsets:
+                values.check({sweep.name: at[sweep.name] + offset})
 
     seen: dict[str, set[str]] = {}
     for look in looks:

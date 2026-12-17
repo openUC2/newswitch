@@ -517,12 +517,13 @@ def test_a_stack_of_what_does_not_focus_is_refused(tmp_path: Path) -> None:
         )
 
 
-def test_planes_beyond_its_travel_are_refused(tmp_path: Path) -> None:
+@pytest.mark.parametrize("planes", [[-1e6, 1e6], [-1e6, 0.0]])
+def test_planes_beyond_its_travel_are_refused(tmp_path: Path, planes: list[float]) -> None:
     """Not brought back into range, which would make planes that are not where they say."""
     m = built(tmp_path, "dual-camera")
     channel = AcquisitionChannel(detectors=["camera_green"], set_to={"laser_488.power": 20.0})
     with pytest.raises(ValueError, match="stage.z goes from"):
-        acquire(m, plan([channel], planes=[-1e6, 1e6]))
+        acquire(m, plan([channel], planes=planes))
     assert m.values is not None and m.values["stage.z"] == 0.0
 
 
