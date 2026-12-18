@@ -1,7 +1,7 @@
 {
   "name": "newswitch",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "packageManager": "yarn@1.22.22",
   "scripts": {

@@ -1,3 +1,9 @@
+## [2.1.0](https://github.com/openUC2/newswitch/compare/v2.0.0...v2.1.0) (2026-12-18)
+
+### Features
+
+* **uc2_cam_py:** updated to version 4.0.0 ([8bca5fe](https://github.com/openUC2/newswitch/commit/8bca5fe728efe6860401907f2c446f3fcdd79717))
+
 ## [2.0.0](https://github.com/openUC2/newswitch/compare/v1.0.2...v2.0.0) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES
