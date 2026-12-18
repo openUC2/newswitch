@@ -181,8 +181,9 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 **Prerequisites:**
 
 - Linux with a graphical session (X11, or Wayland with XWayland: `DISPLAY` must be set).
-- The MVS SDK in `/opt/MVS`, or `MVCAM_SDK_PATH` pointing to it. uc2_cam_py needs it to build,
-  also for the simulated camera.
+- For HikRobot cameras only: the MVS SDK in `/opt/MVS`, which `backend/pyproject.toml` hands to
+  the build as `MVS_ROOT` (uc2_cam_py ignores `MVCAM_SDK_PATH`). Without it uc2_cam_py builds all
+  the same, with the simulated camera and USB webcams (V4L2).
 - Python 3.12.
 - The extra installed: `just install` (it syncs `--all-extras`) or `cd backend && uv sync --extra camera`.
   Check it with:
@@ -191,7 +192,7 @@ to the image in a debug window; no camera hardware and no frontend are needed.
   cd backend && uv run python -c "import uc2_cam_py; print(uc2_cam_py.vendors())"
   ```
 
-  It should print `['HikRobot', 'Simulated']`.
+  It should print `['HikRobot', 'Simulated', 'V4L2']`; without the MVS SDK `HikRobot` is missing.
 
 **Steps** (paths are relative to `backend/`):
 
@@ -237,7 +238,7 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 2. Select the camera with `serial_number` in its entry. List the connected cameras with:
 
    ```bash
-   uv run python -c "import uc2_cam_py; print(uc2_cam_py.list_devices())"
+   uv run python -c "import uc2_cam_py; print(uc2_cam_py.list_cameras())"
    ```
 
 3. Remove the `vendor_options`; they are options of the simulated camera only.
@@ -250,7 +251,7 @@ Keys and options are described in [`configs/README.md`](configs/README.md).
 | --- | --- |
 | No window, and an error `debug_window=True: no X11 display available` | No display (headless session, or `DISPLAY` not set). The camera works anyway. |
 | No window, and an error `this build has no X11 support` | uc2_cam_py was built without the X11 headers. Install `libX11-devel` (Fedora) or `libx11-dev` (Debian/Ubuntu), then `uv sync --extra camera --reinstall-package uc2-cam-py`. |
-| The start is refused: `uc2_cam_py cannot be imported` | The extra is not installed, or the MVS runtime libraries are missing. Its twin (`just simulate cam-test`) renders the camera instead. |
+| The start is refused: `uc2_cam_py cannot be imported` | The extra is not installed. Its twin (`just simulate cam-test`) renders the camera instead. |
 | No window and no error | `camera_debug_window` is `false` in `backend/sys_config.yaml`, or it runs on its twin (`just simulate`), which opens no camera; check that `NEWSWITCH_CONFIG` reached the backend. |
 | `camera_debug_window` should stay off | Set it to `false` in `backend/sys_config.yaml` (the default), e.g. on headless machines. It applies to every instrument. |
 

@@ -10,7 +10,11 @@ uc2_cam_py acquires into a ring buffer on a C++ thread; with ``store_image_data`
 acquired image is also recorded to a ``.uc2rb`` file. A camera acquires as long as anyone
 holds it: the live stream, a snapshot, or its debug window. The first holder starts it,
 the last one stops it, so a snapshot never ends a live stream. Every start is a new
-session (and a new file when recording).
+session (and a new file when recording). It starts with uc2_cam_py's default ``full_policy="wait"``
+(3.0 and later): the camera does not reuse a slot whose image is still held, for at most a second,
+so a recording loses none to a slow disk. Nothing here holds an image longer than it takes to copy
+or convert it; after that second the slot is reused all the same, which is why `ImgData.is_valid`
+is still checked after reading.
 
 The live stream does not poll: a streaming camera calls back with each new image
 (uc2_cam_py's ``set_image_callback``, on a thread of its own per camera), at most
