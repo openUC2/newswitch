@@ -1,16 +1,18 @@
-import type { StateDefinition } from '@/lib/rekuest/state';
+import type { StateDefinition } from '@/lib/arkitekt/state';
 import { AutofocusStateDefinition } from './AutofocusState';
 import { CalibrationStateDefinition } from './CalibrationState';
-import { CameraStateDefinition } from './CameraState';
+import { DetectorStateDefinition } from './DetectorState';
 import { ExpanseStateDefinition } from './ExpanseState';
-import { FilterBankStateDefinition } from './FilterBankState';
 import { HookStateDefinition } from './HookState';
-import { IOStateDefinition } from './IOState';
-import { IlluminationStateDefinition } from './IlluminationState';
-import { LightPathStateDefinition } from './LightPathState';
-import { ObjectiveStateDefinition } from './ObjectiveState';
-import { StageStateDefinition } from './StageState';
-import { UC2StateDefinition } from './UC2State';
+import { IoStateDefinition } from './IoState';
+import { MountCalibrationStateDefinition } from './MountCalibrationState';
+import { MoveStateDefinition } from './MoveState';
+import { OpticsStateDefinition } from './OpticsState';
+import { SourceStateDefinition } from './SourceState';
+import { SpaceStateDefinition } from './SpaceState';
+import { SwapStateDefinition } from './SwapState';
+import { TuneStateDefinition } from './TuneState';
+import { Uc2StateDefinition } from './Uc2State';
 
 export { createIndexedUnion } from './utils';
 export {
@@ -21,6 +23,7 @@ export {
 export type { AutofocusState } from './AutofocusState';
 export {
   CalibratedLightPathSchema,
+  CalibratedMountSchema,
   CalibrationStateSchema,
   CalibrationStateDefinition,
   useCalibrationState,
@@ -28,26 +31,26 @@ export {
 export type {
   CalibratedLightPath,
   CalibratedLightPathOutput,
+  CalibratedMount,
+  CalibratedMountOutput,
   CalibrationState,
 } from './CalibrationState';
 export {
+  DetectorAxisSchema,
   DetectorSchema,
-  CameraStateSchema,
-  CameraStateDefinition,
-  useCameraState,
-} from './CameraState';
-export type { Detector, DetectorOutput, CameraState } from './CameraState';
+  DetectorStateSchema,
+  DetectorStateDefinition,
+  useDetectorState,
+} from './DetectorState';
+export type {
+  DetectorAxis,
+  DetectorAxisOutput,
+  Detector,
+  DetectorOutput,
+  DetectorState,
+} from './DetectorState';
 export {
-  ObjectiveKubeStateSchema,
-  DetectorKubeStateSchema,
-  FilterKubeStateSchema,
-  IlluminationKubeStateSchema,
-  GenericKubeStateSchema,
-  StageKubeStateSchema,
-  DichroicKubeStateSchema,
-  FilterBankKubeStateSchema,
-  ObjectiveTurretKubeStateSchema,
-  LightEdgeStateSchema,
+  LightPathSnapshotSchema,
   MetadataSchema,
   ImageSchema,
   ScaleSchema,
@@ -58,27 +61,8 @@ export {
   useExpanseState,
 } from './ExpanseState';
 export type {
-  ObjectiveKubeState,
-  ObjectiveKubeStateOutput,
-  DetectorKubeState,
-  DetectorKubeStateOutput,
-  FilterKubeState,
-  FilterKubeStateOutput,
-  IlluminationKubeState,
-  IlluminationKubeStateOutput,
-  GenericKubeState,
-  GenericKubeStateOutput,
-  StageKubeState,
-  StageKubeStateOutput,
-  DichroicKubeState,
-  DichroicKubeStateOutput,
-  FilterBankKubeState,
-  FilterBankKubeStateOutput,
-  ObjectiveTurretKubeState,
-  ObjectiveTurretKubeStateOutput,
-  LightEdgeState,
-  LightEdgeStateOutput,
-  LightPathStateOutput,
+  LightPathSnapshot,
+  LightPathSnapshotOutput,
   Metadata,
   MetadataOutput,
   Image,
@@ -92,13 +76,6 @@ export type {
   ExpanseState,
 } from './ExpanseState';
 export {
-  FilterSchema,
-  FilterBankStateSchema,
-  FilterBankStateDefinition,
-  useFilterBankState,
-} from './FilterBankState';
-export type { Filter, FilterOutput, FilterBankState } from './FilterBankState';
-export {
   RegisteredHookSchema,
   HookStateSchema,
   HookStateDefinition,
@@ -109,91 +86,139 @@ export type {
   RegisteredHookOutput,
   HookState,
 } from './HookState';
-export { IOStateSchema, IOStateDefinition, useIOState } from './IOState';
-export type { IOState } from './IOState';
+export { IoStateSchema, IoStateDefinition, useIoState } from './IoState';
+export type { IoState } from './IoState';
 export {
-  IlluminationSchema,
-  IlluminationStateSchema,
-  IlluminationStateDefinition,
-  useIlluminationState,
-} from './IlluminationState';
+  MeasuredMountSchema,
+  MountCalibrationStateSchema,
+  MountCalibrationStateDefinition,
+  useMountCalibrationState,
+} from './MountCalibrationState';
 export type {
-  Illumination,
-  IlluminationOutput,
-  IlluminationState,
-} from './IlluminationState';
+  MeasuredMount,
+  MeasuredMountOutput,
+  MountCalibrationState,
+} from './MountCalibrationState';
 export {
-  ObjectiveKubeSchema,
-  DetectorKubeSchema,
-  FilterKubeSchema,
-  IlluminationKubeSchema,
-  GenericKubeSchema,
-  StageKubeSchema,
-  DichroicKubeSchema,
-  FilterBankKubeSchema,
-  ObjectiveTurretKubeSchema,
-  LightEdgeSchema,
+  MoveValueSchema,
+  MoveStateSchema,
+  MoveStateDefinition,
+  useMoveState,
+} from './MoveState';
+export type { MoveValue, MoveValueOutput, MoveState } from './MoveState';
+export {
   LightPathSchema,
-  LightPathStateDefinition,
-  useLightPathState,
-} from './LightPathState';
+  DetectorOpticsSchema,
+  SourceOpticsSchema,
+  ChannelSwapSchema,
+  OpticalChannelSchema,
+  OpticsStateSchema,
+  OpticsStateDefinition,
+  useOpticsState,
+} from './OpticsState';
 export type {
-  ObjectiveKube,
-  ObjectiveKubeOutput,
-  DetectorKube,
-  DetectorKubeOutput,
-  FilterKube,
-  FilterKubeOutput,
-  IlluminationKube,
-  IlluminationKubeOutput,
-  GenericKube,
-  GenericKubeOutput,
-  StageKube,
-  StageKubeOutput,
-  DichroicKube,
-  DichroicKubeOutput,
-  FilterBankKube,
-  FilterBankKubeOutput,
-  ObjectiveTurretKube,
-  ObjectiveTurretKubeOutput,
-  LightEdge,
-  LightEdgeOutput,
   LightPath,
   LightPathOutput,
-} from './LightPathState';
+  DetectorOptics,
+  DetectorOpticsOutput,
+  SourceOptics,
+  SourceOpticsOutput,
+  ChannelSwap,
+  ChannelSwapOutput,
+  OpticalChannel,
+  OpticalChannelOutput,
+  OpticsState,
+} from './OpticsState';
 export {
-  ObjectiveLensSchema,
-  ObjectiveStateSchema,
-  ObjectiveStateDefinition,
-  useObjectiveState,
-} from './ObjectiveState';
+  LightSourceSchema,
+  SourceStateSchema,
+  SourceStateDefinition,
+  useSourceState,
+} from './SourceState';
 export type {
-  ObjectiveLens,
-  ObjectiveLensOutput,
-  ObjectiveState,
-} from './ObjectiveState';
+  LightSource,
+  LightSourceOutput,
+  SourceState,
+} from './SourceState';
 export {
-  StageStateSchema,
-  StageStateDefinition,
-  useStageState,
-} from './StageState';
-export type { StageState } from './StageState';
-export { UC2StateSchema, UC2StateDefinition, useUC2State } from './UC2State';
-export type { UC2State } from './UC2State';
+  AxisSchema,
+  CoordinateSystemSchema,
+  DimensionPartSchema,
+  TransformationSchema,
+  PlaceShapeSchema,
+  HolderShapeSchema,
+  SampleSpaceSchema,
+  DetectorPlacementSchema,
+  MeasuredPointSchema,
+  SpaceStateSchema,
+  SpaceStateDefinition,
+  useSpaceState,
+} from './SpaceState';
+export type {
+  Axis,
+  AxisOutput,
+  CoordinateSystem,
+  CoordinateSystemOutput,
+  DimensionPart,
+  DimensionPartOutput,
+  Transformation,
+  TransformationOutput,
+  PlaceShape,
+  PlaceShapeOutput,
+  HolderShape,
+  HolderShapeOutput,
+  SampleSpace,
+  SampleSpaceOutput,
+  DetectorPlacement,
+  DetectorPlacementOutput,
+  MeasuredPoint,
+  MeasuredPointOutput,
+  SpaceState,
+} from './SpaceState';
+export {
+  SwapOptionSchema,
+  SwapValueSchema,
+  SwapStateSchema,
+  SwapStateDefinition,
+  useSwapState,
+} from './SwapState';
+export type {
+  SwapOption,
+  SwapOptionOutput,
+  SwapValue,
+  SwapValueOutput,
+  SwapState,
+} from './SwapState';
+export {
+  TuneValueSchema,
+  TuneStateSchema,
+  TuneStateDefinition,
+  useTuneState,
+} from './TuneState';
+export type { TuneValue, TuneValueOutput, TuneState } from './TuneState';
+export {
+  Uc2NodeSchema,
+  Uc2StateSchema,
+  Uc2StateDefinition,
+  useUc2State,
+} from './Uc2State';
+export type { Uc2Node, Uc2NodeOutput, Uc2State } from './Uc2State';
 
 export const globalStateDefinition = {
   AutofocusState: AutofocusStateDefinition,
   CalibrationState: CalibrationStateDefinition,
-  CameraState: CameraStateDefinition,
+  DetectorState: DetectorStateDefinition,
   ExpanseState: ExpanseStateDefinition,
-  FilterBankState: FilterBankStateDefinition,
   HookState: HookStateDefinition,
-  IOState: IOStateDefinition,
-  IlluminationState: IlluminationStateDefinition,
-  LightPathState: LightPathStateDefinition,
-  ObjectiveState: ObjectiveStateDefinition,
-  StageState: StageStateDefinition,
-  UC2State: UC2StateDefinition,
+  IoState: IoStateDefinition,
+  MountCalibrationState: MountCalibrationStateDefinition,
+  MoveState: MoveStateDefinition,
+  OpticsState: OpticsStateDefinition,
+  SourceState: SourceStateDefinition,
+  SpaceState: SpaceStateDefinition,
+  SwapState: SwapStateDefinition,
+  TuneState: TuneStateDefinition,
+  Uc2State: Uc2StateDefinition,
 } satisfies Record<string, StateDefinition<unknown>>;
 
 type InferStateDefinition<TDefinition> =
@@ -207,5 +232,5 @@ export type GlobalStateShape = {
 
 export const globalStateKeys = Object.values(globalStateDefinition).map(
   (definition) => definition.key,
-) as GlobalStateKey[];
+);
 export const globalStateDefintiion = globalStateDefinition;

@@ -9,9 +9,8 @@ export default defineConfig(({ mode }) => {
   // Load env file based on mode
   const env = loadEnv(mode, process.cwd(), "");
 
-  // Vitest shares this config, and the codegen plugin fetches schemas from a running
-  // backend in buildStart. Under test there is no backend, so it would warn on every run
-  // and rewrite generated sources as a side effect of running tests. Skip it.
+  // Vitest shares this config; generating the hooks is no part of running tests (it would
+  // rewrite generated sources as a side effect). Skip it.
   const isTest = mode === "test" || process.env.VITEST === "true";
 
   // Ports come from the env files (frontend/.env*, which in turn read the root .env when
@@ -29,14 +28,17 @@ export default defineConfig(({ mode }) => {
               apps: [
                 {
                   key: "default", // We could use Imswitch here, but "default" is more generic and doesn't tie us to a specific app name
-                  hooksSchemaUrl: env.VITE_SCHEMA_IMPLEMENTATION_URL,
-                  statesSchemaUrl: env.VITE_SCHEMA_STATES_URL,
-                  locksSchemaUrl: env.VITE_SCHEMA_LOCKS_URL,
+                  // The schemas of a complete microscope, exported by the backend
+                  // (`just export-schemas`): what a running backend registers depends
+                  // on its device configuration, the hooks must cover everything.
+                  hooksSchemaPath: "schemas/implementations.json",
+                  statesSchemaPath: "schemas/states.json",
+                  locksSchemaPath: "schemas/locks.json",
                 },
               ],
               baseDir: path.resolve(__dirname, "src/apps"),
-              rekuestImportPath:
-                env.VITE_REKUEST_IMPORT_PATH || "@/lib/rekuest",
+              arkitektImportPath:
+                env.VITE_ARKITEKT_IMPORT_PATH || "@/lib/arkitekt",
             }),
           ]),
       tailwindcss(),
@@ -44,7 +46,16 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "jsdom",
       globals: true,
+      // CSS is stubbed out in tests, `?raw` imports included. The stylesheets the
+      // runtime Tailwind compiler for bloks reads (@arkitektio/bsx/tailwind) must be
+      // real text, so these alone are processed.
+      css: {
+        include: [/tailwindcss\/(theme|utilities)\.css/, /src\/theme\.css/],
+      },
       include: ["src/**/*.{test,spec}.{ts,tsx}"],
+      // @arkitektio/bsx is processed like this app's own source: its runtime Tailwind
+      // reads stylesheets as text (`?raw`) and its shadcn copies import CJS packages by name.
+      server: { deps: { inline: ["@arkitektio/bsx"] } },
     },
     // Listen on every interface and accept any Host header, so the dev server is reachable
     // by hostname / LAN IP / tailscale name, not just localhost. This turns off Vite's

@@ -1,4 +1,5 @@
-import { useCameraState } from "@/apps/default/hooks/states";
+import { useDetectorState } from "@/apps/default/hooks/states";
+import { deliversImages, useSeesScene } from "@/lib/microscope/space";
 import { useMemo } from "react";
 import { LivePlane } from "./stream/LivePlane";
 
@@ -7,24 +8,26 @@ const MAX_DISPLAYABLE = 10;
 export const LivesPlane = () => {
   // 1. Get the descriptors directly from your backend state hook
 
-  const { data: cameraState } = useCameraState({ subscribe: true });
+  const { data: detectorState } = useDetectorState({ subscribe: true });
+  const sees = useSeesScene();
 
-  // Only active detectors: every plane sits at the same place, so the empty plane of a
-  // switched-off detector would cover the live image of an active one.
   const renderableDetectors = useMemo(() => {
-    return cameraState?.detectors
-      ?.filter((detector) => detector.is_active)
+    // What measures at a point (a thermometer) has no image to place.
+    // Of the scene's sample only: another sample's camera looks at another stage. And active
+    // only: a detector that is switched off would cover the live image of one that is not.
+    return detectorState?.detectors
+      ?.filter((d) => d.is_active && deliversImages(d) && sees(d.name))
       .slice(0, MAX_DISPLAYABLE);
-  }, [cameraState?.detectors]);
+  }, [detectorState?.detectors, sees]);
 
-  if (!cameraState) return null;
-  if (!cameraState.is_acquiring) return null; // Only show live planes if we're actively acquiring
+  if (!detectorState) return null;
+  if (!detectorState.is_acquiring) return null; // Only show live planes if we're actively acquiring
 
   // 2. Map over them. React handles all mounting, fetching, and unmounting automatically.
   return (
     <group>
       {renderableDetectors?.map((detector) => (
-        <LivePlane key={detector.slot} detector={detector} />
+        <LivePlane key={detector.name} detector={detector} />
       ))}
     </group>
   );

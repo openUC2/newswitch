@@ -1,470 +1,125 @@
 import { z } from 'zod';
-import { buildUseState, type StateDefinition } from '@/lib/rekuest/state';
-import { createIndexedUnion } from './utils';
+import { buildUseState, type StateDefinition } from '@/lib/arkitekt/state';
 
 // --- Sub-Schemas ---
-export const ObjectiveKubeStateSchema = z
+export const LightElementSchema = z
   .object({
     __identifier: z
-      .literal('objective_kube_state')
-      .default('objective_kube_state'),
-    kube_id: z.string(),
-    slot_id: z.number(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the objective lens (e.g., 'Plan-Apochromat 63x/1.4 Oil DIC M27') */
-    model_name: z
-      .string()
-      .describe(
-        "Model name of the objective lens (e.g., 'Plan-Apochromat 63x/1.4 Oil DIC M27')",
-      )
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the objective lens */
-    model_file: z
-      .string()
-      .describe(
-        'Path to a file containing the physical model of the objective lens',
-      )
-      .nullable()
-      .optional(),
+      .literal('@newswitch/light_element')
+      .default('@newswitch/light_element'),
+    name: z.string(),
+    kind: z.string(),
+    label: z.string(),
+    facts: z.record(z.string(), z.string()),
+    values: z.record(z.string(), z.string()),
   })
-  .brand('objective_kube_state')
+  .brand('@newswitch/light_element')
   .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
+    'One cube on a light path: what is in place in it, as far as can be shown.',
   );
-export type ObjectiveKubeState = z.input<typeof ObjectiveKubeStateSchema>;
-export type ObjectiveKubeStateOutput = z.infer<typeof ObjectiveKubeStateSchema>;
+export type LightElement = z.input<typeof LightElementSchema>;
+export type LightElementOutput = z.infer<typeof LightElementSchema>;
 
-export const DetectorKubeStateSchema = z
+export const LightEdgeSchema = z
   .object({
     __identifier: z
-      .literal('detector_kube_state')
-      .default('detector_kube_state'),
-    kube_id: z.string(),
-    gain: z.number(),
-    exposure_time: z.number(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the detector (e.g., 'Pco Edge 4.2m') */
-    model_name: z
-      .string()
-      .describe("Model name of the detector (e.g., 'Pco Edge 4.2m')")
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the detector */
-    model_file: z
-      .string()
-      .describe('Path to a file containing the physical model of the detector')
-      .nullable()
-      .optional(),
+      .literal('@newswitch/light_edge')
+      .default('@newswitch/light_edge'),
+    source: z.string(),
+    target: z.string(),
+    via: z.string().nullable().optional(),
+    side: z.string().nullable().optional(),
   })
-  .brand('detector_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type DetectorKubeState = z.input<typeof DetectorKubeStateSchema>;
-export type DetectorKubeStateOutput = z.infer<typeof DetectorKubeStateSchema>;
+  .brand('@newswitch/light_edge')
+  .describe('Light going from one element to the next.');
+export type LightEdge = z.input<typeof LightEdgeSchema>;
+export type LightEdgeOutput = z.infer<typeof LightEdgeSchema>;
 
-export const FilterKubeStateSchema = z
-  .object({
-    __identifier: z.literal('filter_kube_state').default('filter_kube_state'),
-    kube_id: z.string(),
-    wavelength: z.number(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the objective lens (e.g., 'Plan-Apochromat 63x/1.4 Oil DIC M27') */
-    model_name: z
-      .string()
-      .describe(
-        "Model name of the objective lens (e.g., 'Plan-Apochromat 63x/1.4 Oil DIC M27')",
-      )
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the objective lens */
-    model_file: z
-      .string()
-      .describe(
-        'Path to a file containing the physical model of the objective lens',
-      )
-      .nullable()
-      .optional(),
-  })
-  .brand('filter_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type FilterKubeState = z.input<typeof FilterKubeStateSchema>;
-export type FilterKubeStateOutput = z.infer<typeof FilterKubeStateSchema>;
-
-export const IlluminationKubeStateSchema = z
+export const LightPathSnapshotSchema = z
   .object({
     __identifier: z
-      .literal('illumination_kube_state')
-      .default('illumination_kube_state'),
-    kube_id: z.string(),
-    slot_id: z.number(),
-    intensity: z.number(),
-    wavelength: z.number(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the objective lens (e.g., 'Plan-Apochromat 63x/1.4 Oil DIC M27') */
-    model_name: z
-      .string()
-      .describe(
-        "Model name of the objective lens (e.g., 'Plan-Apochromat 63x/1.4 Oil DIC M27')",
-      )
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the objective lens */
-    model_file: z
-      .string()
-      .describe(
-        'Path to a file containing the physical model of the objective lens',
-      )
-      .nullable()
-      .optional(),
-  })
-  .brand('illumination_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type IlluminationKubeState = z.input<typeof IlluminationKubeStateSchema>;
-export type IlluminationKubeStateOutput = z.infer<
-  typeof IlluminationKubeStateSchema
->;
-
-export const GenericKubeStateSchema = z
-  .object({
-    __identifier: z.literal('generic_kube_state').default('generic_kube_state'),
-    kube_id: z.string(),
-    other_metadata: z.record(z.string(), z.string()),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the stage (e.g., 'Stage 100x/0.8 NA') */
-    model_name: z
-      .string()
-      .describe("Model name of the stage (e.g., 'Stage 100x/0.8 NA')")
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the stage */
-    model_file: z
-      .string()
-      .describe('Path to a file containing the physical model of the stage')
-      .nullable()
-      .optional(),
-  })
-  .brand('generic_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type GenericKubeState = z.input<typeof GenericKubeStateSchema>;
-export type GenericKubeStateOutput = z.infer<typeof GenericKubeStateSchema>;
-
-export const StageKubeStateSchema = z
-  .object({
-    __identifier: z.literal('stage_kube_state').default('stage_kube_state'),
-    kube_id: z.string(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the stage (e.g., 'Stage 100x/0.8 NA') */
-    model_name: z
-      .string()
-      .describe("Model name of the stage (e.g., 'Stage 100x/0.8 NA')")
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the stage */
-    model_file: z
-      .string()
-      .describe('Path to a file containing the physical model of the stage')
-      .nullable()
-      .optional(),
-  })
-  .brand('stage_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type StageKubeState = z.input<typeof StageKubeStateSchema>;
-export type StageKubeStateOutput = z.infer<typeof StageKubeStateSchema>;
-
-export const DichroicKubeStateSchema = z
-  .object({
-    __identifier: z
-      .literal('dichroic_kube_state')
-      .default('dichroic_kube_state'),
-    kube_id: z.string(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the dichroic mirror (e.g., 'Dichroic 405/488/561/640 nm') */
-    model_name: z
-      .string()
-      .describe(
-        "Model name of the dichroic mirror (e.g., 'Dichroic 405/488/561/640 nm')",
-      )
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the dichroic mirror */
-    model_file: z
-      .string()
-      .describe(
-        'Path to a file containing the physical model of the dichroic mirror',
-      )
-      .nullable()
-      .optional(),
-  })
-  .brand('dichroic_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type DichroicKubeState = z.input<typeof DichroicKubeStateSchema>;
-export type DichroicKubeStateOutput = z.infer<typeof DichroicKubeStateSchema>;
-
-export const FilterBankKubeStateSchema = z
-  .object({
-    __identifier: z
-      .literal('filter_bank_kube_state')
-      .default('filter_bank_kube_state'),
-    kube_id: z.string(),
-    slot_id: z.number(),
-    center_wavelength: z.number(),
-    bandwidth: z.number(),
-    transmission: z.number(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the filter bank (e.g., 'Filter Bank 405/488/561/640 nm') */
-    model_name: z
-      .string()
-      .describe(
-        "Model name of the filter bank (e.g., 'Filter Bank 405/488/561/640 nm')",
-      )
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the objective lens */
-    model_file: z
-      .string()
-      .describe(
-        'Path to a file containing the physical model of the objective lens',
-      )
-      .nullable()
-      .optional(),
-  })
-  .brand('filter_bank_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type FilterBankKubeState = z.input<typeof FilterBankKubeStateSchema>;
-export type FilterBankKubeStateOutput = z.infer<
-  typeof FilterBankKubeStateSchema
->;
-
-export const ObjectiveTurretKubeStateSchema = z
-  .object({
-    __identifier: z
-      .literal('objective_turret_kube_state')
-      .default('objective_turret_kube_state'),
-    kube_id: z.string(),
-    slot: z.number(),
-    magnification: z.number(),
-    numerical_aperture: z.number(),
-    /** Affine transformation matrix of the kube */
-    affine_matrix: z
-      .array(z.array(z.number()))
-      .describe('Affine transformation matrix of the kube'),
-    /** Model name of the objective turret (e.g., 'Objective Turret 40x/0.6 NA') */
-    model_name: z
-      .string()
-      .describe(
-        "Model name of the objective turret (e.g., 'Objective Turret 40x/0.6 NA')",
-      )
-      .nullable()
-      .optional(),
-    /** Path to a file containing the physical model of the objective turret */
-    model_file: z
-      .string()
-      .describe(
-        'Path to a file containing the physical model of the objective turret',
-      )
-      .nullable()
-      .optional(),
-  })
-  .brand('objective_turret_kube_state')
-  .describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  );
-export type ObjectiveTurretKubeState = z.input<
-  typeof ObjectiveTurretKubeStateSchema
->;
-export type ObjectiveTurretKubeStateOutput = z.infer<
-  typeof ObjectiveTurretKubeStateSchema
->;
-
-export const KubeUnionSchema = createIndexedUnion([
-  ObjectiveKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  DetectorKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  FilterKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  IlluminationKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  GenericKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  StageKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  DichroicKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  FilterBankKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-  ObjectiveTurretKubeStateSchema.describe(
-    'Data class representing metadata for a kube, including its ID and affine transformation matrix.',
-  ),
-]);
-
-export const LightEdgeStateSchema = z
-  .object({
-    __identifier: z.literal('light_edge_state').default('light_edge_state'),
-    /** Source identifier (e.g., ID of LED or laser) */
-    source: z.string().describe('Source identifier (e.g., ID of LED or laser)'),
-    /** Target identifier (e.g., ID of sample or detector) */
-    target: z
-      .string()
-      .describe('Target identifier (e.g., ID of sample or detector)'),
-    /** Intensity of the light source (arbitrary units) */
-    intensity: z
-      .number()
-      .describe('Intensity of the light source (arbitrary units)')
-      .nullable()
-      .optional(),
-    /** Polarization state of the light (e.g., 'linear', 'circular') */
-    polarization: z
-      .string()
-      .describe("Polarization state of the light (e.g., 'linear', 'circular')")
-      .nullable()
-      .optional(),
-  })
-  .brand('light_edge_state')
-  .describe(
-    'Data class representing the light path used for an image, including illumination settings.',
-  );
-export type LightEdgeState = z.input<typeof LightEdgeStateSchema>;
-export type LightEdgeStateOutput = z.infer<typeof LightEdgeStateSchema>;
-
-export const LightPathStateSchema = z
-  .object({
-    __identifier: z.literal('light_path_state').default('light_path_state'),
-    /** Hash of the light path configuration, used to uniquely describe the optical path for this image */
-    hash: z
-      .string()
-      .describe(
-        'Hash of the light path configuration, used to uniquely describe the optical path for this image',
-      ),
-    /** List of kubes representing the optical components in the light path (e.g., objective, detector) */
-    kubes: z
-      .array(KubeUnionSchema)
-      .describe(
-        'List of kubes representing the optical components in the light path (e.g., objective, detector)',
-      ),
-    /** List of edges representing the light path from source to sample */
-    edges: z.array(
-      LightEdgeStateSchema.describe(
-        'Data class representing the light path used for an image, including illumination settings.',
+      .literal('@newswitch/light_path_snapshot')
+      .default('@newswitch/light_path_snapshot'),
+    key: z.string(),
+    hash: z.string(),
+    elements: z.array(
+      LightElementSchema.describe(
+        'One cube on a light path: what is in place in it, as far as can be shown.',
       ),
     ),
-    /** Hash indicating if the kube is affecting the transformation from sample to pixel coordinates, which is used to determine if we can reuse the affine matrix from a previous image */
-    transformation_hash: z
-      .string()
-      .describe(
-        'Hash indicating if the kube is affecting the transformation from sample to pixel coordinates, which is used to determine if we can reuse the affine matrix from a previous image',
-      ),
+    edges: z.array(
+      LightEdgeSchema.describe('Light going from one element to the next.'),
+    ),
   })
-  .brand('light_path_state')
+  .brand('@newswitch/light_path_snapshot')
   .describe(
-    'Data class representing the light path used for an image, including illumination settings.',
+    "A light path as it was for an image, and what that image's calibration depends on.",
   );
-export type LightPathState = z.input<typeof LightPathStateSchema>;
-export type LightPathStateOutput = z.infer<typeof LightPathStateSchema>;
+export type LightPathSnapshot = z.input<typeof LightPathSnapshotSchema>;
+export type LightPathSnapshotOutput = z.infer<typeof LightPathSnapshotSchema>;
 
 export const MetadataSchema = z
   .object({
-    __identifier: z.literal('metadata').default('metadata'),
+    __identifier: z
+      .literal('@newswitch/metadata')
+      .default('@newswitch/metadata'),
     affine_matrix: z.array(z.array(z.number())),
     fov_width: z.number(),
     fov_height: z.number(),
-    /** Data class representing the light path used for an image, including illumination settings. */
-    light_state: LightPathStateSchema.describe(
-      'Data class representing the light path used for an image, including illumination settings.',
+    /** A light path as it was for an image, and what that image's calibration depends on. */
+    light_state: LightPathSnapshotSchema.describe(
+      "A light path as it was for an image, and what that image's calibration depends on.",
     ),
     acquisition_time: z.string(),
+    sample: z.string(),
     colormap: z.string(),
     min_value: z.number().nullable().optional(),
     max_value: z.number().nullable().optional(),
   })
-  .brand('metadata')
+  .brand('@newswitch/metadata')
   .describe(
-    'Data class representing metadata for an image, including its ID and affine transformation matrix.',
+    "Where an image's pixels are on the sample, and what it was taken under.",
   );
 export type Metadata = z.input<typeof MetadataSchema>;
 export type MetadataOutput = z.infer<typeof MetadataSchema>;
 
 export const ImageSchema = z
   .object({
-    __identifier: z.literal('image').default('image'),
+    __identifier: z.literal('@newswitch/image').default('@newswitch/image'),
     id: z.string(),
-    /** Data class representing metadata for an image, including its ID and affine transformation matrix. */
+    /** Where an image's pixels are on the sample, and what it was taken under. */
     metadata: MetadataSchema.describe(
-      'Data class representing metadata for an image, including its ID and affine transformation matrix.',
+      "Where an image's pixels are on the sample, and what it was taken under.",
     ),
   })
-  .brand('image')
+  .brand('@newswitch/image')
   .describe('Represents a single image captured by the detector.');
 export type Image = z.input<typeof ImageSchema>;
 export type ImageOutput = z.infer<typeof ImageSchema>;
 
 export const ScaleSchema = z
   .object({
-    __identifier: z.literal('scale').default('scale'),
+    __identifier: z.literal('@newswitch/scale').default('@newswitch/scale'),
     x: z.number(),
     y: z.number(),
     z: z.number(),
     cached_id: z.string().nullable().optional(),
     affine_matrix: z.array(z.array(z.number())).nullable().optional(),
   })
-  .brand('scale')
+  .brand('@newswitch/scale')
   .describe('Represents a scale factor for a 3D volume.');
 export type Scale = z.input<typeof ScaleSchema>;
 export type ScaleOutput = z.infer<typeof ScaleSchema>;
 
 export const ArrayMetadataSchema = z
   .object({
-    __identifier: z.literal('array_metadata').default('array_metadata'),
+    __identifier: z
+      .literal('@newswitch/array_metadata')
+      .default('@newswitch/array_metadata'),
     min_value: z.number(),
     max_value: z.number(),
   })
-  .brand('array_metadata')
+  .brand('@newswitch/array_metadata')
   .describe(
     'Metadata for a raw array before it is saved as an image, including the light path and acquisition settings.',
   );
@@ -473,21 +128,21 @@ export type ArrayMetadataOutput = z.infer<typeof ArrayMetadataSchema>;
 
 export const FrameSchema = z
   .object({
-    __identifier: z.literal('frame').default('frame'),
+    __identifier: z.literal('@newswitch/frame').default('@newswitch/frame'),
     id: z.string(),
     scales: z.array(
       ScaleSchema.describe('Represents a scale factor for a 3D volume.'),
     ),
-    /** Data class representing metadata for an image, including its ID and affine transformation matrix. */
+    /** Where an image's pixels are on the sample, and what it was taken under. */
     metadata: MetadataSchema.describe(
-      'Data class representing metadata for an image, including its ID and affine transformation matrix.',
+      "Where an image's pixels are on the sample, and what it was taken under.",
     ),
     /** Metadata for a raw array before it is saved as an image, including the light path and acquisition settings. */
     array_metadata: ArrayMetadataSchema.describe(
       'Metadata for a raw array before it is saved as an image, including the light path and acquisition settings.',
     ),
   })
-  .brand('frame')
+  .brand('@newswitch/frame')
   .describe('Represents a single 3D volume captured by the detector.');
 export type Frame = z.input<typeof FrameSchema>;
 export type FrameOutput = z.infer<typeof FrameSchema>;
@@ -509,17 +164,15 @@ export const ExpanseStateSchema = z.object({
 export type ExpanseState = z.infer<typeof ExpanseStateSchema>;
 
 // --- Definition ---
-export const ExpanseStateDefinition: StateDefinition<
-  ExpanseState,
-  'ExpanseState'
-> = {
-  appKey: 'default',
-  key: 'ExpanseState',
-  schema: ExpanseStateSchema,
-};
+export const ExpanseStateDefinition: StateDefinition<ExpanseState, 'expanse'> =
+  {
+    appKey: 'default',
+    key: 'expanse',
+    schema: ExpanseStateSchema,
+  };
 
 /**
- * Hook to sync ExpanseState
+ * Hook to sync expanse
  */
 export const useExpanseState = buildUseState<ExpanseState>(
   ExpanseStateDefinition,

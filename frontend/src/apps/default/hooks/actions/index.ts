@@ -1,82 +1,76 @@
-import type { ActionDefinition } from '@/lib/rekuest/task';
-import { AcquireMultidimensionalAcquisitionDefinition } from './acquireMultidimensionalAcquisition';
+import type { ActionDefinition } from '@/lib/arkitekt/task';
+import { AcquireDefinition } from './acquire';
+import { AcquireMdaDefinition } from './acquireMda';
 import { ActivateDetectorDefinition } from './activateDetector';
 import { CalibrateLightPathDefinition } from './calibrateLightPath';
+import { CalibrateMountDefinition } from './calibrateMount';
 import { CaptureImageDefinition } from './captureImage';
-import { CaptureImageAndSaveToDiskDefinition } from './captureImageAndSaveToDisk';
 import { ClearExpanseDefinition } from './clearExpanse';
 import { DeactivateDetectorDefinition } from './deactivateDetector';
-import { DumpStatesToStdinDefinition } from './dumpStatesToStdin';
-import { FailingCameraDefinition } from './failingCamera';
 import { GalvoGetStatusDefinition } from './galvoGetStatus';
 import { GalvoRasterScanDefinition } from './galvoRasterScan';
 import { GalvoSetPositionDefinition } from './galvoSetPosition';
 import { GalvoStopDefinition } from './galvoStop';
 import { HomeObjectiveDefinition } from './homeObjective';
 import { HomeStageDefinition } from './homeStage';
-import { KillBenedictDefinition } from './killBenedict';
-import { LedMatrixFillDefinition } from './ledMatrixFill';
-import { LedMatrixOffDefinition } from './ledMatrixOff';
-import { LongStuffRunningDefinition } from './longStuffRunning';
+import { MountHolderDefinition } from './mountHolder';
+import { MoveDefinition } from './move';
 import { MoveHomeDefinition } from './moveHome';
-import { MoveStageDefinition } from './moveStage';
-import { MoveToStagePositionDefinition } from './moveToStagePosition';
-import { NeverEndingFunctionDefinition } from './neverEndingFunction';
+import { MoveOneDefinition } from './moveOne';
+import { MoveToDefinition } from './moveTo';
+import { RegisterMountDefinition } from './registerMount';
 import { RunAutofocusDefinition } from './runAutofocus';
 import { ScanRegionDefinition } from './scanRegion';
-import { SetIlluminationIntensityDefinition } from './setIlluminationIntensity';
+import { SetSampleOriginHereDefinition } from './setSampleOriginHere';
+import { SetWindowDefinition } from './setWindow';
 import { StartLiveViewDefinition } from './startLiveView';
-import { StartLiveViewAndSaveToDiskDefinition } from './startLiveViewAndSaveToDisk';
 import { StopLiveViewDefinition } from './stopLiveView';
 import { StopStageDefinition } from './stopStage';
-import { SwitchFilterDefinition } from './switchFilter';
-import { SwitchObjectiveDefinition } from './switchObjective';
-import { ToggleFilterDefinition } from './toggleFilter';
-import { ToggleObjectiveDefinition } from './toggleObjective';
-import { TurnOffIlluminationChannelDefinition } from './turnOffIlluminationChannel';
-import { TurnOnIlluminationDefinition } from './turnOnIllumination';
+import { SwapDefinition } from './swap';
+import { TuneDefinition } from './tune';
 import { Uc2ScanNodesDefinition } from './uc2ScanNodes';
-import { UpdateDetectorDefinition } from './updateDetector';
+import { UpdateFirmwareDefinition } from './updateFirmware';
 
 export { createIndexedUnion } from './utils';
 export {
-  IlluminationSchema,
-  StreamsSchema,
+  AcquisitionChannelSchema,
+  AcquisitionPositionSchema,
+  AcquisitionStackSchema,
   SoftwareAutofocusHookSchema,
   ZCalibrationHookSchema,
-  ZHookUnionSchema,
-  StackSchema,
-  PHookUnionSchema,
-  PositionSchema,
-  THookUnionSchema,
-  TimepointSchema,
   MHookUnionSchema,
-  MultidimensionalAcquisitionSchema,
-  AcquireMultidimensionalAcquisitionArgsSchema,
-  AcquireMultidimensionalAcquisitionReturnSchema,
-  AcquireMultidimensionalAcquisitionDefinition,
-  useAcquireMultidimensionalAcquisition,
-} from './acquireMultidimensionalAcquisition';
+  THookUnionSchema,
+  PHookUnionSchema,
+  ZHookUnionSchema,
+  AcquisitionPlanSchema,
+  AcquireArgsSchema,
+  AcquireReturnSchema,
+  AcquireDefinition,
+  useAcquire,
+} from './acquire';
 export type {
-  Illumination,
-  IlluminationOutput,
-  Streams,
-  StreamsOutput,
+  AcquisitionChannel,
+  AcquisitionChannelOutput,
+  AcquisitionPosition,
+  AcquisitionPositionOutput,
+  AcquisitionStack,
+  AcquisitionStackOutput,
   SoftwareAutofocusHook,
   SoftwareAutofocusHookOutput,
   ZCalibrationHook,
   ZCalibrationHookOutput,
-  Stack,
-  StackOutput,
-  Position,
-  PositionOutput,
-  Timepoint,
-  TimepointOutput,
-  MultidimensionalAcquisition,
-  MultidimensionalAcquisitionOutput,
-  AcquireMultidimensionalAcquisitionArgs,
-  AcquireMultidimensionalAcquisitionReturn,
-} from './acquireMultidimensionalAcquisition';
+  AcquisitionPlan,
+  AcquisitionPlanOutput,
+  AcquireArgs,
+  AcquireReturn,
+} from './acquire';
+export {
+  AcquireMdaArgsSchema,
+  AcquireMdaReturnSchema,
+  AcquireMdaDefinition,
+  useAcquireMda,
+} from './acquireMda';
+export type { AcquireMdaArgs, AcquireMdaReturn } from './acquireMda';
 export {
   ActivateDetectorArgsSchema,
   ActivateDetectorReturnSchema,
@@ -101,22 +95,25 @@ export type {
   CalibrateLightPathReturn,
 } from './calibrateLightPath';
 export {
+  MeasuredMountSchema,
+  CalibrateMountArgsSchema,
+  CalibrateMountReturnSchema,
+  CalibrateMountDefinition,
+  useCalibrateMount,
+} from './calibrateMount';
+export type {
+  MeasuredMount,
+  MeasuredMountOutput,
+  CalibrateMountArgs,
+  CalibrateMountReturn,
+} from './calibrateMount';
+export {
   CaptureImageArgsSchema,
   CaptureImageReturnSchema,
   CaptureImageDefinition,
   useCaptureImage,
 } from './captureImage';
 export type { CaptureImageArgs, CaptureImageReturn } from './captureImage';
-export {
-  CaptureImageAndSaveToDiskArgsSchema,
-  CaptureImageAndSaveToDiskReturnSchema,
-  CaptureImageAndSaveToDiskDefinition,
-  useCaptureImageAndSaveToDisk,
-} from './captureImageAndSaveToDisk';
-export type {
-  CaptureImageAndSaveToDiskArgs,
-  CaptureImageAndSaveToDiskReturn,
-} from './captureImageAndSaveToDisk';
 export {
   ClearExpanseArgsSchema,
   ClearExpanseReturnSchema,
@@ -134,23 +131,6 @@ export type {
   DeactivateDetectorArgs,
   DeactivateDetectorReturn,
 } from './deactivateDetector';
-export {
-  DumpStatesToStdinArgsSchema,
-  DumpStatesToStdinReturnSchema,
-  DumpStatesToStdinDefinition,
-  useDumpStatesToStdin,
-} from './dumpStatesToStdin';
-export type {
-  DumpStatesToStdinArgs,
-  DumpStatesToStdinReturn,
-} from './dumpStatesToStdin';
-export {
-  FailingCameraArgsSchema,
-  FailingCameraReturnSchema,
-  FailingCameraDefinition,
-  useFailingCamera,
-} from './failingCamera';
-export type { FailingCameraArgs, FailingCameraReturn } from './failingCamera';
 export {
   GalvoStatusSchema,
   GalvoGetStatusArgsSchema,
@@ -206,36 +186,19 @@ export {
 } from './homeStage';
 export type { HomeStageArgs, HomeStageReturn } from './homeStage';
 export {
-  KillBenedictArgsSchema,
-  KillBenedictReturnSchema,
-  KillBenedictDefinition,
-  useKillBenedict,
-} from './killBenedict';
-export type { KillBenedictArgs, KillBenedictReturn } from './killBenedict';
+  MountHolderArgsSchema,
+  MountHolderReturnSchema,
+  MountHolderDefinition,
+  useMountHolder,
+} from './mountHolder';
+export type { MountHolderArgs, MountHolderReturn } from './mountHolder';
 export {
-  LedMatrixFillArgsSchema,
-  LedMatrixFillReturnSchema,
-  LedMatrixFillDefinition,
-  useLedMatrixFill,
-} from './ledMatrixFill';
-export type { LedMatrixFillArgs, LedMatrixFillReturn } from './ledMatrixFill';
-export {
-  LedMatrixOffArgsSchema,
-  LedMatrixOffReturnSchema,
-  LedMatrixOffDefinition,
-  useLedMatrixOff,
-} from './ledMatrixOff';
-export type { LedMatrixOffArgs, LedMatrixOffReturn } from './ledMatrixOff';
-export {
-  LongStuffRunningArgsSchema,
-  LongStuffRunningReturnSchema,
-  LongStuffRunningDefinition,
-  useLongStuffRunning,
-} from './longStuffRunning';
-export type {
-  LongStuffRunningArgs,
-  LongStuffRunningReturn,
-} from './longStuffRunning';
+  MoveArgsSchema,
+  MoveReturnSchema,
+  MoveDefinition,
+  useMove,
+} from './move';
+export type { MoveArgs, MoveReturn } from './move';
 export {
   MoveHomeArgsSchema,
   MoveHomeReturnSchema,
@@ -244,33 +207,26 @@ export {
 } from './moveHome';
 export type { MoveHomeArgs, MoveHomeReturn } from './moveHome';
 export {
-  MoveStageArgsSchema,
-  MoveStageReturnSchema,
-  MoveStageDefinition,
-  useMoveStage,
-  OptimisticStageState,
-} from './moveStage';
-export type { MoveStageArgs, MoveStageReturn } from './moveStage';
+  MoveOneArgsSchema,
+  MoveOneReturnSchema,
+  MoveOneDefinition,
+  useMoveOne,
+} from './moveOne';
+export type { MoveOneArgs, MoveOneReturn } from './moveOne';
 export {
-  MoveToStagePositionArgsSchema,
-  MoveToStagePositionReturnSchema,
-  MoveToStagePositionDefinition,
-  useMoveToStagePosition,
-} from './moveToStagePosition';
-export type {
-  MoveToStagePositionArgs,
-  MoveToStagePositionReturn,
-} from './moveToStagePosition';
+  MoveToArgsSchema,
+  MoveToReturnSchema,
+  MoveToDefinition,
+  useMoveTo,
+} from './moveTo';
+export type { MoveToArgs, MoveToReturn } from './moveTo';
 export {
-  NeverEndingFunctionArgsSchema,
-  NeverEndingFunctionReturnSchema,
-  NeverEndingFunctionDefinition,
-  useNeverEndingFunction,
-} from './neverEndingFunction';
-export type {
-  NeverEndingFunctionArgs,
-  NeverEndingFunctionReturn,
-} from './neverEndingFunction';
+  RegisterMountArgsSchema,
+  RegisterMountReturnSchema,
+  RegisterMountDefinition,
+  useRegisterMount,
+} from './registerMount';
+export type { RegisterMountArgs, RegisterMountReturn } from './registerMount';
 export {
   RunAutofocusArgsSchema,
   RunAutofocusReturnSchema,
@@ -279,28 +235,35 @@ export {
 } from './runAutofocus';
 export type { RunAutofocusArgs, RunAutofocusReturn } from './runAutofocus';
 export {
-  ImageSchema,
   ScanRegionArgsSchema,
   ScanRegionReturnSchema,
   ScanRegionDefinition,
   useScanRegion,
 } from './scanRegion';
-export type {
-  Image,
-  ImageOutput,
-  ScanRegionArgs,
-  ScanRegionReturn,
-} from './scanRegion';
+export type { ScanRegionArgs, ScanRegionReturn } from './scanRegion';
 export {
-  SetIlluminationIntensityArgsSchema,
-  SetIlluminationIntensityReturnSchema,
-  SetIlluminationIntensityDefinition,
-  useSetIlluminationIntensity,
-} from './setIlluminationIntensity';
+  SetSampleOriginHereArgsSchema,
+  SetSampleOriginHereReturnSchema,
+  SetSampleOriginHereDefinition,
+  useSetSampleOriginHere,
+} from './setSampleOriginHere';
 export type {
-  SetIlluminationIntensityArgs,
-  SetIlluminationIntensityReturn,
-} from './setIlluminationIntensity';
+  SetSampleOriginHereArgs,
+  SetSampleOriginHereReturn,
+} from './setSampleOriginHere';
+export {
+  AxisWindowSchema,
+  SetWindowArgsSchema,
+  SetWindowReturnSchema,
+  SetWindowDefinition,
+  useSetWindow,
+} from './setWindow';
+export type {
+  AxisWindow,
+  AxisWindowOutput,
+  SetWindowArgs,
+  SetWindowReturn,
+} from './setWindow';
 export {
   StartLiveViewArgsSchema,
   StartLiveViewReturnSchema,
@@ -308,16 +271,6 @@ export {
   useStartLiveView,
 } from './startLiveView';
 export type { StartLiveViewArgs, StartLiveViewReturn } from './startLiveView';
-export {
-  StartLiveViewAndSaveToDiskArgsSchema,
-  StartLiveViewAndSaveToDiskReturnSchema,
-  StartLiveViewAndSaveToDiskDefinition,
-  useStartLiveViewAndSaveToDisk,
-} from './startLiveViewAndSaveToDisk';
-export type {
-  StartLiveViewAndSaveToDiskArgs,
-  StartLiveViewAndSaveToDiskReturn,
-} from './startLiveViewAndSaveToDisk';
 export {
   StopLiveViewArgsSchema,
   StopLiveViewReturnSchema,
@@ -333,59 +286,19 @@ export {
 } from './stopStage';
 export type { StopStageArgs, StopStageReturn } from './stopStage';
 export {
-  SwitchFilterArgsSchema,
-  SwitchFilterReturnSchema,
-  SwitchFilterDefinition,
-  useSwitchFilter,
-} from './switchFilter';
-export type { SwitchFilterArgs, SwitchFilterReturn } from './switchFilter';
+  SwapArgsSchema,
+  SwapReturnSchema,
+  SwapDefinition,
+  useSwap,
+} from './swap';
+export type { SwapArgs, SwapReturn } from './swap';
 export {
-  SwitchObjectiveArgsSchema,
-  SwitchObjectiveReturnSchema,
-  SwitchObjectiveDefinition,
-  useSwitchObjective,
-} from './switchObjective';
-export type {
-  SwitchObjectiveArgs,
-  SwitchObjectiveReturn,
-} from './switchObjective';
-export {
-  ToggleFilterArgsSchema,
-  ToggleFilterReturnSchema,
-  ToggleFilterDefinition,
-  useToggleFilter,
-} from './toggleFilter';
-export type { ToggleFilterArgs, ToggleFilterReturn } from './toggleFilter';
-export {
-  ToggleObjectiveArgsSchema,
-  ToggleObjectiveReturnSchema,
-  ToggleObjectiveDefinition,
-  useToggleObjective,
-} from './toggleObjective';
-export type {
-  ToggleObjectiveArgs,
-  ToggleObjectiveReturn,
-} from './toggleObjective';
-export {
-  TurnOffIlluminationChannelArgsSchema,
-  TurnOffIlluminationChannelReturnSchema,
-  TurnOffIlluminationChannelDefinition,
-  useTurnOffIlluminationChannel,
-} from './turnOffIlluminationChannel';
-export type {
-  TurnOffIlluminationChannelArgs,
-  TurnOffIlluminationChannelReturn,
-} from './turnOffIlluminationChannel';
-export {
-  TurnOnIlluminationArgsSchema,
-  TurnOnIlluminationReturnSchema,
-  TurnOnIlluminationDefinition,
-  useTurnOnIllumination,
-} from './turnOnIllumination';
-export type {
-  TurnOnIlluminationArgs,
-  TurnOnIlluminationReturn,
-} from './turnOnIllumination';
+  TuneArgsSchema,
+  TuneReturnSchema,
+  TuneDefinition,
+  useTune,
+} from './tune';
+export type { TuneArgs, TuneReturn } from './tune';
 export {
   Uc2ScanNodesArgsSchema,
   Uc2ScanNodesReturnSchema,
@@ -394,59 +307,48 @@ export {
 } from './uc2ScanNodes';
 export type { Uc2ScanNodesArgs, Uc2ScanNodesReturn } from './uc2ScanNodes';
 export {
-  DetectorSchema,
-  UpdateDetectorArgsSchema,
-  UpdateDetectorReturnSchema,
-  UpdateDetectorDefinition,
-  useUpdateDetector,
-} from './updateDetector';
+  UpdateFirmwareArgsSchema,
+  UpdateFirmwareReturnSchema,
+  UpdateFirmwareDefinition,
+  useUpdateFirmware,
+} from './updateFirmware';
 export type {
-  Detector,
-  DetectorOutput,
-  UpdateDetectorArgs,
-  UpdateDetectorReturn,
-} from './updateDetector';
+  UpdateFirmwareArgs,
+  UpdateFirmwareReturn,
+} from './updateFirmware';
 
 export const globalActionDefinition = {
-  AcquireMultidimensionalAcquisition:
-    AcquireMultidimensionalAcquisitionDefinition,
+  Acquire: AcquireDefinition,
+  AcquireMda: AcquireMdaDefinition,
   ActivateDetector: ActivateDetectorDefinition,
   CalibrateLightPath: CalibrateLightPathDefinition,
+  CalibrateMount: CalibrateMountDefinition,
   CaptureImage: CaptureImageDefinition,
-  CaptureImageAndSaveToDisk: CaptureImageAndSaveToDiskDefinition,
   ClearExpanse: ClearExpanseDefinition,
   DeactivateDetector: DeactivateDetectorDefinition,
-  DumpStatesToStdin: DumpStatesToStdinDefinition,
-  FailingCamera: FailingCameraDefinition,
   GalvoGetStatus: GalvoGetStatusDefinition,
   GalvoRasterScan: GalvoRasterScanDefinition,
   GalvoSetPosition: GalvoSetPositionDefinition,
   GalvoStop: GalvoStopDefinition,
   HomeObjective: HomeObjectiveDefinition,
   HomeStage: HomeStageDefinition,
-  KillBenedict: KillBenedictDefinition,
-  LedMatrixFill: LedMatrixFillDefinition,
-  LedMatrixOff: LedMatrixOffDefinition,
-  LongStuffRunning: LongStuffRunningDefinition,
+  MountHolder: MountHolderDefinition,
+  Move: MoveDefinition,
   MoveHome: MoveHomeDefinition,
-  MoveStage: MoveStageDefinition,
-  MoveToStagePosition: MoveToStagePositionDefinition,
-  NeverEndingFunction: NeverEndingFunctionDefinition,
+  MoveOne: MoveOneDefinition,
+  MoveTo: MoveToDefinition,
+  RegisterMount: RegisterMountDefinition,
   RunAutofocus: RunAutofocusDefinition,
   ScanRegion: ScanRegionDefinition,
-  SetIlluminationIntensity: SetIlluminationIntensityDefinition,
+  SetSampleOriginHere: SetSampleOriginHereDefinition,
+  SetWindow: SetWindowDefinition,
   StartLiveView: StartLiveViewDefinition,
-  StartLiveViewAndSaveToDisk: StartLiveViewAndSaveToDiskDefinition,
   StopLiveView: StopLiveViewDefinition,
   StopStage: StopStageDefinition,
-  SwitchFilter: SwitchFilterDefinition,
-  SwitchObjective: SwitchObjectiveDefinition,
-  ToggleFilter: ToggleFilterDefinition,
-  ToggleObjective: ToggleObjectiveDefinition,
-  TurnOffIlluminationChannel: TurnOffIlluminationChannelDefinition,
-  TurnOnIllumination: TurnOnIlluminationDefinition,
+  Swap: SwapDefinition,
+  Tune: TuneDefinition,
   Uc2ScanNodes: Uc2ScanNodesDefinition,
-  UpdateDetector: UpdateDetectorDefinition,
+  UpdateFirmware: UpdateFirmwareDefinition,
 } satisfies Record<string, ActionDefinition<unknown, unknown>>;
 
 export type GlobalActionDefinition = typeof globalActionDefinition;

@@ -2,90 +2,89 @@
 
 import logging
 import math
-from enum import Enum
 from typing import Annotated
-from rekuest_next import pausepoint, progress
-from rekuest_next.annotations import Description
 
-from newswitch import protocols
-from newswitch.protocols.core import Image
+from arkitekt import Description, Task
+
+from newswitch.instrument.space import SAMPLE
+from newswitch.managers import protocols
+from newswitch.managers.services.space import SpaceManager
+from newswitch.managers.services.values import Values
+from newswitch.models.acquisition import (
+    ScanOrder,
+)
+from newswitch.models.frames import Frame
+from newswitch.models.space import Position
+from newswitch.routines.common import acquire_step
 
 logger = logging.getLogger(__name__)
 
 
-class ScanOrder(str, Enum):
-    """Defines the order in which stage positions are visited during acquisition."""
-
-    SNAKE_ROW = "SNAKE_ROW"
-    SNAKE_COL = "SNAKE_COL"
-    RASTER_ROW = "RASTER_ROW"
-    RASTER_COL = "RASTER_COL"
-
-
 def scan_region(
-    light_path_manager: protocols.LightPathManager,
-    acquisition_manager: protocols.AcquistionManager,
+    optics_manager: protocols.OpticsManager,
+    acquisition_manager: protocols.AcquisitionManager,
     metadata_manager: protocols.MetadataManager,
     detector_manager: protocols.DetectorManager,
-    stage_manager: protocols.StageManager,
+    values: Values,
+    space: SpaceManager,
+    task: Task,
     scan_order: ScanOrder,
     start_x: float,
     start_y: float,
     end_x: float,
     end_y: float,
     overlap: float = 0.1,
-    detector_slot: Annotated[
-        int,
+    system: Annotated[
+        str, Description("What the corners are in: the sample, the stage, an image taken.")
+    ] = SAMPLE,
+    detector_name: Annotated[
+        str,
         Description(
             "The detector to calculate the FOV for (all other detectors will follow). If None, use the first active detector."
         ),
     ]
     | None = None,
-) -> list[Image]:
-    """Simulate the acquisition of a multidimensional dataset based on the provided configuration.
+) -> list[Frame]:
+    """Scan a rectangular region tile by tile.
 
-    Args:
-        config (MultidimensionalAcquisition): Configuration for the acquisition.
+    The region from (start_x, start_y) to (end_x, end_y) (micrometres of `system`) is covered
+    with fields of view of the detector (`detector_name`, else the first active one),
+    overlapping by `overlap`, visited in `scan_order`; every active detector acquires a
+    frame at each tile.
 
     Returns:
-        list[AcquiredImage]: List of acquired images with metadata.
+        The frames, in the order acquired.
     """
 
     logger.info(
-        "Scanning region from (%s, %s) to (%s, %s) in %s order.",
-        start_x,
-        start_y,
-        end_x,
-        end_y,
-        scan_order,
+        "Scanning (%s, %s)..(%s, %s) in %s order", start_x, start_y, end_x, end_y, scan_order
     )
 
     # 1. Calculate FOV for the current objective and detector configuration
-    if detector_slot is not None:
-        current_detector = detector_manager.state.get_detector_for_slot(detector_slot)
+    if detector_name is not None:
+        current_detector = detector_manager.state.get(detector_name)
     else:
-        active_detectors = detector_manager.state.get_active_detectors()
+        active_detectors = [
+            d
+            for d in detector_manager.state.get_active_detectors()
+            if d.delivers_images() and space.sees(d.name)
+        ]
         if not active_detectors:
-            raise ValueError("No active detectors found.")
+            raise ValueError("No active detector that takes images, and gets light.")
+        seen = sorted({space.sample_of(d.name) for d in active_detectors})
+        if len(seen) > 1:
+            raise ValueError(
+                f"Cameras of the samples {seen} are on: name the detector whose sample to scan"
+            )
         current_detector = active_detectors[0]
 
-    current_light_path = light_path_manager.get_light_path_for_detector(
-        detector_slot=current_detector.slot
-    )
+    current_light_path = optics_manager.get_light_path_for_detector(current_detector.name)
     metadata = metadata_manager.get_metadata_for_light_path(current_light_path)
 
-    fov_width = (
-        metadata.affine_matrix[0][0] * current_detector.width
-    )  # Placeholder: e.g., pixel_size_x * sensor_width
-    fov_height = (
-        metadata.affine_matrix[1][1] * current_detector.height
-    )  # Placeholder: e.g., pixel_size_y * sensor_height
-    # Placeholder: e.g., pixel_size_y * sensor_height
-    logger.info(
-        "Calculated FOV: %.2f x %.2f (um) based on current configuration.",
-        fov_width,
-        fov_height,
-    )
+    # The field of view of its light path (calibrated, else nominal): positive whatever the
+    # camera's orientation
+    fov_width, fov_height = abs(metadata.fov_width), abs(metadata.fov_height)
+    logger.info("Field of view: %.2f x %.2f um", fov_width, fov_height)
 
     # 2. Define Region Bounds, ensuring min/max are correctly assigned regardless of drag direction
     min_x, max_x = min(start_x, end_x), max(start_x, end_x)
@@ -134,36 +133,24 @@ def scan_region(
                 y = start_grid_y + actual_r * step_y
                 path_points.append((x, y))
 
-    logger.info(
-        "Calculated %d cols and %d rows (%d total points) based on FOV and overlap.",
-        cols,
-        rows,
-        len(path_points),
-    )
+    logger.info("%d cols x %d rows: %d tiles", cols, rows, len(path_points))
 
-    acquired_images: list[Image] = []
-
-    total_len = len(path_points)
-
-    # 5. Execute Moves and Acquisitions
+    # Only the cameras of the sample scanned: another sample's stage did not move.
+    sample = space.sample_of(current_detector.name)
+    names = [
+        d.name
+        for d in detector_manager.state.get_active_detectors()
+        if d.delivers_images() and space.sees(d.name) and space.sample_of(d.name) == sample
+    ]
+    acquired_images: list[Frame] = []
+    total = len(path_points)
     for i, (tgt_x, tgt_y) in enumerate(path_points):
-        logger.debug(
-            "Moving to position %d/%d -> X: %.2f, Y: %.2f", i + 1, len(path_points), tgt_x, tgt_y
-        )
-        pausepoint()
-
-        progress(int((i / total_len) * 100), f"Moving to point {i + 1}/{total_len}")
-
-        # Move Stage
-        stage_manager.move(x=tgt_x, y=tgt_y, is_absolute=True)
-
-        images = acquisition_manager.acquire()
-
-        acquired_images.extend(images)
-
-        # Update progress
-        progress(
-            int(((i + 1) / len(path_points)) * 100), f"Acquired point {i + 1}/{len(path_points)}"
+        where = Position(system, {"x": tgt_x, "y": tgt_y})
+        values.set(space.targets(where, current_detector.name), task=task)
+        acquired_images.extend(
+            acquire_step(
+                acquisition_manager, task, i + 1, total, f"Acquired tile {i + 1}/{total}", names
+            )
         )
 
     return acquired_images

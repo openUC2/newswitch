@@ -56,7 +56,7 @@ That provider stack is responsible for:
 - switching between live updates and replay checkout
 - validating incoming snapshots against generated schemas
 
-The core orchestration is in [src/lib/rekuest/BundleProvider.tsx](src/lib/rekuest/BundleProvider.tsx).
+The core orchestration is in [src/lib/arkitekt/BundleProvider.tsx](src/lib/arkitekt/BundleProvider.tsx).
 
 ### Generated app definitions
 
@@ -69,7 +69,6 @@ Generated output includes app-specific:
 - state hooks and schemas
 - lock hooks and schemas
 - app registry definitions consumed by the runtime
-- `blok.json`, which stores a grouped raw description of apps, states, tasks, and locks
 
 The generated registry is consumed from [src/apps](src/apps).
 
@@ -79,17 +78,17 @@ Schema-driven generation is centralized in [plugins/generate-app.ts](plugins/gen
 
 The generator:
 
-1. fetches remote schema definitions for configured apps
+1. reads the committed schema export (`frontend/schemas/*.json`, written by the backend's
+   `just export-schemas` from a complete reference microscope)
 2. derives port and model information
 3. emits strongly typed frontend bindings
 4. writes the shared app registry
-5. writes `blok.json` for inspection and downstream tooling
 
 Important behavior:
 
 - model generation is consolidated in one place
 - state/task/lock generation shares the same schema translation approach
-- generated code is **preserved** when schema endpoints are unavailable, so a temporary backend outage does not wipe the frontend bindings
+- no backend is needed: a missing or unreadable export fails the build (`just export-schemas` writes it)
 
 This keeps the UI aligned with backend contracts while reducing manual maintenance.
 
@@ -99,7 +98,7 @@ This keeps the UI aligned with backend contracts while reducing manual maintenan
 - [src/pages](src/pages) – route-level pages for live and replay modes
 - [src/components/microscope](src/components/microscope) – microscope UI and workflows
 - [src/components/navigation](src/components/navigation) – app chrome and replay timeline UI
-- [src/lib/rekuest](src/lib/rekuest) – runtime integration and synchronization logic
+- [src/lib/arkitekt](src/lib/arkitekt) – runtime integration and synchronization logic
 - [src/store](src/store) – local shared stores
 - [src/apps](src/apps) – generated app bindings used by the runtime
 - [plugins/generate-app.ts](plugins/generate-app.ts) – schema-driven code generation

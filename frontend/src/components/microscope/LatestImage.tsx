@@ -1,5 +1,5 @@
 import { authFetch } from "@/lib/auth/authFetch";
-import { useIOState } from "@/apps/default/hooks/states";
+import { useIoState } from "@/apps/default/hooks/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,14 +10,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTransport } from "@/lib/rekuest/transport/transport-context";
+import { useTransport } from "@/lib/arkitekt/transport/transport-context";
 import { Download, ImageIcon, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 export function LatestImage() {
   const { t } = useTranslation();
-  const { data: ioState, loading: stateLoading } = useIOState({
+  const { data: ioState, loading: stateLoading } = useIoState({
     subscribe: true,
   });
   const { apiEndpoint } = useTransport();

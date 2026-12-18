@@ -1,10 +1,13 @@
 import { z } from 'zod';
-import { useAction, type ActionDefinition } from '@/lib/rekuest/task';
+import { useAction, type ActionDefinition } from '@/lib/arkitekt/task';
 
 // --- Shared Models ---
 
 // --- Schemas ---
-export const HomeObjectiveArgsSchema = z.object({});
+export const HomeObjectiveArgsSchema = z.object({
+  /** The variable: ``objective.slot``. */
+  name: z.string().describe('The variable: ``objective.slot``.'),
+});
 export const HomeObjectiveReturnSchema = z.object({});
 
 // --- Types ---
@@ -20,14 +23,14 @@ export const HomeObjectiveDefinition: ActionDefinition<
 > = {
   name: 'home_objective',
   appKey: 'default',
-  description: 'Home the objective changer.',
+  description: 'Home a changer, which leaves it at its first slot.',
   argsSchema: HomeObjectiveArgsSchema,
   returnSchema: HomeObjectiveReturnSchema,
-  lockKeys: ['objective'],
+  lockKeys: ['swap'],
 };
 
 /**
- * Home the objective changer.
+ * Home a changer, which leaves it at its first slot.
  */
 export const useHomeObjective = () => {
   return useAction(HomeObjectiveDefinition);

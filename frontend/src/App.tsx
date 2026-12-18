@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "./components/ui/sonner";
 import { AppNavigationChrome } from "./components/navigation/AppNavigationChrome";
-import { createScopedProvider } from "./lib/rekuest";
+import { createScopedProvider } from "./lib/arkitekt";
 import { AuthProvider } from "./lib/auth/AuthProvider";
 import { RequireAuth } from "./lib/auth/RequireAuth";
 import { RequireAdmin } from "./lib/auth/RequireAdmin";
@@ -12,10 +12,13 @@ import {
   IndexPage,
   LoginPage,
   ReplayPage,
+  SequencePage,
+  SpaceDebugPage,
   UsersPage,
 } from "./pages";
 import { appsDefinition } from "./apps";
 import { LocalStoreProvider } from "./store";
+import { BackendUiProvider } from "@/lib/blok/backendUi";
 
 // The backend API URL is either injected into the global scope by the
 // electron app or taken from environment variables, allowing for flexibility in different deployment scenarios.
@@ -44,9 +47,11 @@ function ScopedRoute({
 }) {
   return (
     <ScopedAppsProvider scope={scope}>
-      <LocalStoreProvider scope={scope}>
-        <AppNavigationChrome>{children}</AppNavigationChrome>
-      </LocalStoreProvider>
+      <BackendUiProvider>
+        <LocalStoreProvider scope={scope}>
+          <AppNavigationChrome>{children}</AppNavigationChrome>
+        </LocalStoreProvider>
+      </BackendUiProvider>
     </ScopedAppsProvider>
   );
 }
@@ -75,6 +80,26 @@ function App() {
             element={
               <ScopedRoute scope="replay">
                 <ReplayPage />
+              </ScopedRoute>
+            }
+          />
+
+          {/* A sequence editor: a timeline whose lanes are the instrument's own (a prototype). */}
+          <Route
+            path="/sequence"
+            element={
+              <ScopedRoute scope="sequence">
+                <SequencePage />
+              </ScopedRoute>
+            }
+          />
+
+          {/* A debug view of the coordinate graph the microscope runs on. */}
+          <Route
+            path="/debug/space"
+            element={
+              <ScopedRoute scope="debug">
+                <SpaceDebugPage />
               </ScopedRoute>
             }
           />

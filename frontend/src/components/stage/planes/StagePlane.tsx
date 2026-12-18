@@ -1,32 +1,51 @@
-import { useStageState } from "@/apps/default/hooks/states/StageState";
+import { useMount } from "@/lib/microscope/space";
+import { useStage, useStagePosition } from "@/lib/microscope/values";
 import { useModeStore } from "@/store/modeStore";
+import { useMemo } from "react";
+import { Matrix4 } from "three";
 
 /**
  * StagePlane
- * A purely visual representation of the stage's physical extent and position.
+ * A purely visual representation of the stage's physical extent and position, on the sample:
+ * where the stage is, through the mount (stage to sample).
  * Has no interactive event listeners.
  */
 export const StagePlane = () => {
-  const { data: stageState } = useStageState({ subscribe: true });
+  const stageState = useStagePosition();
+  const stage = useStage();
+  const mount = useMount();
   const interactionMode = useModeStore((s) => s.interactionMode);
+  const placed = useMemo(
+    () =>
+      mount
+        .clone()
+        .multiply(
+          new Matrix4().makeTranslation(
+            stageState.x,
+            stageState.y,
+            stageState.z,
+          ),
+        ),
+    [mount, stageState.x, stageState.y, stageState.z],
+  );
 
   if (!stageState) return null;
   if (interactionMode === "META") return null;
 
   const stageRangeX = Math.max(
     200,
-    (stageState?.max_x ?? 100) - (stageState?.min_x ?? -100),
+    (stage.x[0]?.maximum ?? 100) - (stage.x[0]?.minimum ?? -100),
   );
   const stageRangeY = Math.max(
     200,
-    (stageState?.max_y ?? 100) - (stageState?.min_y ?? -100),
+    (stage.y[0]?.maximum ?? 100) - (stage.y[0]?.minimum ?? -100),
   );
 
   const gridSize = Math.max(stageRangeX, stageRangeY);
   const divisions = 20;
 
   return (
-    <group position={[stageState.x, stageState.y, stageState.z]}>
+    <group matrix={placed} matrixAutoUpdate={false}>
       {/* 1. The Solid Base */}
       <mesh position={[0, 0, -1]}>
         <planeGeometry args={[stageRangeX, stageRangeY]} />

@@ -8,10 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, History, Loader2, PlaySquare, Radio } from "lucide-react";
+import { Activity, History, Loader2, PlaySquare } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { toast } from "sonner";
-import { buttonVariants, Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
@@ -19,14 +19,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { AccountMenu } from "./AccountMenu";
-import { useAppStateContext } from "@/lib/rekuest/app-state/app-state-context";
+import { BottomBarSlotContext } from "./bottomBar";
+import { useAppStateContext } from "@/lib/arkitekt/app-state/app-state-context";
 import {
   selectLatestPatches,
   useGlobalStateStore,
-} from "@/lib/rekuest/state/store";
-import { useStateContext } from "@/lib/rekuest/state";
-import { useTransport } from "@/lib/rekuest/transport";
-import type { AppKey } from "@/lib/rekuest/types";
+} from "@/lib/arkitekt/state/store";
+import { useStateContext } from "@/lib/arkitekt/state";
+import { useTransport } from "@/lib/arkitekt/transport";
+import type { AppKey } from "@/lib/arkitekt/types";
+import type { JournalBounds } from "@/lib/arkitekt/transport/types";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
@@ -35,13 +37,13 @@ const TIMELINE_CHANGE_LIMIT = 8;
 
 type OverlayMode = "live" | "timeline";
 
+/** The span of an app's current journal session. */
 type AppTimelineBoundary = {
   appKey: AppKey;
   sessionId: string;
   startMs: number;
   endMs: number;
-  startRevision: number;
-  endRevision: number;
+  endPos: number;
 };
 
 const navigationItems = [
@@ -161,43 +163,20 @@ const fromPercent = (percent: number, min: number, max: number) => {
   return min + ((max - min) * percent) / 100;
 };
 
-const toRevisionAtTime = (boundary: AppTimelineBoundary, targetMs: number) => {
-  const clampedMs = clamp(targetMs, boundary.startMs, boundary.endMs);
-
-  if (boundary.endMs <= boundary.startMs) {
-    return boundary.endRevision;
-  }
-
-  const progress =
-    (clampedMs - boundary.startMs) / (boundary.endMs - boundary.startMs);
-
-  return Math.round(
-    boundary.startRevision +
-      progress * (boundary.endRevision - boundary.startRevision),
-  );
-};
-
 async function fetchTimelineBoundaries(
   appKeys: AppKey[],
-  fetchActiveSessionBoundaries: (appKey: AppKey) => Promise<{
-    sessionId: string;
-    sessionStart: Date;
-    sessionEnd: Date;
-    startRevision: number;
-    endRevision: number;
-  }>,
+  fetchJournalBounds: (appKey: AppKey) => Promise<JournalBounds>,
 ): Promise<AppTimelineBoundary[]> {
   return Promise.all(
     appKeys.map(async (appKey) => {
-      const session = await fetchActiveSessionBoundaries(appKey);
+      const bounds = await fetchJournalBounds(appKey);
 
       return {
         appKey,
-        sessionId: session.sessionId,
-        startMs: session.sessionStart.getTime(),
-        endMs: session.sessionEnd.getTime(),
-        startRevision: session.startRevision,
-        endRevision: session.endRevision,
+        sessionId: bounds.sessionId,
+        startMs: bounds.start.getTime(),
+        endMs: bounds.end.getTime(),
+        endPos: bounds.endPos,
       } satisfies AppTimelineBoundary;
     }),
   );
@@ -208,9 +187,11 @@ function resetTimelineState(
   setBoundaries: (boundaries: AppTimelineBoundary[]) => void,
   setSelectedMs: (value: number | null) => void,
   setDebouncedSelectedMs: (value: number | null) => void,
-  lastCheckoutRevisionRef: MutableRefObject<Partial<Record<AppKey, number>>>,
+  lastCheckoutMsRef: MutableRefObject<number | null>,
+  setShownPositions: (positions: Partial<Record<AppKey, number>>) => void,
 ) {
-  lastCheckoutRevisionRef.current = {};
+  lastCheckoutMsRef.current = null;
+  setShownPositions({});
   setMode("live");
   setBoundaries([]);
   setSelectedMs(null);
@@ -259,7 +240,7 @@ function TimelineFloater() {
   const appStateContext = useAppStateContext();
   const transport = useTransport();
   const stateContext = useStateContext();
-  const { fetchActiveSessionBoundaries } = transport;
+  const { fetchJournalBounds } = transport;
 
   const appKeys = useMemo(
     () => Object.keys(transport.apps) as AppKey[],
@@ -275,14 +256,17 @@ function TimelineFloater() {
   const [isPreparingTimeline, setIsPreparingTimeline] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [isReturningToLive, setIsReturningToLive] = useState(false);
-  const lastCheckoutRevisionRef = useRef<Partial<Record<AppKey, number>>>({});
-  const checkoutRef = useRef(stateContext.checkout);
+  const lastCheckoutMsRef = useRef<number | null>(null);
+  const [shownPositions, setShownPositions] = useState<
+    Partial<Record<AppKey, number>>
+  >({});
+  const checkoutRef = useRef(stateContext.checkoutAt);
   const previousIsReplayRouteRef = useRef(false);
   const isReplayRoute = location.pathname === "/replay";
 
   useEffect(() => {
-    checkoutRef.current = stateContext.checkout;
-  }, [stateContext.checkout]);
+    checkoutRef.current = stateContext.checkoutAt;
+  }, [stateContext.checkoutAt]);
 
   const goLiveAll = useCallback(async () => {
     await Promise.all(
@@ -322,15 +306,15 @@ function TimelineFloater() {
   }, [selectedMs, timelineBounds]);
 
   const selectedRevisions = useMemo(() => {
-    if (mode !== "timeline" || selectedMs == null) {
+    if (mode !== "timeline") {
       return [] as Array<{ appKey: AppKey; revision: number }>;
     }
 
-    return boundaries.map((boundary) => ({
-      appKey: boundary.appKey,
-      revision: toRevisionAtTime(boundary, selectedMs),
-    }));
-  }, [boundaries, mode, selectedMs]);
+    return boundaries.flatMap((boundary) => {
+      const pos = shownPositions[boundary.appKey];
+      return pos == null ? [] : [{ appKey: boundary.appKey, revision: pos }];
+    });
+  }, [boundaries, mode, shownPositions]);
 
   useEffect(() => {
     if (appKeys.length === 0) {
@@ -364,7 +348,7 @@ function TimelineFloater() {
 
       const nextBoundaries = await fetchTimelineBoundaries(
         appKeys,
-        fetchActiveSessionBoundaries,
+        fetchJournalBounds,
       );
 
       if (nextBoundaries.length === 0) {
@@ -375,7 +359,8 @@ function TimelineFloater() {
         ...nextBoundaries.map((boundary) => boundary.endMs),
       );
 
-      lastCheckoutRevisionRef.current = {};
+      lastCheckoutMsRef.current = null;
+      setShownPositions({});
       setBoundaries(nextBoundaries);
       setSelectedMs(timelineEndMs);
       setDebouncedSelectedMs(timelineEndMs);
@@ -389,7 +374,7 @@ function TimelineFloater() {
     } finally {
       setIsPreparingTimeline(false);
     }
-  }, [appKeys, fetchActiveSessionBoundaries, goLiveAll, stopLiveAll, t]);
+  }, [appKeys, fetchJournalBounds, goLiveAll, stopLiveAll, t]);
 
   useEffect(() => {
     const wasReplayRoute = previousIsReplayRouteRef.current;
@@ -411,7 +396,8 @@ function TimelineFloater() {
         setBoundaries,
         setSelectedMs,
         setDebouncedSelectedMs,
-        lastCheckoutRevisionRef,
+        lastCheckoutMsRef,
+        setShownPositions,
       );
       await goLiveAll();
     } catch (error) {
@@ -438,26 +424,23 @@ function TimelineFloater() {
       setIsCheckingOut(true);
 
       try {
-        await Promise.all(
+        if (lastCheckoutMsRef.current === debouncedSelectedMs) {
+          return;
+        }
+        lastCheckoutMsRef.current = debouncedSelectedMs;
+
+        const positions = await Promise.all(
           boundaries.map(async (boundary) => {
-            const nextRevision = toRevisionAtTime(
-              boundary,
-              debouncedSelectedMs,
+            const at = new Date(
+              clamp(debouncedSelectedMs, boundary.startMs, boundary.endMs),
             );
-
-            if (
-              lastCheckoutRevisionRef.current[boundary.appKey] === nextRevision
-            ) {
-              return;
-            }
-
-            lastCheckoutRevisionRef.current[boundary.appKey] = nextRevision;
-
-            await checkoutRef.current(boundary.appKey, nextRevision, {
-              appKey: boundary.appKey,
-            });
+            const pos = await checkoutRef.current(boundary.appKey, at);
+            return [boundary.appKey, pos] as const;
           }),
         );
+        if (!cancelled) {
+          setShownPositions(Object.fromEntries(positions));
+        }
       } catch (error) {
         const message =
           error instanceof Error
@@ -496,149 +479,229 @@ function TimelineFloater() {
   );
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-4  z-50 flex justify-end">
-      <motion.div
-        layout
-        transition={{ type: "spring", stiffness: 220, damping: 26 }}
-        className={cn(
-          "pointer-events-auto overflow-hidden border border-border/60 bg-background/90 shadow-2xl backdrop-blur-xl dark flex-row-reverse flex items-center gap-4 p-3 rounded-full",
-          mode === "timeline" ? "w-full rounded-3xl" : "w-auto rounded-full",
-        )}
-      >
-        <div className="flex items-center gap-2 p-2 w-full">
-          <Button
-            size="icon"
-            variant={mode === "live" ? "default" : "outline"}
-            onClick={() => {
-              if (mode === "timeline") {
-                void returnToLive();
-              }
-            }}
-            disabled={mode === "live" || isReturningToLive}
-          >
-            <Radio className="mr-2 size-4" />
-          </Button>
+    <>
+      {/* The past is unmistakable: an amber frame around the whole screen. */}
+      <AnimatePresence>
+        {mode === "timeline" ? (
+          <motion.div
+            key="past-frame"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="pointer-events-none fixed inset-0 z-40 rounded-[inherit] ring-2 ring-inset ring-amber-400/50"
+          />
+        ) : null}
+      </AnimatePresence>
 
-          <Button
-            size="icon"
-            variant={mode === "timeline" ? "default" : "outline"}
-            onClick={() => {
-              if (mode !== "timeline") {
-                void loadTimeline();
-              }
-            }}
-            disabled={mode === "timeline" || isPreparingTimeline}
-          >
-            {isPreparingTimeline ? (
-              <Loader2 className="mr-2 size-4 animate-spin" />
-            ) : (
-              <History className="mr-2 size-4" />
-            )}
-          </Button>
-
-          <AnimatePresence initial={false}>
-            {mode === "timeline" && timelineBounds && selectedMs != null ? (
-              <motion.div
-                key="timeline-expanded"
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: "100%" }}
-                exit={{ opacity: 0, width: 0 }}
-                transition={{ type: "spring", stiffness: 220, damping: 28 }}
-                className="@container min-w-0 flex-1"
-              >
-                <div className="flex min-w-0 flex-col gap-3 px-3 py-2">
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-                    <div className="font-medium">
-                      {formatTimelineLabel(
-                        timelineBounds.startMs,
-                        i18n.resolvedLanguage,
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1 text-foreground">
-                      {isCheckingOut ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : null}
-                      <span>
-                        {formatTimelineLabel(selectedMs, i18n.resolvedLanguage)}
-                      </span>
-                    </div>
-                    <div className="font-medium">
-                      {formatTimelineLabel(
-                        timelineBounds.endMs,
-                        i18n.resolvedLanguage,
-                      )}
-                    </div>
+      {/* The timeline floats just above the bottom bar while replaying. */}
+      <div className="pointer-events-none fixed inset-x-4 bottom-16 z-50 flex justify-end">
+        <AnimatePresence initial={false}>
+          {mode === "timeline" && timelineBounds && selectedMs != null ? (
+            <motion.div
+              key="timeline-expanded"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className="dark pointer-events-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-amber-400/40 bg-background/90 shadow-2xl backdrop-blur-xl"
+            >
+              <div className="flex min-w-0 flex-col gap-2 px-4 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex items-center gap-1.5 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                      <History className="size-3" />
+                      {t("navigation.viewingPast")}
+                    </span>
+                    <span className="truncate text-sm font-medium tabular-nums text-foreground">
+                      {formatTimelineLabel(selectedMs, i18n.resolvedLanguage)}
+                    </span>
+                    {isCheckingOut ? (
+                      <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+                    ) : null}
                   </div>
-
-                  <div className="flex flex-wrap justify-center gap-2 text-[11px] text-muted-foreground">
+                  <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
                     {selectedRevisions.map(({ appKey, revision }) => (
-                      <div
+                      <span
                         key={`${appKey}:${revision}`}
-                        className="rounded-full border border-border/50 bg-muted/30 px-2.5 py-1"
+                        className="rounded-md border border-border/60 px-1.5 py-0.5 font-mono"
+                        title={appKey}
                       >
-                        <span className="font-semibold text-foreground">
-                          {appKey}
-                        </span>
-                        <span className="mx-1">{t("navigation.revision")}</span>
-                        <span className="font-mono text-foreground">
-                          {revision}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <Slider
-                    value={sliderValue}
-                    onValueChange={onSliderChange}
-                    min={0}
-                    max={100}
-                    step={0.1}
-                    className="w-full [&_[data-slot=slider-thumb]]:size-5 [&_[data-slot=slider-track]]:h-2"
-                    aria-label={t("navigation.timelinePosition")}
-                  />
-
-                  <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-                    {boundaries.map((boundary) => (
-                      <div
-                        key={`${boundary.appKey}:${boundary.sessionId}`}
-                        className="rounded-full border border-border/50 bg-muted/40 px-2.5 py-1"
-                      >
-                        <span className="font-semibold text-foreground">
-                          {boundary.appKey}
-                        </span>
-                        <span className="mx-1">•</span>
-                        <span>
-                          {formatTimelineLabel(
-                            boundary.startMs,
-                            i18n.resolvedLanguage,
-                          )}
-                        </span>
-                        <span className="mx-1">→</span>
-                        <span>
-                          {formatTimelineLabel(
-                            boundary.endMs,
-                            i18n.resolvedLanguage,
-                          )}
-                        </span>
-                      </div>
+                        {t("navigation.revision")} {revision}
+                      </span>
                     ))}
                   </div>
                 </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </div>
-      </motion.div>
+
+                <Slider
+                  value={sliderValue}
+                  onValueChange={onSliderChange}
+                  min={0}
+                  max={100}
+                  step={0.1}
+                  className="w-full [&_[data-slot=slider-range]]:bg-amber-400 [&_[data-slot=slider-thumb]]:size-4 [&_[data-slot=slider-thumb]]:border-amber-400 [&_[data-slot=slider-track]]:h-1.5"
+                  aria-label={t("navigation.timelinePosition")}
+                />
+
+                <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
+                  <span>
+                    {t("navigation.sessionStart")} ·{" "}
+                    {formatTimelineLabel(
+                      timelineBounds.startMs,
+                      i18n.resolvedLanguage,
+                    )}
+                  </span>
+                  <span>{t("navigation.pastPaused")}</span>
+                  <span>
+                    {formatTimelineLabel(
+                      timelineBounds.endMs,
+                      i18n.resolvedLanguage,
+                    )}
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+
+      <ModeSwitch
+        mode={mode}
+        busy={isPreparingTimeline || isReturningToLive}
+        onLive={() => {
+          if (mode === "timeline") void returnToLive();
+        }}
+        onReplay={() => {
+          if (mode !== "timeline") void loadTimeline();
+        }}
+      />
+    </>
+  );
+}
+
+/** Live or replay: a two-way switch whose highlight slides to the active side. */
+function ModeSwitch({
+  mode,
+  busy,
+  onLive,
+  onReplay,
+}: {
+  mode: OverlayMode;
+  busy: boolean;
+  onLive: () => void;
+  onReplay: () => void;
+}) {
+  const { t } = useTranslation();
+  const segments = [
+    {
+      key: "live" as const,
+      label: t("navigation.live"),
+      hint: t("navigation.liveHint"),
+      onClick: onLive,
+      icon: (
+        <span className="relative flex size-2">
+          {mode === "live" ? (
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          ) : null}
+          <span
+            className={cn(
+              "relative inline-flex size-2 rounded-full",
+              mode === "live" ? "bg-emerald-400" : "bg-muted-foreground/60",
+            )}
+          />
+        </span>
+      ),
+    },
+    {
+      key: "timeline" as const,
+      label: t("navigation.replay"),
+      hint: t("navigation.replayHint"),
+      onClick: onReplay,
+      icon:
+        busy && mode === "live" ? (
+          <Loader2 className="size-3.5 animate-spin" />
+        ) : (
+          <History className="size-3.5" />
+        ),
+    },
+  ];
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t("navigation.timelinePosition")}
+      className="relative flex shrink-0 items-center rounded-full bg-muted/50 p-0.5"
+    >
+      {segments.map((segment) => {
+        const active = mode === segment.key;
+        return (
+          <Tooltip key={segment.key}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={busy || active}
+                onClick={segment.onClick}
+                className={cn(
+                  "relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-default",
+                  active
+                    ? segment.key === "live"
+                      ? "text-emerald-50"
+                      : "text-amber-50"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="mode-switch-highlight"
+                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                    className={cn(
+                      "absolute inset-0 rounded-full",
+                      segment.key === "live"
+                        ? "bg-emerald-600/80"
+                        : "bg-amber-600/80",
+                    )}
+                  />
+                ) : null}
+                <span className="relative flex items-center gap-1.5">
+                  {segment.icon}
+                  {segment.label}
+                </span>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={8}>
+              {segment.hint}
+            </TooltipContent>
+          </Tooltip>
+        );
+      })}
     </div>
   );
 }
 
+/**
+ * The microscope pages: the page above, one bar at the bottom. The bar holds what the
+ * page puts in it (its views), the live/replay switch, the language and the account.
+ */
 export function AppNavigationChrome({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<ReactNode | null>(null);
+
   return (
-    <>
-      <TimelineFloater />
-      <AccountMenu />
-      {children}
-    </>
+    <BottomBarSlotContext.Provider value={setSlot}>
+      <div className="dark flex h-screen flex-col bg-background text-foreground">
+        <div className="relative min-h-0 flex-1">{children}</div>
+        <nav
+          aria-label="Bottom bar"
+          className="flex h-14 shrink-0 items-center gap-2 border-t border-border/60 bg-background/95 px-3 backdrop-blur"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+            {slot}
+          </div>
+          <TimelineFloater />
+          <div className="h-6 w-px bg-border/60" />
+          <AccountMenu placement="inline" />
+        </nav>
+      </div>
+    </BottomBarSlotContext.Provider>
   );
 }

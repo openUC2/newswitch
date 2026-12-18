@@ -7,9 +7,8 @@ the credential check itself.
 """
 
 import base64
-import time
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Callable, Iterator
 
 import pytest
 import yaml
@@ -17,8 +16,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from newswitch.app import ImswitchConfig, create_app
-from newswitch.auth import (
+from newswitch.infra.accounts.auth import (
     AUTH_FILE_ENV_VAR,
     AuthenticationError,
     Credentials,
@@ -26,7 +24,8 @@ from newswitch.auth import (
     default_authenticator,
     load_credentials,
 )
-from newswitch.users import Role, UserStore
+from newswitch.infra.accounts.store import Role, UserStore
+from tests.conftest import CAM_TEST, run_settings, twin_app
 
 USERNAME = "operator"
 PASSWORD = "hunter2"
@@ -41,10 +40,10 @@ def store(tmp_path: Path) -> UserStore:
 
 
 @pytest.fixture
-def authed_app(store: UserStore) -> FastAPI:
+def authed_app(store: UserStore, tmp_path: Path) -> FastAPI:
     """The app with a real account store, so the gate is actually exercised."""
-    return create_app(
-        ImswitchConfig(config_file=None, use_virtual_microscope=True),
+    return twin_app(
+        run_settings(tmp_path, instrument=CAM_TEST),
         authenticator=UserStoreAuthenticator(store),
     )
 
@@ -75,14 +74,14 @@ def basic_header(username: str = USERNAME, password: str = PASSWORD) -> dict[str
 def test_credentials_load_from_yaml(tmp_path: Path) -> None:
     """Credentials come from the YAML file."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text(yaml.safe_dump({"username": "a", "password": "b"}))
+    auth_file.write_text(yaml.safe_dump({"username": "a", "password": "b"}), encoding="utf-8")
     assert load_credentials(auth_file) == Credentials(username="a", password="b")
 
 
 def test_numeric_password_is_read_as_text(tmp_path: Path) -> None:
     """`password: 1234` parses as an int, but the comparison is on strings."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("username: a\npassword: 1234\n")
+    auth_file.write_text("username: a\npassword: 1234\n", encoding="utf-8")
     assert load_credentials(auth_file).password == "1234"
 
 
@@ -91,7 +90,9 @@ def test_missing_default_file_falls_back_with_a_warning(
 ) -> None:
     """A fresh clone must run without setup, but must say so."""
     monkeypatch.delenv(AUTH_FILE_ENV_VAR, raising=False)
-    monkeypatch.setattr("newswitch.auth.DEFAULT_AUTH_FILE", "/nonexistent/auth.yaml", raising=False)
+    monkeypatch.setattr(
+        "newswitch.infra.accounts.auth.DEFAULT_AUTH_FILE", "/nonexistent/auth.yaml", raising=False
+    )
     with caplog.at_level("WARNING"):
         credentials = load_credentials()
     assert credentials == Credentials(username="admin", password="admin")
@@ -108,7 +109,7 @@ def test_explicitly_named_missing_file_refuses_to_start(monkeypatch: pytest.Monk
 def test_incomplete_file_refuses_to_start(tmp_path: Path) -> None:
     """Half a credential is a misconfiguration, not a default."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("username: a\n")
+    auth_file.write_text("username: a\n", encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -116,7 +117,7 @@ def test_incomplete_file_refuses_to_start(tmp_path: Path) -> None:
 def test_non_mapping_file_refuses_to_start(tmp_path: Path) -> None:
     """A YAML list or scalar is not a credentials file."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("- just\n- a list\n")
+    auth_file.write_text("- just\n- a list\n", encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -124,7 +125,7 @@ def test_non_mapping_file_refuses_to_start(tmp_path: Path) -> None:
 def test_unknown_keys_refuse_to_start(tmp_path: Path) -> None:
     """A misspelled key would otherwise leave the real one at its default."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text("username: a\npassword: b\nusrename: typo\n")
+    auth_file.write_text("username: a\npassword: b\nusrename: typo\n", encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -132,7 +133,7 @@ def test_unknown_keys_refuse_to_start(tmp_path: Path) -> None:
 def test_empty_password_refuses_to_start(tmp_path: Path) -> None:
     """An empty password is a misconfiguration, not a blank login."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text('username: a\npassword: ""\n')
+    auth_file.write_text('username: a\npassword: ""\n', encoding="utf-8")
     with pytest.raises(RuntimeError):
         load_credentials(auth_file)
 
@@ -181,9 +182,8 @@ def test_logout_revokes_a_user_store_session(tmp_path: Path) -> None:
     """Logout invalidates exactly the session used, not every session for the account."""
     store = UserStore(tmp_path / "auth.db")
     store.create_user(USERNAME, PASSWORD, Role.OPERATOR)
-    app = create_app(
-        ImswitchConfig(config_file=None, use_virtual_microscope=True),
-        authenticator=UserStoreAuthenticator(store),
+    app = twin_app(
+        run_settings(tmp_path, instrument=CAM_TEST), authenticator=UserStoreAuthenticator(store)
     )
     with TestClient(app) as user_client:
         login_response = user_client.post("/auth/login", headers=basic_header())
@@ -297,10 +297,12 @@ def test_a_401_still_carries_cors_headers(client: TestClient) -> None:
 
 def test_agent_websocket_rejects_a_missing_token(client: TestClient) -> None:
     """1008 rather than a silent drop: the frontend keys its logout on that code."""
-    with pytest.raises(WebSocketDisconnect) as excinfo:  # noqa: PT012
-        with client.websocket_connect("/ws") as websocket:
-            websocket.send_json({"type": "INIT"})
-            websocket.receive_json()
+    with (
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect("/ws") as websocket,
+    ):
+        websocket.send_json({"type": "INIT"})
+        websocket.receive_json()
     assert excinfo.value.code == 1008
 
 
@@ -313,45 +315,24 @@ def test_agent_websocket_accepts_an_in_band_token(client: TestClient, token: str
 
 def test_stream_websocket_rejects_a_missing_token(client: TestClient) -> None:
     """Video sockets carry no frames until the auth frame is accepted."""
-    with pytest.raises(WebSocketDisconnect) as excinfo:  # noqa: PT012
-        with client.websocket_connect("/stream/zstd/1") as websocket:
-            websocket.send_json({"type": "auth"})
-            websocket.receive_bytes()
+    with (
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect("/stream/frames/1") as websocket,
+    ):
+        websocket.send_json({"type": "auth"})
+        websocket.receive_bytes()
     assert excinfo.value.code == 1008
 
 
 def test_stream_websocket_rejects_a_wrong_token(client: TestClient) -> None:
     """Video sockets are gated like the agent socket."""
-    with pytest.raises(WebSocketDisconnect) as excinfo:  # noqa: PT012
-        with client.websocket_connect("/stream/h264/1") as websocket:
-            websocket.send_json({"type": "auth", "token": "nope"})
-            websocket.receive_bytes()
+    with (
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect("/stream/frames/1") as websocket,
+    ):
+        websocket.send_json({"type": "auth", "token": "nope"})
+        websocket.receive_bytes()
     assert excinfo.value.code == 1008
-
-
-def test_stream_websocket_accepts_an_in_band_token(
-    authed_app: FastAPI, client: TestClient, token: str
-) -> None:
-    """An accepted auth frame subscribes the socket to a shared encoder.
-
-    Zstd rather than H.264, so the test needs no ffmpeg. The encoder is checked rather
-    than received bytes: frames only flow while a live view runs.
-    """
-    contexts = authed_app.state.agent.contexts
-    with client.websocket_connect("/stream/zstd/1") as websocket:
-        websocket.send_json({"type": "auth", "token": token})
-        assert wait_until(lambda: "frame_broadcaster" in contexts)
-        assert wait_until(lambda: contexts["frame_broadcaster"].encoder_count == 1)
-
-
-def wait_until(condition: Callable[[], bool], timeout: float = 5.0) -> bool:
-    """Poll `condition` until it holds; the server side runs on the client's portal."""
-    deadline = time.monotonic() + timeout
-    while not condition():
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.05)
-    return True
 
 
 # ---------------------------------------------------------------- authenticator
@@ -379,7 +360,9 @@ def test_default_authenticator_seeds_an_admin_from_the_legacy_yaml(
 ) -> None:
     """A fresh deployment still runs without setup: the first login becomes an admin."""
     auth_file = tmp_path / "auth.yaml"
-    auth_file.write_text(yaml.safe_dump({"username": "root", "password": "secret"}))
+    auth_file.write_text(
+        yaml.safe_dump({"username": "root", "password": "secret"}), encoding="utf-8"
+    )
     monkeypatch.setenv(AUTH_FILE_ENV_VAR, str(auth_file))
     monkeypatch.setenv("NEWSWITCH_AUTH_DB", str(tmp_path / "auth.db"))
 

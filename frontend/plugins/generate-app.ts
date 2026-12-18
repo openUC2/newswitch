@@ -6,11 +6,9 @@ import type { Plugin } from 'vite';
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SRC_DIR = path.resolve(__dirname, '../src');
 const DEFAULT_APPS_DIR = path.resolve(SRC_DIR, 'apps');
-const BLOK_PATH = path.resolve(ROOT_DIR, 'blok.json');
-const PACKAGE_JSON_PATH = path.resolve(ROOT_DIR, 'package.json');
 
 const DEFAULT_APP_KEY = 'default';
-const DEFAULT_REKUEST_IMPORT_PATH = '@/lib/rekuest';
+const DEFAULT_ARKITEKT_IMPORT_PATH = '@/lib/arkitekt';
 
 const SHARED_UTILS_CODE = `
 import { z } from 'zod';
@@ -75,10 +73,13 @@ type ExportEntry = {
   name: string;
 };
 
+/** A validator: a pure blok UtilCall over the port's `value` and its `dependencies`. */
 type ValidatorSchema = {
-  function: string;
-  dependencies: string;
-  errorMessage: string;
+  call: unknown;
+  dependencies?: string[] | null;
+  errorMessage?: string | null;
+  label?: string | null;
+  source?: string | null;
 };
 
 type ChoiceInput = {
@@ -100,10 +101,12 @@ type SchemaPort = {
   validators?: ValidatorSchema[];
 };
 
+/** An optimistic: set `path` (JSON pointer into the state) to `accessor` (into the args). */
 type Optimistic = {
   state: string;
-  path: string;
-  accessor: string;
+  path?: string | null;
+  pathCall?: unknown;
+  accessor?: string | null;
 };
 
 type HookImplementation = {
@@ -167,11 +170,11 @@ type LockModuleEntry = {
 };
 
 export interface GenerateAppPluginOptions {
-  key?: string;
-  name?: string;
-  hooksSchemaUrl?: string;
-  statesSchemaUrl?: string;
-  locksSchemaUrl?: string;
+  key: string;
+  /** The committed schema export (`just export-schemas`), relative to the frontend's root. */
+  hooksSchemaPath: string;
+  statesSchemaPath: string;
+  locksSchemaPath: string;
   hooksWhitelist?: string[];
   hooksBlacklist?: string[];
   statesWhitelist?: string[];
@@ -183,12 +186,10 @@ export interface GenerateAppPluginOptions {
 export interface GenerateAppsPluginOptions {
   apps: GenerateAppPluginOptions[];
   baseDir?: string;
-  rekuestImportPath?: string;
+  arkitektImportPath?: string;
 }
 
 interface NormalizedGenerateAppPluginOptions extends GenerateAppPluginOptions {
-  key: string;
-  name?: string;
   symbolPrefix?: string;
 }
 
@@ -196,7 +197,8 @@ const toCamel = (value: string) =>
   value.replace(/_([a-z])/g, (match) => match[1].toUpperCase());
 
 const toPascal = (value: string) => {
-  const camel = toCamel(value)
+  // A structure identifier is `@package/key`; its symbols are named after the key.
+  const camel = toCamel(value.slice(value.lastIndexOf('/') + 1))
     .replace(/(^\w|[-_\s](\w))/g, (_, first: string, next?: string) =>
       (next ?? first).toUpperCase(),
     )
@@ -228,50 +230,6 @@ const sortedEntries = <T>(record: Record<string, T>): [string, T][] =>
 
 // Object key order follows the backend's JSON wire order, which is not stable across
 // runs. Sort it away. Arrays are left alone - their order is semantic.
-const sortKeysDeep = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map(sortKeysDeep);
-  }
-
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    return Object.fromEntries(
-      Object.keys(record)
-        .sort(byCodepoint)
-        .map((key) => [key, sortKeysDeep(record[key])]),
-    );
-  }
-
-  return value;
-};
-
-// Rekuest derives these fields through Python sets, so their wire order changes with
-// Python's per-process hash seed. Their order has no meaning; normalize it before the
-// schema snapshot reaches blok.json so a fresh CI process cannot create false drift.
-const sortSetLikeSchemaArrays = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map(sortSetLikeSchemaArrays);
-  }
-
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, child]) => {
-        const normalized = sortSetLikeSchemaArrays(child);
-        if (
-          (key === 'locks' || key === 'manipulates') &&
-          Array.isArray(normalized) &&
-          normalized.every((entry) => typeof entry === 'string')
-        ) {
-          return [key, [...normalized].sort(byCodepoint)];
-        }
-        return [key, normalized];
-      }),
-    );
-  }
-
-  return value;
-};
-
 // Every write goes through here. Rewriting a byte-identical file would churn its mtime,
 // which re-triggers Vite's watcher and makes `git status` dirty after a no-op codegen.
 const writeIfChanged = (filePath: string, content: string) => {
@@ -342,10 +300,6 @@ const formatAndWrite = async (filePath: string, content: string) => {
   writeIfChanged(filePath, formatted);
 };
 
-const formatAndWriteJson = (filePath: string, value: unknown) => {
-  writeIfChanged(filePath, `${JSON.stringify(value, null, 2)}\n`);
-};
-
 const readJsonFile = (filePath: string) => {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<
@@ -357,46 +311,28 @@ const readJsonFile = (filePath: string) => {
   }
 };
 
-const fetchSchemaJson = async (schemaUrl?: string, label?: string) => {
-  if (!schemaUrl) {
-    return null;
-  }
-
-  try {
-    const response = await fetch(schemaUrl);
-
-    if (!response.ok) {
-      console.warn(
-        `⚠️ [GenApps] Failed to fetch ${label ?? 'schema'} from ${schemaUrl}: ${response.status}`,
-      );
-      return null;
-    }
-
-    return (await response.json()) as Record<string, unknown>;
-  } catch (error) {
-    console.warn(
-      `⚠️ [GenApps] Error fetching ${label ?? 'schema'} from ${schemaUrl}:`,
-      error,
+/** A committed schema export; one that is missing or unreadable fails the build. */
+const readSchemaJson = (schemaPath: string, label: string) => {
+  const resolved = path.resolve(ROOT_DIR, schemaPath);
+  const data = readJsonFile(resolved);
+  if (!data) {
+    throw new Error(
+      `[GenApps] No ${label} at ${resolved}: run \`just export-schemas\``,
     );
-    return null;
   }
+  return data;
 };
 
 const normalizeApps = (
   apps: GenerateAppPluginOptions[],
 ): NormalizedGenerateAppPluginOptions[] => {
   const normalizedApps = apps.map((app, index) => {
-    const explicitKey = normalizeOptionalString(app.key);
-    const legacyName = normalizeOptionalString(app.name);
-    const key = explicitKey ?? legacyName;
+    const key = normalizeOptionalString(app.key);
 
     if (!key) {
-      throw new Error(
-        `App at index ${index} must define a "key" or a legacy "name".`,
-      );
+      throw new Error(`App at index ${index} must define a "key".`);
     }
 
-    const normalizedName = explicitKey ? legacyName : undefined;
     const symbolPrefix =
       key === DEFAULT_APP_KEY
         ? undefined
@@ -405,13 +341,11 @@ const normalizeApps = (
     return {
       ...app,
       key,
-      name: normalizedName,
       symbolPrefix,
     };
   });
 
   const seenKeys = new Map<string, string>();
-  const seenNames = new Map<string, string>();
   const seenPrefixes = new Map<string, string>();
 
   for (const app of normalizedApps) {
@@ -421,15 +355,6 @@ const normalizeApps = (
       );
     }
     seenKeys.set(app.key, app.key);
-
-    if (app.name) {
-      if (seenNames.has(app.name)) {
-        throw new Error(
-          `Duplicate app name "${app.name}" found for app keys "${seenNames.get(app.name)}" and "${app.key}".`,
-        );
-      }
-      seenNames.set(app.name, app.key);
-    }
 
     if (app.symbolPrefix) {
       if (seenPrefixes.has(app.symbolPrefix)) {
@@ -477,28 +402,18 @@ const appendValidators = (baseSchemaCode: string, fields: SchemaPort[]) => {
 
       return field.validators
         ?.map((validator) => {
-          const dependencies = validator.dependencies
-            ? validator.dependencies
-                .split(',')
-                .map((entry) => entry.trim())
-                .filter(Boolean)
-            : [];
-
-          const contextProperties = [
-            `self: val['${fieldName}']`,
-            ...dependencies.map(
-              (dependency) => `${dependency}: val['${dependency}']`,
-            ),
-          ].join(', ');
+          const dependencies = (validator.dependencies ?? []).map(
+            (dependency) =>
+              `${JSON.stringify(dependency)}: val[${JSON.stringify(dependency)}]`,
+          );
 
           return `
         {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          type ValidatorFunc = (context: any) => boolean;
-          const validatorFn: ValidatorFunc = ${validator.function};
-          const context = { ${contextProperties} };
+          ${validator.source ? `// ${validator.source.replace(/\n/g, ' ')}` : ''}
+          const call = ${JSON.stringify(validator.call)} as UtilCall;
+          const scope = { value: val['${fieldName}'], dependencies: { ${dependencies.join(', ')} } };
 
-          if (!validatorFn(context)) {
+          if (!validatorAccepts(call, scope)) {
             ctx.addIssue({
               code: 'custom',
               message: ${JSON.stringify(validator.errorMessage || 'Validation failed')},
@@ -771,16 +686,29 @@ export type ${modelTypeName}Output = z.infer<typeof ${modelName}>;${
   return base;
 }
 
-const generateOptimisticState = (optimistic: Optimistic) => {
-  const optimisticName = `Optimistic${toCamel(optimistic.state)}`;
+/** The import of the call evaluator, for generated code whose schemas run validators. */
+const callsImport = (code: string[], siblingImportPath: string) =>
+  code.some((part) => part.includes('validatorAccepts('))
+    ? `import { validatorAccepts, type UtilCall } from '${siblingImportPath.replace(/\/[^/]+$/, '/calls')}';`
+    : '';
+
+const generateOptimisticState = (state: string, optimistics: Optimistic[]) => {
+  const optimisticName = `Optimistic${toCamel(state)}`;
+  const entries = optimistics.map((optimistic) =>
+    JSON.stringify({
+      path: optimistic.path ?? null,
+      pathCall: optimistic.pathCall ?? null,
+      accessor: optimistic.accessor ?? null,
+    }),
+  );
 
   return `
+/** Optimistic writes into ${state}: each sets \`path\` (a JSON pointer into the state) to the
+ * args at \`accessor\` (a JSON pointer; null: the whole args). */
 export const ${optimisticName} = {
-  key: '${optimistic.state}',
-  selector: (state: never) => ${optimistic.path.split('.').reduce((accumulator, part) => (part ? `${accumulator}.${part}` : accumulator), 'state')},
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  accessor: (state: any, args: any) => ${optimistic.accessor},
-};`;
+  key: '${state}',
+  writes: [${entries.join(', ')}],
+} as const;`;
 };
 
 const generateActionContent = (
@@ -829,14 +757,24 @@ export type ${baseName}Return = ${returnTypeName};`
 export const ${baseName}Definition = ${definitionName};`
     : '';
 
-  const optimisticExports = (implementation.optimistics ?? []).map(
-    (optimistic) => {
-      const optimisticName = `Optimistic${toCamel(optimistic.state)}`;
+  const optimisticsByState = new Map<string, Optimistic[]>();
+  for (const optimistic of implementation.optimistics ?? []) {
+    optimisticsByState.set(optimistic.state, [
+      ...(optimisticsByState.get(optimistic.state) ?? []),
+      optimistic,
+    ]);
+  }
+  const optimisticExports = Array.from(optimisticsByState.entries()).map(
+    ([state, optimistics]) => {
+      const optimisticName = `Optimistic${toCamel(state)}`;
       const generatedOptimisticName = withSymbolPrefix(
         optimisticName,
         symbolPrefix,
       );
-      const optimisticExport = generateOptimisticState(optimistic).replace(
+      const optimisticExport = generateOptimisticState(
+        state,
+        optimistics,
+      ).replace(
         `export const ${optimisticName}`,
         `export const ${generatedOptimisticName}`,
       );
@@ -853,6 +791,7 @@ export const ${baseName}Definition = ${definitionName};`
 import { z } from 'zod';
 import { useAction, type ActionDefinition } from '${importPathToUseAction}';
 ${includesUnion ? "import { createIndexedUnion } from './utils';" : ''}
+${callsImport([subSchemasCode, argsSchemaCode, returnsSchemaCode], importPathToUseAction)}
 
 // --- Shared Models ---
 ${subSchemasCode}
@@ -897,6 +836,16 @@ ${optimisticExports.join('\n')}
 `;
 };
 
+/**
+ * What a state's symbols are named after: its key, as a type, ending in `State`. A backend names
+ * its states short (`detector`, `move`); `DetectorState`, `useDetectorState` keep them apart from
+ * the models they hold (`Detector`) and from the action hooks (`useMove`).
+ */
+const toStateSymbol = (key: string) => {
+  const name = toPascal(key);
+  return name.endsWith('State') ? name : `${name}State`;
+};
+
 const generateStateContent = (
   key: string,
   stateDefinition: StateSchemaImplementation,
@@ -908,7 +857,7 @@ const generateStateContent = (
     subSchemas: new Map<string, string>(),
     symbolPrefix,
   };
-  const baseName = toPascal(key);
+  const baseName = toStateSymbol(key);
   const generatedName = withSymbolPrefix(baseName, symbolPrefix);
   const hookName = `use${baseName}`;
   const qualifiedHookName = symbolPrefix ? `use${generatedName}` : hookName;
@@ -937,6 +886,7 @@ export const ${baseName}Definition = ${definitionName};`
 import { z } from 'zod';
 import { buildUseState, type StateDefinition } from '${importPathToSync}';
 ${includesUnion ? "import { createIndexedUnion } from './utils';" : ''}
+${callsImport([subSchemasCode, fields], importPathToSync)}
 
 // --- Sub-Schemas ---
 ${subSchemasCode}
@@ -1141,7 +1091,7 @@ const generateStatesDirectory = async (options: {
       continue;
     }
 
-    const stateName = toPascal(key);
+    const stateName = toStateSymbol(key);
     const definitionName = `${withSymbolPrefix(stateName, symbolPrefix)}Definition`;
     const code = generateStateContent(
       key,
@@ -1193,7 +1143,7 @@ export type GlobalStateShape = {
   [K in GlobalStateKey]: InferStateDefinition<GlobalStateDefinition[K]>;
 };
 
-export const globalStateKeys = Object.values(globalStateDefinition).map((definition) => definition.key) as GlobalStateKey[];
+export const globalStateKeys = Object.values(globalStateDefinition).map((definition) => definition.key);
 export const globalStateDefintiion = globalStateDefinition;
 `;
 
@@ -1293,7 +1243,7 @@ const buildTaskHookContent = (
   appKey: string,
   symbolPrefix: string | undefined,
   hookName: 'Cancel' | 'Pause' | 'Resume' | 'Step',
-  rekuestImportPath: string,
+  arkitektImportPath: string,
 ) => {
   const qualifiedHookName = `use${symbolPrefix ?? ''}${hookName}Task`;
   const baseHookName = `use${hookName}AppTask`;
@@ -1303,7 +1253,7 @@ const buildTaskHookContent = (
     : '';
 
   return `
-import { ${baseHookName} } from '${rekuestImportPath}/task';
+import { ${baseHookName} } from '${arkitektImportPath}/task';
 
 export const ${qualifiedHookName} = () => ${baseHookName}('${appKey}');${aliasExport}`;
 };
@@ -1311,7 +1261,7 @@ export const ${qualifiedHookName} = () => ${baseHookName}('${appKey}');${aliasEx
 const buildTaskStoreHookContent = (
   appKey: string,
   symbolPrefix: string | undefined,
-  rekuestImportPath: string,
+  arkitektImportPath: string,
 ) => {
   const qualifiedHookName = `use${symbolPrefix ?? ''}TaskStore`;
 
@@ -1320,7 +1270,7 @@ const buildTaskStoreHookContent = (
     : '';
 
   return `
-import { useTaskStore as useBaseTaskStore, type TaskStore } from '${rekuestImportPath}/task';
+import { useTaskStore as useBaseTaskStore, type TaskStore } from '${arkitektImportPath}/task';
 
 export const ${qualifiedHookName} = <TSelected>(
   selector: (state: TaskStore) => TSelected,
@@ -1330,7 +1280,7 @@ export const ${qualifiedHookName} = <TSelected>(
 const buildStateStoreHookContent = (
   appKey: string,
   symbolPrefix: string | undefined,
-  rekuestImportPath: string,
+  arkitektImportPath: string,
 ) => {
   const qualifiedHookName = `use${symbolPrefix ?? ''}StateStore`;
 
@@ -1339,7 +1289,7 @@ const buildStateStoreHookContent = (
     : '';
 
   return `
-import { useGlobalStateStore as useBaseStateStore, type GlobalStateStore } from '${rekuestImportPath}/state';
+import { useGlobalStateStore as useBaseStateStore, type GlobalStateStore } from '${arkitektImportPath}/state';
 
 export const ${qualifiedHookName} = <TSelected>(
   selector: (state: GlobalStateStore) => TSelected,
@@ -1349,7 +1299,7 @@ export const ${qualifiedHookName} = <TSelected>(
 const buildLockStoreHookContent = (
   appKey: string,
   symbolPrefix: string | undefined,
-  rekuestImportPath: string,
+  arkitektImportPath: string,
 ) => {
   const qualifiedHookName = `use${symbolPrefix ?? ''}LockStore`;
 
@@ -1358,7 +1308,7 @@ const buildLockStoreHookContent = (
     : '';
 
   return `
-import { useLockStore as useBaseLockStore, type LockStore } from '${rekuestImportPath}/locks';
+import { useLockStore as useBaseLockStore, type LockStore } from '${arkitektImportPath}/locks';
 
 export const ${qualifiedHookName} = <TSelected>(
   selector: (state: LockStore) => TSelected,
@@ -1389,11 +1339,11 @@ export default function generateAppsPlugin(
   const appsDir = options.baseDir
     ? path.resolve(options.baseDir)
     : DEFAULT_APPS_DIR;
-  const rekuestImportPath =
-    options.rekuestImportPath ?? DEFAULT_REKUEST_IMPORT_PATH;
+  const arkitektImportPath =
+    options.arkitektImportPath ?? DEFAULT_ARKITEKT_IMPORT_PATH;
 
   // buildStart fires on `vite build` AND on every dev-server (re)start. Without this the
-  // whole pipeline - three fetches plus a full rewrite - re-runs on each restart.
+  // whole pipeline - three reads plus a full rewrite - re-runs on each restart.
   let generation: Promise<void> | null = null;
 
   return {
@@ -1407,15 +1357,6 @@ export default function generateAppsPlugin(
   async function generate() {
     ensureDir(appsDir);
 
-    const packageData = readJsonFile(PACKAGE_JSON_PATH) ?? {};
-    const scripts =
-      (packageData.scripts as Record<string, string> | undefined) ?? {};
-    const previousBlok = readJsonFile(BLOK_PATH) ?? {};
-    const previousApps =
-      (previousBlok.apps as
-        | Record<string, Record<string, unknown>>
-        | undefined) ?? {};
-    const blokApps: Record<string, Record<string, unknown>> = {};
     const availableApps: NormalizedGenerateAppPluginOptions[] = [];
 
     for (const app of normalizedApps) {
@@ -1428,51 +1369,25 @@ export default function generateAppsPlugin(
       ensureDir(appRootDir);
       ensureDir(appHooksDir);
 
-      const [hooksSchemaJson, statesSchemaJson, locksSchemaJson] =
-        await Promise.all([
-          fetchSchemaJson(app.hooksSchemaUrl, `${app.key} task schema`),
-          fetchSchemaJson(app.statesSchemaUrl, `${app.key} state schema`),
-          fetchSchemaJson(app.locksSchemaUrl, `${app.key} lock schema`),
-        ]);
-
-      const previousAppEntry = previousApps[app.key] ?? {};
-      const previousAppSchemas = (previousAppEntry.schemas ?? {}) as Record<
-        string,
-        string | null
-      >;
-
-      blokApps[app.key] = {
-        key: app.key,
-        name: app.name ?? app.key,
-        tasks:
-          (hooksSchemaJson?.implementations as
-            | Record<string, unknown>
-            | undefined) ??
-          (previousAppEntry.tasks as Record<string, unknown> | undefined) ??
-          {},
-        states:
-          (statesSchemaJson?.states as Record<string, unknown> | undefined) ??
-          (previousAppEntry.states as Record<string, unknown> | undefined) ??
-          {},
-        locks:
-          (locksSchemaJson?.locks as Record<string, unknown> | undefined) ??
-          (previousAppEntry.locks as Record<string, unknown> | undefined) ??
-          {},
-        // Fall back to the recorded URLs: these come from env (VITE_SCHEMA_*), so a build
-        // with those vars unset would otherwise overwrite good values with null.
-        schemas: {
-          tasks: app.hooksSchemaUrl ?? previousAppSchemas.tasks ?? null,
-          states: app.statesSchemaUrl ?? previousAppSchemas.states ?? null,
-          locks: app.locksSchemaUrl ?? previousAppSchemas.locks ?? null,
-        },
-      };
+      const hooksSchemaJson = readSchemaJson(
+        app.hooksSchemaPath,
+        `${app.key} task schema`,
+      );
+      const statesSchemaJson = readSchemaJson(
+        app.statesSchemaPath,
+        `${app.key} state schema`,
+      );
+      const locksSchemaJson = readSchemaJson(
+        app.locksSchemaPath,
+        `${app.key} lock schema`,
+      );
 
       if (isHooksSchema(hooksSchemaJson)) {
         await generateActionsDirectory({
           schema: hooksSchemaJson,
           outputDir: appActionsDir,
-          importPathToUseAction: `${rekuestImportPath}/task`,
-          indexImportPathToUseAction: `${rekuestImportPath}/task`,
+          importPathToUseAction: `${arkitektImportPath}/task`,
+          indexImportPathToUseAction: `${arkitektImportPath}/task`,
           appKey: app.key,
           symbolPrefix: app.symbolPrefix,
           whitelist: app.hooksWhitelist,
@@ -1484,7 +1399,7 @@ export default function generateAppsPlugin(
         await generateStatesDirectory({
           schema: statesSchemaJson,
           outputDir: appStatesDir,
-          importPathToSync: `${rekuestImportPath}/state`,
+          importPathToSync: `${arkitektImportPath}/state`,
           appKey: app.key,
           symbolPrefix: app.symbolPrefix,
           whitelist: app.statesWhitelist,
@@ -1496,7 +1411,7 @@ export default function generateAppsPlugin(
         await generateLocksDirectory({
           schema: locksSchemaJson,
           outputDir: appLocksDir,
-          importPathToSync: `${rekuestImportPath}/locks`,
+          importPathToSync: `${arkitektImportPath}/locks`,
           appKey: app.key,
           symbolPrefix: app.symbolPrefix,
           whitelist: app.locksWhitelist,
@@ -1510,7 +1425,7 @@ export default function generateAppsPlugin(
           app.key,
           app.symbolPrefix,
           'Cancel',
-          rekuestImportPath,
+          arkitektImportPath,
         ),
       );
 
@@ -1520,7 +1435,7 @@ export default function generateAppsPlugin(
           app.key,
           app.symbolPrefix,
           'Pause',
-          rekuestImportPath,
+          arkitektImportPath,
         ),
       );
 
@@ -1530,7 +1445,7 @@ export default function generateAppsPlugin(
           app.key,
           app.symbolPrefix,
           'Resume',
-          rekuestImportPath,
+          arkitektImportPath,
         ),
       );
 
@@ -1540,13 +1455,17 @@ export default function generateAppsPlugin(
           app.key,
           app.symbolPrefix,
           'Step',
-          rekuestImportPath,
+          arkitektImportPath,
         ),
       );
 
       await formatAndWrite(
         path.resolve(appHooksDir, 'useTaskStore.ts'),
-        buildTaskStoreHookContent(app.key, app.symbolPrefix, rekuestImportPath),
+        buildTaskStoreHookContent(
+          app.key,
+          app.symbolPrefix,
+          arkitektImportPath,
+        ),
       );
 
       await formatAndWrite(
@@ -1554,13 +1473,17 @@ export default function generateAppsPlugin(
         buildStateStoreHookContent(
           app.key,
           app.symbolPrefix,
-          rekuestImportPath,
+          arkitektImportPath,
         ),
       );
 
       await formatAndWrite(
         path.resolve(appHooksDir, 'useLockStore.ts'),
-        buildLockStoreHookContent(app.key, app.symbolPrefix, rekuestImportPath),
+        buildLockStoreHookContent(
+          app.key,
+          app.symbolPrefix,
+          arkitektImportPath,
+        ),
       );
 
       const hasAppDefinitionFiles = [
@@ -1638,40 +1561,5 @@ export type AppKey = keyof AppsDefinition;
 export type AppDefinition = AppsDefinition[AppKey];
 `,
     );
-
-    // Everything except generatedAt. Key order comes from the backend's JSON and is not
-    // stable, so deep-sort it before comparing or writing.
-    const blokPayload = sortKeysDeep(
-      sortSetLikeSchemaArrays({
-        app: {
-          name: (packageData.name as string | undefined) ?? 'unknown',
-          version: (packageData.version as string | undefined) ?? '0.0.0',
-          description: (packageData.description as string | undefined) ?? '',
-          startPage:
-            (packageData.homepage as string | undefined) ?? '/index.html',
-          type: (packageData.type as string | undefined) ?? 'unknown',
-          scripts: {
-            dev: scripts.dev ?? '',
-            build: scripts.build ?? '',
-            preview: scripts.preview ?? '',
-          },
-        },
-        apps: blokApps,
-      }),
-    ) as Record<string, unknown>;
-
-    // Only stamp a new generatedAt when the content actually changed. Otherwise every
-    // dev-server start would dirty blok.json (780KB) for no reason.
-    const { generatedAt: previousGeneratedAt, ...previousPayload } =
-      previousBlok;
-    const unchanged =
-      typeof previousGeneratedAt === 'string' &&
-      JSON.stringify(sortKeysDeep(previousPayload)) ===
-        JSON.stringify(blokPayload);
-
-    formatAndWriteJson(BLOK_PATH, {
-      generatedAt: unchanged ? previousGeneratedAt : new Date().toISOString(),
-      ...blokPayload,
-    });
   }
 }
