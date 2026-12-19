@@ -4,17 +4,20 @@ The bundle must be reachable before anyone logs in, while the API next to it sta
 and reloading the page on a route of the React router must still get the app.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from optismall.twin.parts import twin_parts
 from starlette.websockets import WebSocketDisconnect
 
-from newswitch.app import ImswitchConfig, create_app
-from newswitch.auth import UserStoreAuthenticator
-from newswitch.routes.http.frontend import FRONTEND_DIR_ENV_VAR
-from newswitch.users import UserStore
+from main_fastapi import create_app
+from newswitch.infra.accounts.auth import UserStoreAuthenticator
+from newswitch.infra.accounts.store import UserStore
+from newswitch.infra.http.frontend import FRONTEND_DIR_ENV_VAR
+from newswitch.instrument import spec
+from tests.conftest import CAM_TEST, run_settings
 
 INDEX = "<!doctype html><title>newswitch</title>"
 ASSET = "console.log('newswitch');"
@@ -32,9 +35,11 @@ def dist_dir(tmp_path: Path) -> Path:
 
 def gated_app_client(tmp_path: Path, frontend_dir: Path | None) -> TestClient:
     """A client of the app with a real (empty) account store, so the gate is exercised."""
+    settings = run_settings(tmp_path, instrument=CAM_TEST)
     app = create_app(
-        ImswitchConfig(config_file=None, use_virtual_microscope=True),
+        settings,
         authenticator=UserStoreAuthenticator(UserStore(tmp_path / "auth.db")),
+        parts=twin_parts(spec.load(settings.instrument), "everything"),
         frontend_dir=frontend_dir,
     )
     return TestClient(app)
@@ -102,7 +107,7 @@ def test_api_below_the_frontend_path_stays_gated(client: TestClient) -> None:
 
 def test_websockets_answer_below_the_frontend_path(client: TestClient) -> None:
     """The live streams too: without a token they accept, then close as unauthorized."""
-    with client.websocket_connect("/newswitch/api/stream/h264/1") as socket:
+    with client.websocket_connect("/newswitch/api/stream/frames/1") as socket:
         socket.send_json({})
         with pytest.raises(WebSocketDisconnect) as closed:
             socket.receive_bytes()
@@ -128,7 +133,4 @@ def test_folder_from_the_environment(
 def test_a_folder_without_index_fails_at_startup(tmp_path: Path) -> None:
     """A wrong path in a deployment fails loudly instead of serving an empty page."""
     with pytest.raises(FileNotFoundError, match="index.html"):
-        create_app(
-            ImswitchConfig(config_file=None, use_virtual_microscope=True),
-            frontend_dir=tmp_path / "nowhere",
-        )
+        gated_app_client(tmp_path, tmp_path / "nowhere")

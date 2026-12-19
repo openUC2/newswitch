@@ -1,0 +1,175 @@
+# What the optics of complete-microscope do, as optismall traced them: newswitch answers from this, and traces
+# nothing. Generated, comments included, and never edited: run `just predict complete-microscope` at the
+# repository's root after changing microscope.yml, and commit both.
+#
+# This is the design, not this copy of it: where calibrate_light_path has measured a detector's
+# pixels, newswitch uses what it measured instead of pixel_to_stage.
+spec: newswitch/predictions/v1
+design: 94047fb8b99013721163aa50d11d37e00dda1d66a8c542029d21f069e0612dce  # of microscope.yml as it was traced: newswitch refuses this file for another
+generator: optismall 0.1.0
+detectors:  # each with every light path that ends on it
+  camera:
+    matrix_depends_on: [camera.binning, objective.slot]  # a calibration of its pixels holds for one setting of these
+    changes:  # what changing each variable changes in its image
+      # position: where it looks
+      # scale: how large a pixel is on the sample, or how the image is turned
+      # blur: how sharp it is
+      # colour: the mean wavelength arriving
+      # light: how much light arrives
+      # pixels: how many pixels the image has
+      # sample: which sample it sees, or whether it sees any
+      stage:  # while it looks at the sample on stage
+        laser_488.power: [light]
+        stage.x: [position]
+        stage.y: [position]
+        stage.z: [blur]
+        objective.slot: [light, scale]
+        filter_wheel.slot: [colour, light]
+        camera.exposure: [light]
+        camera.gain: [light]
+        camera.binning: [blur, pixels]
+    configurations:  # one per light and setting of the slots, traced at its band_nm
+      # laser_488 -> dichroic -> objective -> stage -> objective -> dichroic -> filter_wheel -> tube -> camera (with objective.slot 1: f20 NA 0.25, filter_wheel.slot 1: Open)
+      # 10x, 0.65 um per pixel, 332.8 x 332.8 um in view, sharp over 8.48 um; the image is turned by 180° against the stage
+      - channel: GFP · 488/>500
+        light: laser_488
+        description: laser_488 488 nm · epi · >500 nm · camera · stage
+        # what every swap is set to
+        slots: {objective.slot: 1, filter_wheel.slot: 1}
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: emitted  # a dye emits it
+        dyes: [GFP]
+        band_nm: 530.2172329  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.65, 0.0, 166.075]
+          y: [0.0, -0.65, 166.075]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 8.483475727, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: a dye that emits all it takes up
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 24909514010.0}}
+      # led_625 -> stage -> objective -> dichroic -> filter_wheel -> tube -> camera (with objective.slot 1: f20 NA 0.25, filter_wheel.slot 1: Open)
+      # 10x, 0.65 um per pixel, 332.8 x 332.8 um in view, sharp over 10 um; the image is turned by 180° against the stage
+      - channel: Brightfield 625
+        light: led_625
+        description: led_625 625 nm · transmitted · >500 nm · camera · stage
+        # what every swap is set to
+        slots: {objective.slot: 1, filter_wheel.slot: 1}
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: direct  # the light itself, through the sample or sent back by it
+        dyes: []
+        band_nm: 625.0  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.65, 0.0, 166.075]
+          y: [0.0, -0.65, 166.075]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 10.0, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: one that takes nothing of the light
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 2202425998000.0}}
+      # laser_488 -> dichroic -> objective -> stage -> objective -> dichroic -> filter_wheel -> tube -> camera (with objective.slot 1: f20 NA 0.25, filter_wheel.slot 2: BP 525/50)
+      # 10x, 0.65 um per pixel, 332.8 x 332.8 um in view, sharp over 8.42 um; the image is turned by 180° against the stage
+      - channel: GFP · 488/525
+        light: laser_488
+        description: laser_488 488 nm · epi · 500–550 nm · camera · stage
+        # what every swap is set to
+        slots: {objective.slot: 1, filter_wheel.slot: 2}
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: emitted  # a dye emits it
+        dyes: [GFP]
+        band_nm: 526.0362509  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.65, 0.0, 166.075]
+          y: [0.0, -0.65, 166.075]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.025, depth_of_field_um: 8.416580014, spot_um: 0.0, blur_um_per_um: [1.932024558, 1.932024558]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: a dye that emits all it takes up
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 18807473890.0}}
+      # laser_488 -> dichroic -> objective -> stage -> objective -> dichroic -> filter_wheel -> tube -> camera (with objective.slot 2: f10 NA 0.4, filter_wheel.slot 1: Open)
+      # 20x, 0.325 um per pixel, 166.4 x 166.4 um in view, sharp over 3.31 um; the image is turned by 180° against the stage
+      - channel: GFP · 488/>500
+        light: laser_488
+        description: laser_488 488 nm · epi · >500 nm · camera · stage
+        # what every swap is set to
+        slots: {objective.slot: 2, filter_wheel.slot: 1}
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: emitted  # a dye emits it
+        dyes: [GFP]
+        band_nm: 530.2172329  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.325, 0.0, 83.0375]
+          y: [0.0, -0.325, 83.0375]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.02, depth_of_field_um: 3.313857706, spot_um: 0.0, blur_um_per_um: [6.531435103, 6.531435103]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: a dye that emits all it takes up
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 65489595350.0}}
+      # led_625 -> stage -> objective -> dichroic -> filter_wheel -> tube -> camera (with objective.slot 2: f10 NA 0.4, filter_wheel.slot 1: Open)
+      # 20x, 0.325 um per pixel, 166.4 x 166.4 um in view, sharp over 3.91 um; the image is turned by 180° against the stage
+      - channel: Brightfield 625
+        light: led_625
+        description: led_625 625 nm · transmitted · >500 nm · camera · stage
+        # what every swap is set to
+        slots: {objective.slot: 2, filter_wheel.slot: 1}
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: direct  # the light itself, through the sample or sent back by it
+        dyes: []
+        band_nm: 625.0  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.325, 0.0, 83.0375]
+          y: [0.0, -0.325, 83.0375]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.02, depth_of_field_um: 3.90625, spot_um: 0.0, blur_um_per_um: [6.531435103, 6.531435103]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: one that takes nothing of the light
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 2202425998000.0}}
+      # laser_488 -> dichroic -> objective -> stage -> objective -> dichroic -> filter_wheel -> tube -> camera (with objective.slot 2: f10 NA 0.4, filter_wheel.slot 2: BP 525/50)
+      # 20x, 0.325 um per pixel, 166.4 x 166.4 um in view, sharp over 3.29 um; the image is turned by 180° against the stage
+      - channel: GFP · 488/525
+        light: laser_488
+        description: laser_488 488 nm · epi · 500–550 nm · camera · stage
+        # what every swap is set to
+        slots: {objective.slot: 2, filter_wheel.slot: 2}
+        sample: stage  # what it sees, and whose stage the matrix is of
+        kind: emitted  # a dye emits it
+        dyes: [GFP]
+        band_nm: 526.0362509  # the mean wavelength arriving
+        pixel_to_stage:  # um on the stage: [per pixel x, per pixel y, offset], from pixel 0, unbinned, everything where it starts
+          x: [-0.325, 0.0, 83.0375]
+          y: [0.0, -0.325, 83.0375]
+        axes:  # where each takes the view, in um per um it moves: [x, y, optical axis]
+          stage.x: [1.0, 0.0, 0.0]
+          stage.y: [0.0, 1.0, 0.0]
+          stage.z: [0.0, 0.0, 1.0]
+        # blur is rms, on the sensor: in focus, and per um out of it [away from the lens, nearer]
+        focus: {na_on_sensor: 0.02, depth_of_field_um: 3.287726568, spot_um: 0.0, blur_um_per_um: [6.531435103, 6.531435103]}
+        # at the corner of the sensor: light against its middle, and distortion
+        corner: {light: 1.0, distortion_percent: 0.0}
+        # on a reference sample: a dye that emits all it takes up
+        signal: {field_um: 500.0, electrons_per_mw_ms: {total: 49446723620.0}}

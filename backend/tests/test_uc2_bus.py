@@ -1,27 +1,23 @@
 """Tests for the UC2 hardware bus layer (virtual transport + event dispatch)."""
 
 import asyncio
-from pathlib import Path
-from typing import Any
 
 import pytest
-from rekuest_next.state.lock import acquired_locks
+from koil import Koil
+from optismall.twin.drivers import unwired
+from optismall.twin.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 
-from newswitch.managers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
-from newswitch.managers.uc2.rest_bus import UC2RestBusConfig
-from newswitch.managers.uc2.dispatch import apply_uc2_event
-from newswitch.managers.uc2.stage_manager import UC2StageConfig, UC2StageManager
-from newswitch.managers.uc2.virtual_bus import VirtualUC2Bus, VirtualUC2BusConfig
-from newswitch.protocols.stage import StageState
-from newswitch.protocols.uc2 import (
-    BusError,
-    EStopChanged,
-    MotionDone,
-    NodeSeen,
-    PositionUpdate,
-    UC2BusManager,
-    UC2State,
-)
+from newswitch.actions.values import home_objective
+from newswitch.instrument import spec
+from newswitch.managers.drivers.uc2.actuators import Stepper, StepperConfig, Turret
+from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+from newswitch.managers.drivers.uc2.dispatch import apply_uc2_event
+from newswitch.managers.protocols.uc2 import UC2BusManager
+from newswitch.managers.services.values import Values
+from newswitch.models.uc2 import BusError, EStopChanged, MotionDone, NodeSeen, PositionUpdate
+from newswitch.reference import REFERENCE_INSTRUMENT
+from newswitch.states.uc2 import UC2State
+from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 
 
 def make_virtual_bus() -> VirtualUC2Bus:
@@ -98,86 +94,136 @@ def test_canopen_unit_conversion_roundtrip() -> None:
     assert bus.axis_for_node(99) is None
 
 
-def test_uc2_stage_exposes_configured_jog_distances() -> None:
-    """Hardware setups publish practical XY jog distances to the frontend."""
-    stage_state = StageState()
-
-    UC2StageManager(
-        stage_state=stage_state,
-        bus=make_virtual_bus(),
-        config=UC2StageConfig(registered_step_sizes=[10.0, 100.0, 1000.0, 10000.0]),
-    )
-
-    assert stage_state.registered_step_sizes == [10.0, 100.0, 1000.0, 10000.0]
-
-
-def test_uc2_stage_rejects_invalid_jog_distances() -> None:
-    """Zero or negative jog distances cannot be exposed to the controls."""
-    with pytest.raises(ValueError, match="positive values"):
-        UC2StageManager(
-            stage_state=StageState(),
-            bus=make_virtual_bus(),
-            config=UC2StageConfig(registered_step_sizes=[100.0, 0.0]),
-        )
-
-
 def test_apply_uc2_event_updates_states() -> None:
-    """Dispatch mirrors hardware events into stage and bus states."""
-    stage_state = StageState()
+    """Dispatch mirrors hardware events into what moved and the bus state, by the axis of each."""
+    bus = make_virtual_bus()
+    values = Values(
+        spec.load(REFERENCE_INSTRUMENT),
+        MoveState(),
+        SwapState(),
+        TuneState(),
+        SourceState(),
+        {
+            "stage.x": Stepper(bus, StepperConfig(axis="X", steps_per_um=3.2), None),
+            "stage.z": Stepper(bus, StepperConfig(axis="Z", steps_per_um=3.2), None),
+        },
+        unwired=unwired,
+    )
     uc2_state = UC2State()
 
-    # StageState requires the stage_position lock for writes (as in dispatch).
-    with acquired_locks("stage_position"):
-        apply_uc2_event(PositionUpdate(axis="X", position=42.0), stage_state, uc2_state)
-        assert stage_state.x == pytest.approx(42.0)
+    apply_uc2_event(PositionUpdate(axis="X", position=42.0), values, uc2_state)
+    assert values["stage.x"] == pytest.approx(42.0)
+    assert values.move_state.moves["stage"]["x"].current == pytest.approx(42.0)
 
-        apply_uc2_event(MotionDone(axis="Z", position=-7.5), stage_state, uc2_state)
-    assert stage_state.z == pytest.approx(-7.5)
+    apply_uc2_event(MotionDone(axis="Z", position=-7.5), values, uc2_state)
+    assert values["stage.z"] == pytest.approx(-7.5)
 
-    apply_uc2_event(EStopChanged(active=True), stage_state, uc2_state)
+    apply_uc2_event(EStopChanged(active=True), values, uc2_state)
     assert uc2_state.estop_active is True
 
-    apply_uc2_event(NodeSeen(node_id=11, nmt_state=5), stage_state, uc2_state)
-    apply_uc2_event(NodeSeen(node_id=11, nmt_state=5), stage_state, uc2_state)
+    apply_uc2_event(NodeSeen(node_id=11, nmt_state=5), values, uc2_state)
+    apply_uc2_event(NodeSeen(node_id=11, nmt_state=5), values, uc2_state)
     assert uc2_state.nodes_online == [11]
 
-    apply_uc2_event(BusError(message="boom"), stage_state, uc2_state)
+    apply_uc2_event(BusError(message="boom"), values, uc2_state)
     assert uc2_state.last_error == "boom"
 
 
-def test_shipped_config_files_load() -> None:
-    """The example setup JSONs parse into ImswitchConfig and typed bus configs."""
-    from newswitch.app import ImswitchConfig
+def test_what_moved_by_itself_reaches_the_optics() -> None:
+    """A spontaneous move is known about like a commanded one, or what is published goes stale."""
+    bus = make_virtual_bus()
+    values = Values(
+        spec.load(REFERENCE_INSTRUMENT),
+        MoveState(),
+        SwapState(),
+        TuneState(),
+        SourceState(),
+        {"stage.z": Stepper(bus, StepperConfig(axis="Z", steps_per_um=3.2), None)},
+        unwired=unwired,
+    )
+    told: list[float] = []
+    values.on_change = lambda: told.append(values["stage.z"])
+    apply_uc2_event(MotionDone(axis="Z", position=-7.5), values, UC2State())
+    assert told == [-7.5]
 
-    configs_dir = Path(__file__).parent.parent / "configs"
 
-    serial_cfg = ImswitchConfig.model_validate_json((configs_dir / "uc2_serial.json").read_text())
-    assert serial_cfg.use_virtual_microscope is False
-    assert serial_cfg.uc2_transport == "rest"
-    rest_kwargs: dict[str, Any] = {
-        "serialport": serial_cfg.uc2_serial_port,
-        "baudrate": serial_cfg.uc2_baudrate,
-        **serial_cfg.uc2_rest,
-    }
-    rest_bus_cfg = UC2RestBusConfig(**rest_kwargs)
-    assert rest_bus_cfg.serialport == "/dev/cu.SLAB_USBtoUART"
-    assert rest_bus_cfg.baudrate == 921600
-    assert rest_bus_cfg.require_master is True
-    assert rest_bus_cfg.steps_per_um_x == pytest.approx(3.2)
-    assert serial_cfg.uc2_stage["home_axes"] == ["Z", "X", "Y"]
-    assert serial_cfg.uc2_stage["registered_step_sizes"] == [10.0, 100.0, 1000.0, 10000.0]
-    assert len(serial_cfg.uc2_illumination["sources"]) == 3
+def test_homing_the_objective_changer_says_where_it_is_now() -> None:
+    """Its first slot, whichever it was on: the board does not report it."""
+    bus = make_virtual_bus()
+    values = Values(
+        spec.load(REFERENCE_INSTRUMENT),
+        MoveState(),
+        SwapState(),
+        TuneState(),
+        SourceState(),
+        {"objective.slot": Turret(bus, first=1)},
+        unwired=unwired,
+    )
+    assert "objective.slot" in values.swap_state.homes
+    values.stepped("objective.slot", 2)
+    with Koil():
+        home_objective(values, "objective.slot")
+    assert values.swap_state.swaps["objective"]["slot"].current == 1
 
-    can_cfg = ImswitchConfig.model_validate_json((configs_dir / "uc2_canopen.json").read_text())
-    assert can_cfg.uc2_transport == "canopen"
-    can_kwargs: dict[str, Any] = {
-        "interface": can_cfg.uc2_can_interface,
-        "channel": can_cfg.uc2_can_channel,
-        "port": can_cfg.uc2_can_port,
-        **can_cfg.uc2_can,
-    }
-    can_bus_cfg = UC2CanBusConfig(**can_kwargs)
-    assert can_bus_cfg.interface == "socketcan"
-    assert can_bus_cfg.channel == "can0"
-    assert can_bus_cfg.node_x == 11
-    assert can_bus_cfg.node_galvo == 30
+
+def test_a_position_reported_again_publishes_nothing() -> None:
+    """A board reports where it is over and over, standing still too: only a change is an update."""
+    values = Values(
+        spec.load(REFERENCE_INSTRUMENT),
+        MoveState(),
+        SwapState(),
+        TuneState(),
+        SourceState(),
+        {"stage.z": Stepper(make_virtual_bus(), StepperConfig(axis="Z", steps_per_um=3.2), None)},
+        unwired=unwired,
+    )
+    told: list[float] = []
+    values.on_change = lambda: told.append(values["stage.z"])
+    published = []
+    for position in (-7.5, -7.5, -7.5, -2.0, -2.0):
+        before = values.move_state.moves
+        apply_uc2_event(PositionUpdate(axis="Z", position=position), values, UC2State())
+        published.append(values.move_state.moves is not before)
+    assert told == [-7.5, -2.0]
+    assert published == [True, False, False, True, False]
+
+
+@pytest.mark.asyncio
+async def test_a_canopen_move_to_where_an_axis_rests_sends_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A motor already at its target never says it runs: moved anyway, it was waited out
+    (`MOVE_START_S`, 0.6 s), each tile, for each axis a tile does not change."""
+    from types import SimpleNamespace
+
+    from uc2canopen.client import MotorState
+
+    bus = UC2CanBus(state=UC2State(), config=UC2CanBusConfig(steps_per_um_x=12.5))
+    motor = MotorState(position=125, running=False, seen=True)
+    client = SimpleNamespace(
+        sync=SimpleNamespace(_listener=SimpleNamespace(get_motor=lambda node, sub: motor))
+    )
+    moved: list[int] = []
+
+    async def require_client(timeout: float = 30.0) -> SimpleNamespace:
+        return client
+
+    async def move_and_wait(client: object, node: int, sub: int, steps: int, **_: object) -> int:
+        moved.append(steps)
+        return steps
+
+    monkeypatch.setattr(bus, "_require_client", require_client)
+    monkeypatch.setattr(bus, "_move_and_wait", move_and_wait)
+
+    assert await bus.amove_axis("X", 10.0, is_absolute=True) == pytest.approx(10.0)
+    assert moved == [125]  # where it is is not known yet: moved
+    assert await bus.amove_axis("X", 10.0, is_absolute=True) == pytest.approx(10.0)
+    assert moved == [125]  # it rests there: nothing sent
+    motor.running = True
+    await bus.amove_axis("X", 10.0, is_absolute=True)
+    assert moved == [125, 125]  # still running: moved, and waited for
+    motor.running = False
+    await bus.amove_axis("X", 20.0, is_absolute=True)
+    assert moved == [125, 125, 250]
+    await bus.amove_axis("X", 0.0, is_absolute=False)
+    assert moved[-1] == 0  # a relative move is always sent

@@ -1,0 +1,228 @@
+# Johannes' openUC2 FRAME: a HAT+ (its CAN master on the Pi's USB, CP2102, and its MCP2515 as the
+# Pi's own can0), four motor satellites (A, X, Y, Z), a laser and an LED satellite, and a HikRobot
+# color camera (MV-CS060-10UC-PRO). The Pi talks CANopen to the satellites itself, on can0: the ESP32
+# master stays on the bus (node 1) but is sent nothing, as one client per node is the rule.
+# can0 needs, in /boot/firmware/config.txt:
+#   dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=12,spimaxfrequency=10000000
+# and to be up at 500 kbit/s: ip link set can0 up type can bitrate 500000 restart-ms 100
+#
+# Run it:      NEWSWITCH_CONFIG=configs/johannes-frame just agent --url <server>
+# Its bus:     NEWSWITCH_CONFIG=configs/johannes-frame just uc2 status
+#
+# Wired: the stage (X, Y, Z on the motor satellites 11-13), the laser satellite (node 20), the
+# illumination board's white LED and RGB ring (node 30), and the camera. To keep the stage from moving again: set
+# allow_motion: false on the board (every motion command is then refused before it is sent).
+#
+# The stage: 0 is where homing puts it (each axis has one endstop: X and Y count away from theirs,
+# Z towards the sample), and the stage's dimensions are its limits. What is on it is the holder,
+# from the library (newswitch/instrument/holders), mounted where its `mount` says: its origin on
+# the stage. Where it really sits on this frame is measured with the calibration slide
+# (calibrate_mount: home, find the slide's middle pinhole, centre it) and kept in newswitch's
+# calibration store (settings.calibration_dir), as how far it is from this `mount`, which is
+# not written again: it stands for the design's value until the DSN states one. Until the stage
+# is homed, its positions are the boards' own count, which they keep over a restart (NVS) but
+# which is wrong after a move by hand or lost steps.
+#
+# The optics and the sources' spectra below are placeholders
+# (the rgb-camera's): measure the objective, tube lens and filters of this frame and state them.
+# The node ids are this frame's (docs.openuc2.com, boards and node ids), not uc2canopen's defaults:
+#   motors A/X/Y/Z 10-13, laser 20 (channels 0-3), illumination 30 (white LED: its laser channel 0;
+#   RGB ring: its LED array, 136 LEDs), galvo 40, GPIO 60.
+
+spec: newswitch/instrument/v0
+name: johannes-frame
+
+# The box the frame takes on a bench (x wide, y tall, z deep), its origin the middle of its bottom:
+# arkitekt places the agent, and so its slot (stage.element.slot), by it. PLACEHOLDER: not measured.
+footprint: {x: 300 mm, y: 250 mm, z: 300 mm}
+
+cubes:
+  laser:   # the laser satellite's first channel; its wavelength and power are placeholders
+    element: {kind: source, emits: laser, spectrum: {center: 488 nm, width: 2 nm}, max_power: 50 mW}
+    tunes:
+      power: {actuator: laser-0, initial: 0 mW, step: 1 mW, max: 50 mW}
+
+  led:     # the illumination board's white LED, from below. Its power on the sample is a guess, set
+           # so that the simulated camera sees what the real one does: 40 % (PWM 409) at 2 ms makes
+           # the pinhole bright, with the slide black
+    element: {kind: source, emits: led, spectrum: {center: 550 nm, width: 200 nm}, max_power: 5 uW}
+    tunes:
+      # lit: what it comes on at, e.g. for an acquisition, unless it was on at something else
+      power: {actuator: led-white, initial: 0 mW, step: 10 nW, max: 5 uW, lit: 2 uW}
+
+  ring:    # the illumination board's RGB ring array, filled white, from below
+    element: {kind: source, emits: led, spectrum: {center: 550 nm, width: 200 nm}, max_power: 50 nW}
+    tunes:
+      power: {actuator: ring-array, initial: 0 mW, step: 1 nW, max: 50 nW}
+
+  stage:
+    element:
+      kind: sample
+      simulation: calibration-slide   # what its twin (just twin johannes-frame) has on the stage
+      simulations:
+        calibration-slide:   # what is on the frame: the pinhole slide in slot 1, black but for its holes
+          transmit: 0.9
+          reflect: 1.0e-6
+          slide: {holder: pinhole-slide, at: "slot:A1"}
+        gfp-beads:
+          fluorophore: egfp
+          absorbed: 1.0e-4
+          transmit: 0.9
+          reflect: 1.0e-6
+          pattern: {beads: 3600, radius: 2 um, depth: 4 um}
+      holders:
+        # measured 2026-11-23 with the pinhole slide in slot 1 (ImSwitch, 2026-11-09: -0.056, 1.439);
+        # what calibrate_mount measures from now on is kept apart (the calibration store)
+        slides: {holder: heidstar-4-slide, mount: {x: -0.059 mm, y: 1.486 mm}}
+      mounted: slides
+      # Where a holder is put on the frame, as arkitekt places things (an agent's slot, named
+      # "stage" after this cube): an SBS-footprint insert, the stage at its load position (homed).
+      # PLACEHOLDER: `at` and the seat's height are not measured; state them from the frame's CAD.
+      slot:
+        at: {x: 0 mm, y: 120 mm, z: 0 mm}
+        seat: {x: 127.76 mm, y: 20 mm, z: 85.48 mm}
+        tolerance: 0.5 mm
+      calibration:
+        holder: slides
+        at: slot:A1              # the leftmost slot
+        slide: pinhole-slide
+        mark: pinhole:B1         # its middle pinhole, 0.3 mm: a bright disc on black
+        home: [Z, X, Y, A]       # A, the turret: homed, the 4x is in the light path
+        values:
+          led.power: 2 uW        # PWM 409 of 1023
+          stage.z: -3520 um      # the 4x in focus on the slide (ImSwitch)
+          camera.exposure: 2 ms
+    moves:
+      # the travel, as measured from the endstops (X 106.25 mm, Y 61.37 mm, 2026-11-23), less a
+      # margin at the far end. z: 0 at the endstop; the slide is in focus around -3520 um (4x) and
+      # -4840 um (10x), ImSwitch measured.
+      x: {actuator: stg-x, along: x, initial: 0 um, step: 10 um, min: 0 um, max: 105500 um, speed: 5000 um/s}
+      y: {actuator: stg-y, along: y, initial: 0 um, step: 10 um, min: 0 um, max: 60800 um, speed: 5000 um/s}
+      z: {actuator: stg-z, along: axis, initial: 0 um, step: 1 um, min: -6500 um, max: 0 um, speed: 500 um/s}
+
+  objective:
+    element: {kind: lens, name: f20 NA 0.25, f: 20 mm, na: 0.25, immersion: air, working_distance: 10 mm}
+
+  dichroic:
+    element: {kind: dichroic, curve: lp_500}
+
+  tube:
+    element: {kind: lens, f: 200 mm}
+
+  camera:   # MV-CS060-10UC-PRO: 3072 x 2048 color pixels of 2.4 um
+    element:
+      kind: sensor
+      axes: {x: {size: 3072, pitch: 2.4 um}, y: {size: 2048, pitch: 2.4 um}}
+      readout: scmos
+      colors:
+        r: {center: 620 nm, width: 70 nm}
+        g: {center: 530 nm, width: 70 nm}
+        b: {center: 460 nm, width: 70 nm}
+    tunes:
+      frame_rate: {initial: 30 Hz, min: 1 Hz, max: 60 Hz, step: 1 Hz}
+      # 0.3 ms: the transmitted LED at its lit power (2 uW) through an empty stage fills the camera
+      # to about 55 % (measured 2026-11-24: 0.2 ms 37 %, 0.4 ms 74 %, 0.6 ms saturated)
+      exposure: {initial: 0.3 ms, step: 0.1 ms, min: 0.03 ms, max: 10 s}
+      gain: {initial: 0 dB, step: 1 dB, min: 0 dB, max: 24 dB}
+      binning: {initial: 1, min: 1, max: 4, step: 1}
+
+illumination:
+  - {from: laser, to: dichroic}
+  - {from: dichroic, via: reflect, to: objective}
+  - {from: objective, to: stage, side: epi, field: 500 um}
+  - {from: led, to: stage, side: transmitted, field: 500 um}
+  - {from: ring, to: stage, side: transmitted, field: 500 um}
+
+detection:
+  - {from: stage, to: objective, distance: focus}
+  - {from: objective, to: dichroic, distance: 100 mm}
+  - {from: dichroic, via: transmit, to: tube, distance: 30 mm}
+  - {from: tube, to: camera, distance: focus}
+
+hardware:
+  boards:
+    uc2:
+      transport: canopen  # the Pi's own can0 (the HAT+'s MCP2515), straight to the satellites
+      interface: socketcan
+      channel: can0
+      bitrate: 500000
+      node_a: 10
+      node_x: 11
+      node_y: 12
+      node_z: 13
+      node_laser: 20
+      node_led: 30
+      node_galvo: 40
+      # How each axis homes: every one toward + (its endstop), normally-high switches; Z backs
+      # off 3.125 mm towards the sample afterwards. ImSwitch's values for this frame, as used on
+      # 2026-11-23. A is the objective turret: homed, its slot 0 (4x) is in the light path.
+      homing:
+        X: {direction: 1, speed: 20000, timeout_ms: 30000, release: 0, polarity: 1}
+        Y: {direction: 1, speed: 20000, timeout_ms: 20000, release: 0, polarity: 1}
+        Z: {direction: 1, speed: 10000, timeout_ms: 20000, release: -10000, polarity: 1}
+        A: {direction: 1, speed: 20000, timeout_ms: 20000, release: 0, polarity: 1}
+      # Back to the serial master: transport: rest, homing removed, port_pattern:
+      # /dev/serial/by-id/usb-Silicon_Labs_CP2102*, baudrate: 921600, require_master: true
+      # What the bus runs, pinned to the builds it ran when this was written (2026-11-21, just uc2
+      # scan): development builds after v2026.0.0-beta.4, which no release publishes. On every start a
+      # server compares them with this (on_start: flash), and finds nothing to flash. A board running
+      # something else is flashed only from an image that is the pinned build: point its `release`
+      # (or `source`) at where that build is, or pin a release instead (e.g. 11: UC2_..._motX).
+      # On canopen the master is no board on a port: its pin is checked over the serial bus only.
+      firmware:
+        release: v2026.0.0-beta.4
+        on_start: flash
+        board: {env: UC2_canopen_master_release, version: v2026.0.0-beta.4-13-ge86ebf3-t20261102085646}
+        nodes:
+          10: {env: UC2_canopen_slave_motor_release_motA, version: v2026.0.0-beta.4-9-g3c86acd-t20260930173005-pr133}
+          11: {env: UC2_canopen_slave_motor_release_motX, version: v2026.0.0-beta.4-9-g3c86acd-t20260930173005-pr133}
+          12: {env: UC2_canopen_slave_motor_release_motY, version: v2026.0.0-beta.4-9-g3c86acd-t20260930173005-pr133}
+          13: {env: UC2_canopen_slave_motor_release_motZ, version: v2026.0.0-beta.4-9-g3c86acd-t20260930173005-pr133}
+          20: {env: UC2_canopen_slave_laser_debug, version: v2026.0.0-beta.4-9-g3c86acd-t20260930173005-dirty}
+          30: {env: UC2_canopen_slave_led_release, version: v2026.0.0-beta.4-13-ge86ebf3-t20261102085646-pr133}
+  actuators:
+    # The stage, on the motor satellites (X/Y/Z: nodes 11/12/13, node_x/y/z above). 3.2 steps/um
+    # is the openUC2 default lead screw (0.3125 um/step); X checked: 239,790 steps moved it ~75 mm.
+    # X and Y negative: their boards count down away from the endstops, the stage counts up.
+    stg-x: {driver: uc2.stepper, board: uc2, axis: X, steps_per_um: -3.2}
+    stg-y: {driver: uc2.stepper, board: uc2, axis: Y, steps_per_um: -3.2}
+    stg-z: {driver: uc2.stepper, board: uc2, axis: Z, steps_per_um: 3.2}
+    # A satellite takes 0-65535 (u16) for full scale, the docs say, and does not say how it rescales;
+    # pwm_max 1023 keeps full power well below that until the full scale is measured.
+    laser-0: {driver: uc2.laser, board: uc2, channel: 0, pwm_max: 1023}                # node 20
+    led-white: {driver: uc2.laser, board: uc2, channel: 0, node: 30, pwm_max: 1023}    # its own node
+    ring-array: {driver: uc2.ledarray, board: uc2, r: 255, g: 255, b: 255}
+  cameras:
+    # MV-CS060-10UC-PRO. store_image_data: false, or uc2_cam_py records every frame to
+    # camera_recording_dir (about 1 GB in minutes of live view at full size)
+    # pixel_format RGB8: the camera debayers, frames come as (y, x, 3) 8-bit color (it also offers
+    # Mono8/10/12, BGR8 and BayerRG8/10/12); needs uc2_cam_py with the HikRobot pixel_format option.
+    # white_balance: fixed and neutral. The camera's own (continuous) balance drifts with what it
+    # sees, and boosted red: an image whose colors depend on the last one. Blue is near 0 anyway: the
+    # detection path's long-pass dichroic (lp_500) lets almost none through.
+    camera: {protocol: usb3-vision, vendor: HikRobot, serial_number: "DB0833733", store_image_data: false,
+             vendor_options: {pixel_format: RGB8, white_balance: {red: 1.0, green: 1.0, blue: 1.0}}}
+
+settings:
+  db_path: arkitekt_agent.db
+  image_dir: /tmp/newswitch/images
+  cache_dir: /tmp/newswitch/cache
+  calibration_dir: data/calibration
+  camera_recording_dir: data/recordings
+
+ui:
+  catalog: newswitch@10
+  bloks:
+    view-minimal:
+      description: 'Minimal: the live image and the stage, nothing else.'
+      default: true
+      file: ../views/minimal.bsx
+    view-stage:
+      description: 'Stage: the sample on the stage, with the images taken there.'
+      file: ../views/stage.bsx
+    view-fluorescence:
+      description: 'Fluorescence: excitation, emission and detection, built from blok primitives.'
+      file: ../views/fluorescence.bsx
+    view-acquire:
+      description: 'Acquire: time, positions, z planes and detectors, stored in mikro.'
+      file: ../views/acquire.bsx

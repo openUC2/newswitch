@@ -15,5 +15,5 @@ const backendUrls = resolveBackendUrls(
 export const BACKEND_API = backendUrls.api;
 export const BACKEND_WS = backendUrls.ws;
 
-export const H264_STREAM_PATH = BACKEND_API + "/stream/h264";
-export const ZSTD_STREAM_PATH = BACKEND_API + "/stream/zstd";
+export const FRAME_STREAM_PATH =
+  `${BACKEND_API}`.replace(/^http/, "ws") + "/stream/frames";

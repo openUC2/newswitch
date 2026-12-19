@@ -5,16 +5,16 @@ already has a valid session token and checks the role/ownership rules on top of 
 """
 
 import base64
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from newswitch.app import ImswitchConfig, create_app
-from newswitch.auth import AllowAllAuthenticator, UserStoreAuthenticator
-from newswitch.users import Role, UserStore
+from newswitch.infra.accounts.auth import AllowAllAuthenticator, UserStoreAuthenticator
+from newswitch.infra.accounts.store import Role, UserStore
+from tests.conftest import CAM_TEST, run_settings, twin_app
 
 
 @pytest.fixture
@@ -27,9 +27,11 @@ def store(tmp_path: Path) -> UserStore:
 
 
 @pytest.fixture
-def client(store: UserStore) -> Iterator[TestClient]:
+def client(store: UserStore, tmp_path: Path) -> Iterator[TestClient]:
     """A client wired to a `UserStoreAuthenticator` over `store`."""
-    app: FastAPI = create_app(ImswitchConfig(), authenticator=UserStoreAuthenticator(store))
+    app: FastAPI = twin_app(
+        run_settings(tmp_path, instrument=CAM_TEST), authenticator=UserStoreAuthenticator(store)
+    )
     with TestClient(app) as test_client:
         yield test_client
 
@@ -289,9 +291,11 @@ def test_non_admin_cannot_read_the_audit_log(client: TestClient, store: UserStor
 # --------------------------------------------------------------- non-user-store authenticator
 
 
-def test_user_management_is_unavailable_without_a_user_store() -> None:
+def test_user_management_is_unavailable_without_a_user_store(tmp_path: Path) -> None:
     """An authenticator with no accounts (e.g. tests' `AllowAllAuthenticator`) has no store to manage."""
-    app = create_app(ImswitchConfig(), authenticator=AllowAllAuthenticator())
+    app = twin_app(
+        run_settings(tmp_path, instrument=CAM_TEST), authenticator=AllowAllAuthenticator()
+    )
     with TestClient(app) as legacy_client:
         response = legacy_client.get("/auth/users", headers={"Authorization": "Bearer test-token"})
     assert response.status_code == 404

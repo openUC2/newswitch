@@ -12,7 +12,7 @@ export interface BackendUrls {
  * `frontend/.env*`), or `<base>api` on the page's own origin. The last case is the container
  * image: it is built with `vite build --mode container`, whose `.env.container` leaves both
  * URLs empty, because the backend serves the frontend itself, with its API below the same
- * path (`backend/newswitch/routes/http/frontend.py`). `base` is Vite's `BASE_URL`.
+ * path (`backend/newswitch/infra/http/frontend.py`). `base` is Vite's `BASE_URL`.
  */
 export function resolveBackendUrls(
   injected: Partial<BackendUrls>,

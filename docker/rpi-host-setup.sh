@@ -5,9 +5,9 @@
 #   sudo bash docker/rpi-host-setup.sh [user]       (user: default $SUDO_USER, else pi)
 #
 # These settings belong to the host kernel and udev, so the container cannot make them
-# itself. They mirror the feature "hikrobot-cameras" of openUC2 OS (os-rpi:
-# deployments/imswitch.pkg) plus the USB buffer size of HikRobot MVS 5.1.1. Once newswitch has
-# its own Forklift package in os-rpi, this script goes away (OpenPoints_installChain.md #13).
+# itself. They mirror the camera features of openUC2 OS (os-rpi: deployments/imswitch.pkg) plus
+# the USB buffer size of HikRobot MVS 5.1.1. openUC2 OS itself gets them from its Forklift
+# package for newswitch (OpenPoints_installChain.md #13) and does not need this script.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,15 +31,22 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>
 fi
 echo "docker: $(docker --version)"
 
-# ---------- HikRobot cameras: udev, network buffers, USB buffer memory ----------
+# ---------- Cameras: udev, network buffers, USB buffer memory ----------
 install -m 0644 "$here/host/65-hikrobot-cameras.rules" /etc/udev/rules.d/65-hikrobot-cameras.rules
+install -m 0644 "$here/host/65-daheng-touptek-cameras.rules" /etc/udev/rules.d/65-daheng-touptek-cameras.rules
 install -m 0644 "$here/host/80-hikrobot-cameras.conf" /etc/sysctl.d/80-hikrobot-cameras.conf
 install -m 0644 "$here/host/newswitch-usbfs.conf" /etc/tmpfiles.d/newswitch-usbfs.conf
 udevadm control --reload-rules
-udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=2bdf
+for vendor in 2bdf 2ba2 0547 04b4; do
+  udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor="$vendor"
+done
 sysctl --quiet --system
 systemd-tmpfiles --create /etc/tmpfiles.d/newswitch-usbfs.conf
 echo "usbfs_memory_mb: $(cat /sys/module/usbcore/parameters/usbfs_memory_mb)"
+if [ "$(uname -m)" = aarch64 ] && [ "$(getconf PAGESIZE)" != 4096 ]; then
+  echo "Note: Daheng cameras need the kernel with 4 KB pages: add kernel=kernel8.img under [all] in" \
+    "/boot/firmware/config.txt and reboot. Other cameras do not."
+fi
 
 # ---------- Groups of the login user ----------
 # docker: run compose without sudo; dialout/plugdev: serial controllers and cameras

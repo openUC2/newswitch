@@ -1,0 +1,561 @@
+{
+  "name": "newswitch",
+  "version": 10,
+  "description": "What the newswitch frontend draws beyond the base catalog: the microscope's components, the stage's and their scene layers.",
+  "components": [
+    {
+      "name": "AcquisitionControl",
+      "description": "An acquisition as a plan over what this microscope has: channels, positions, planes and times.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "BloksPanel",
+      "description": "Lists the other bloks the backend declares and opens one in a dialog.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "CalibrateLightPath",
+      "description": "Calibrate the light path (pixel sizes).",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "DebugOverlay",
+      "description": "Debug tools over the scene.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageView"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "DetectorControl",
+      "description": "Detectors: switch them on and off, and tune whatever each can tune.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "ElementPanel",
+      "description": "What the selected element on a light path is made of, and set to.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageView"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "FrameLightPathLayer",
+      "description": "The light path the selected frame was taken with.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "FramePanel",
+      "description": "Details of the selected frame.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageView"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "FramesLayer",
+      "description": "The acquired frames, placed where they were taken.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "HolderLayer",
+      "description": "What is mounted: its outline and a plate's wells; in move mode (hold M), click a well to go there.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "ImageMetadataPanel",
+      "description": "Metadata of the selected image.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageView"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "ImagesLayer",
+      "description": "The captured images, placed where they were taken.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "LatestImage",
+      "description": "The most recently written image.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "LightPathLayer",
+      "description": "The microscope's current light path.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "LivesLayer",
+      "description": "The live streams of the acquiring detectors.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "LiveView",
+      "description": "The live stream of a detector.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        },
+        {
+          "key": "detector",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Which detector to show; without one, a choice of those that are on."
+        }
+      ]
+    },
+    {
+      "name": "MoveControl",
+      "description": "Everything that moves, with the move's progress: a pad for what moves the view, up and down for what focuses it, when it is clear which those are.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "PointsLayer",
+      "description": "Where each detector that measures at one point (a thermometer beside the sample) measures, with what it read last.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "RectangleDrawer",
+      "description": "In scan mode (hold D), draw a rectangle to define a scan region.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "ScanRegionPanel",
+      "description": "Edits the selected scan region and starts its scan.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageView"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "SceneOverlay",
+      "description": "Toolbar over the scene: 2D/3D, interaction mode, debug, clear.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageView"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "SettingsPanel",
+      "description": "The microscope's settings column: live view, capture, and the camera, filter, illumination and objective controls.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "SourceControl",
+      "description": "Light sources: switch them on and off, set their power.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "StageAxis",
+      "description": "The stage's axes and travel limits.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "StagePlane",
+      "description": "The stage at its current position (hidden in meta mode).",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "StagePositioner",
+      "description": "In move mode (hold M), click the scene to move the stage there.",
+      "acceptsChildren": false,
+      "context": "SCENE",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageScene"
+      ],
+      "notDownstreamOf": [],
+      "props": []
+    },
+    {
+      "name": "StageScene",
+      "description": "The 3D stage scene. Brings its camera (orbit in 3D, map in 2D) and lights; its children are the layers drawn in it.",
+      "acceptsChildren": true,
+      "context": "PANEL",
+      "childrenContext": "SCENE",
+      "inheritsContext": false,
+      "downstreamOf": [
+        "StageView"
+      ],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "background",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Background color of the scene. Defaults to #020617."
+        },
+        {
+          "key": "children",
+          "port": {
+            "kind": "LIST",
+            "children": [
+              {
+                "key": "..."
+              }
+            ]
+          },
+          "required": false,
+          "description": "Scene layers: StageAxis, StagePlane, FramesLayer, ImagesLayer, LivesLayer, LightPathLayer, FrameLightPathLayer, StagePositioner, RectangleDrawer."
+        }
+      ]
+    },
+    {
+      "name": "StageView",
+      "description": "The stage view: holds the 3D StageScene and the panels that float over it. It shows one sample: its stage, its holder, its frames and its live images. Keyboard modes (D/E/M) apply while it is shown.",
+      "acceptsChildren": true,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "children",
+          "port": {
+            "kind": "LIST",
+            "children": [
+              {
+                "key": "..."
+              }
+            ]
+          },
+          "required": false,
+          "description": "A StageScene and the panels floating over it."
+        },
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        },
+        {
+          "key": "sample",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Which sample it shows, by the cube holding it (SpaceState.samples). Left out: the first, and a picker switches between several."
+        }
+      ]
+    },
+    {
+      "name": "StatusPanel",
+      "description": "Badges for the camera, stage, illumination and objective state.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "SwapsControl",
+      "description": "Everything that is swapped: put another thing in place.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        }
+      ]
+    },
+    {
+      "name": "VariableControl",
+      "description": "The control of one variable, whatever it is, by its name in the description.",
+      "acceptsChildren": false,
+      "context": "PANEL",
+      "childrenContext": null,
+      "inheritsContext": false,
+      "downstreamOf": [],
+      "notDownstreamOf": [],
+      "props": [
+        {
+          "key": "className",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": false,
+          "description": "Extra Tailwind classes appended to the element."
+        },
+        {
+          "key": "name",
+          "port": {
+            "kind": "STRING"
+          },
+          "required": true,
+          "description": "The variable: stage.z, objective.slot, laser_488.power."
+        }
+      ]
+    }
+  ],
+  "operations": []
+}

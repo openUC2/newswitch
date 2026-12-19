@@ -1,6 +1,6 @@
 [project]
 name = "newswitch"
-version = "1.0.2"
+version = "2.1.0"
 readme = "README.md"
 readme-content-type = "text/markdown"
 homepage = "https://arkitekt.live"
@@ -11,29 +11,28 @@ license = "GPL-3.0-or-later"
 dependencies = [
     "aiosqlite>=0.22.1",
     "fastapi>=0.128.0",
-    "kaffine==1.1.0",
+    "kaffine==3.0.0",
     "lz4>=4.4.5",
     "numpy>=2.4.1",
     "pillow>=12.1.0",
     "pint>=0.25.2",
     "pydantic>=2.11.4",
     "pyserial-asyncio>=0.6",
-    "pystackreg>=0.2.8",
-    "rekuest-next>=2.3.1",
+    "arkitekt==19.9.0",
+    "arkitekt-fastapi==4.2.0",
+    "arkitekt-runtime==11.4.0",
+    "arkitekt-spec==14.10.0",
+    "koil>=3.4.1",
     "pyyaml>=6",
     "scipy>=1.17.0",
     "tifffile>=2026.1.28",
-    "useq-schema>=0.8.1",
     "uvicorn>=0.40.0",
+    # uvicorn serves websockets (/ws, /stream) only with a websocket library installed;
+    # without one an upgrade is handled as plain HTTP and fails auth with a 401.
+    "websockets>=15",
     "zarrs>=0.2.2",
     "zstandard>=0.25.0",
     "argon2-cffi>=25.1.0",
-    "jsonschema>=4.18",
-    "pydantic-settings>=2",
-    "ruamel-yaml>=0.18",
-    "httpx2>=2.16.0",
-    "httpx>=0.28.1",
-    "python-dotenv>=1.2",
 ]
 
 [project.optional-dependencies]
@@ -45,14 +44,40 @@ types = [
 uc2 = [
     "uc2-rest @ git+https://github.com/openUC2/UC2-REST.git@60f15bfc543baf41e46996cd149b298419de5eac",
     "uc2canopen>=0.2.0",
+    # Flashing (newswitch.managers.drivers.uc2.firmware): esptool for the USB board, python-canopen for
+    # reading node identities and updating satellites directly on socketcan (segmented/block SDO).
+    "esptool>=4.8",
+    "canopen>=2.3",
 ]
-# Cameras through uc2_cam_py (newswitch.managers.uc2.detector_manager), pinned to a commit
-# (v2.2.1, the last version for Python 3.12; 2.3.0 needs 3.13); to update, enter the new SHA
-# and run `uv lock`. A C++ extension built from source, for Python 3.12 only - hence the
-# markers. With the MVS SDK (MVS_ROOT, see [tool.uv] below) it supports HikRobot cameras,
-# without it only the simulated camera. CI leaves this extra out.
+# Running as an arkitekt agent (`python app.py`, the standard way): connected to an arkitekt
+# server through rekuest, the cameras streamed through lovekit (newswitch.infra.streaming), its images
+# and their metadata in the mikro that server provides.
+agent = [
+    "arkitekt[rekuest,lovekit]==19.9.0",
+    # 7: Lovekit is a client an app names (App(clients=[Lovekit])).
+    "lovekit>=7.1",
+    "mikro==16.2.0",
+]
+# Talking to a mikro in FastAPI mode (`newswitch.infra.mikro.connection`), where nothing
+# provides one: where it is comes from MIKRO_URL and friends.
+mikro = [
+    "mikro==16.2.0",
+]
+# Cameras through uc2_cam_py (newswitch.managers.drivers.uc2.uc2_detector): the wheel of its GitHub
+# release, which holds the drivers of HikRobot, Daheng and ToupTek, so neither their SDKs nor a
+# compiler are needed (docs/CAMERA-DRIVERS.md). For 64-bit Linux with Python 3.12; elsewhere the
+# extra is empty. The live stream to lovekit is converted with its `ImgData.to_rgba`. Since 3.0
+# `Camera.start()` waits for an image that is still held before it reuses its slot
+# (full_policy="wait", at most 1 s), and newswitch keeps that default. To update: `just update-camera`.
 camera = [
-    "uc2-cam-py @ git+https://github.com/openUC2/UC2_cam_py.git@e303108ab95c4954b9a3c166a3487b0192793ef6 ; sys_platform == 'linux' and python_version == '3.12'",
+    "uc2-cam-py @ https://github.com/openUC2/UC2_cam_py/releases/download/v4.0.1/uc2_cam_py-4.0.1-cp312-cp312-manylinux_2_36_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.12'",
+    "uc2-cam-py @ https://github.com/openUC2/UC2_cam_py/releases/download/v4.0.1/uc2_cam_py-4.0.1-cp312-cp312-manylinux_2_36_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
+]
+# newswitch's native parts (backend/native, Rust): acquisitions streamed into mikro exposure by
+# exposure, straight from the camera's ring slot (newswitch.infra.mikro.stream). Building it needs a
+# Rust toolchain (rustup); without it, acquisitions are written to mikro at their end, as before.
+native = [
+    "newswitch-native ; python_version >= '3.12'",
 ]
 
 [dependency-groups]
@@ -66,32 +91,31 @@ dev = [
     "pytest-aiohttp>=1.0.4,<2",
     "ruff>0.11",
     "qtpy>=2.4.3",
-    "fakts-next>=2.0.0",
-    "arkitekt-next>=0.17",
     "fastapi>=0.128.0",
     "httpx>=0.28.1",
-    "opencv-python-headless>=4.13.0.90",
     "scipy-stubs>=1.17.1.0",
+    "arkitekt-lsp>=3.8.1",
+    "optismall",
 ]
 
-[tool.uv]
-# Root of the MVS SDK that uc2-cam-py (a C++ extension built from source) builds against for
-# HikRobot support. A path without a fitting SDK is no error: uc2-cam-py then builds with
-# the simulated camera only.
-config-settings-package = { uc2-cam-py = { "cmake.define.MVS_ROOT" = "/opt/MVS" } }
-
+[tool.uv.sources]
+newswitch-native = { path = "native" }
+# The optics and the digital twin (../optismall): what the tests run the microscope on, and what
+# `just predict` / `just simulate` run. newswitch itself never imports it.
+optismall = { path = "../optismall", editable = true }
 
 [tool.ruff.lint]
-# T20: no print in the backend, it logs (newswitch.logging_setup)
+# T20: no print in the backend, the command-line tools included; everything logs
+# (newswitch.logging_setup, a tool's result through its `console` logger)
 extend-select = ["ANN", "D1", "F401", "T20"]
 
+[tool.ruff.lint.flake8-bugbear]
+# Declarations, made once where they stand, as both libraries mean them to be
+extend-immutable-calls = ["fastapi.Depends", "arkitekt.model_field"]
+
 [tool.ruff.lint.per-file-ignores]
-# Command-line tools: what they print is their result
-"newswitch/cli.py" = ["T20"]
-"newswitch/config_io/__main__.py" = ["T20"]
-"scripts/*" = ["T20"]
-# The overview `uv run main.py` prints whatever log_to_terminal says
-"newswitch/startup_info.py" = ["T20"]
+# A test's name says what it tests, and its stand-ins have the methods of what they stand for
+"tests/*" = ["D1"]
 
 [tool.ruff]
 
@@ -137,6 +161,7 @@ build-backend = "hatchling.build"
 allow-direct-references = true
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 markers = [
     "integration: marks tests that require a running server",
     "define: marks tests that concern to definining a funcionality",
@@ -149,7 +174,7 @@ testpaths = ["tests"]
 
 [[tool.pydoc-markdown.loaders]]
 type = "python"
-search_path = ["arkitekt"]
+search_path = ["newswitch"]
 
 [tool.pydoc-markdown.renderer]
 type = "docusaurus"

@@ -1,4 +1,7 @@
 export const microscope = {
+  sample: "Probe",
+  power: "Leistung",
+  sourceOff: "Aus: Die Probe bleibt dunkel und bleicht nicht.",
   settings: "Einstellungen",
   camera: "Kamera",
   illumination: "Beleuchtung",
@@ -9,7 +12,6 @@ export const microscope = {
   snap: "Aufnehmen",
   exposure: "Belichtungszeit",
   gain: "Verstärkung",
-  autoContrast: "Auto-Kontrast",
   noLightSources: "Keine Lichtquellen verfügbar",
   turnOffAll: "Alle ausschalten",
   noFilters: "Keine Filter verfügbar",

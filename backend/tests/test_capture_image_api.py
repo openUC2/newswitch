@@ -5,8 +5,8 @@ verifying that captured images are properly saved and contain visible content.
 """
 
 import pytest
+from arkitekt_fastapi.testing import AsyncAgentTestClient
 from fastapi import FastAPI
-from rekuest_next.contrib.fastapi import AsyncAgentTestClient
 
 from tests.conftest import collect_until_completed
 
@@ -26,7 +26,7 @@ async def test_assign_and_get_result(virtual_microscope_app: FastAPI) -> None:
     """
     async with AsyncAgentTestClient(virtual_microscope_app) as client:
         # First activate a detector
-        activate_result = await client.assign("activate_detector", {"slot": 1})
+        activate_result = await client.assign("activate_detector", {"name": "camera"})
         events = await collect_until_completed(client, activate_result.task_id)
         assert len(events) >= 1
         assert events[-1].event_type == "COMPLETED"
@@ -36,17 +36,17 @@ async def test_assign_and_get_result(virtual_microscope_app: FastAPI) -> None:
         assert len(calibration_events) >= 1
         assert calibration_events[-1].event_type == "COMPLETED"
 
-        # Assign work - capture_image with slot
-        assign_result = await client.assign("capture_image", {"slot": 1})
+        # Assign work - capture_image with its name
+        assign_result = await client.assign("capture_image", {"name": "camera"})
 
-        # Collect events until done
-        events = await collect_until_completed(client, assign_result.task_id)
+        # Collect events until done: rendered and stored, which takes a slow runner seconds
+        events = await collect_until_completed(client, assign_result.task_id, timeout=30.0)
 
         # Should have received events including COMPLETED
         assert len(events) >= 1
         assert events[-1].event_type == "COMPLETED"
 
         # Verify the final result contains a file handle
-        done_event = [event for event in events if event.is_yield()][0]
+        done_event = next(event for event in events if event.is_yield())
         result = done_event
         assert "return0" in result.data["returns"]

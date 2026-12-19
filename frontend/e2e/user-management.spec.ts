@@ -95,13 +95,13 @@ test("the last admin cannot be demoted, disabled, or deleted", async ({
   const roleSelect = adminRow.getByRole("combobox");
   const enabledSwitch = adminRow.getByRole("switch");
 
-  await expect(roleSelect).toHaveText("admin");
+  await expect(roleSelect).toHaveText("Administrator");
   await roleSelect.click();
   await page.getByRole("option", { name: "operator" }).click();
   await expect(
     page.getByText("Cannot remove the last admin").last(),
   ).toBeVisible();
-  await expect(roleSelect).toHaveText("admin");
+  await expect(roleSelect).toHaveText("Administrator");
 
   await expect(enabledSwitch).toBeChecked();
   await enabledSwitch.click();

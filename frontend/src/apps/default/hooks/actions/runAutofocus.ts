@@ -1,14 +1,17 @@
 import { z } from 'zod';
-import { useAction, type ActionDefinition } from '@/lib/rekuest/task';
+import { useAction, type ActionDefinition } from '@/lib/arkitekt/task';
 
 // --- Shared Models ---
 
 // --- Schemas ---
 export const RunAutofocusArgsSchema = z.object({
-  /** Total sweep range in micrometers, centered on the current Z. */
+  /** Total sweep range in micrometers, centered on the current Z. By default, from
+how deep the detector's objective sees sharply. */
   z_range: z
     .number()
-    .describe('Total sweep range in micrometers, centered on the current Z.')
+    .describe(
+      "Total sweep range in micrometers, centered on the current Z. By default, from\nhow deep the detector's objective sees sharply.",
+    )
     .nullable()
     .optional(),
   /** Number of Z planes to score (>= 3). */
@@ -17,10 +20,19 @@ export const RunAutofocusArgsSchema = z.object({
     .describe('Number of Z planes to score (>= 3).')
     .nullable()
     .optional(),
-  /** Detector to read frames from. */
-  detector_slot: z
-    .number()
-    .describe('Detector to read frames from.')
+  /** The detector to read frames from; by default, the first camera that is on,
+when the cameras that are on see one sample. */
+  detector_name: z
+    .string()
+    .describe(
+      'The detector to read frames from; by default, the first camera that is on,\nwhen the cameras that are on see one sample.',
+    )
+    .nullable()
+    .optional(),
+  /** What to focus with, if several things do. */
+  focus: z
+    .string()
+    .describe('What to focus with, if several things do.')
     .nullable()
     .optional(),
   /** "laplacian_variance" (default) or "intensity_variance". */
@@ -56,7 +68,7 @@ export const RunAutofocusDefinition: ActionDefinition<
     'Autofocus: sweep Z around the current position and move to the sharpest plane.',
   argsSchema: RunAutofocusArgsSchema,
   returnSchema: RunAutofocusReturnSchema,
-  lockKeys: ['stage_position'],
+  lockKeys: ['detector', 'motion'],
 };
 
 /**

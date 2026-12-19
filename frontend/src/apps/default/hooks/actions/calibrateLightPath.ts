@@ -1,31 +1,29 @@
 import { z } from 'zod';
-import { useAction, type ActionDefinition } from '@/lib/rekuest/task';
+import { useAction, type ActionDefinition } from '@/lib/arkitekt/task';
 
 // --- Shared Models ---
 export const CalibratedLightPathSchema = z
   .object({
     __identifier: z
-      .literal('calibrated_light_path')
-      .default('calibrated_light_path'),
-    /** 4x4 affine transformation matrix for mapping between coordinate systems */
+      .literal('@newswitch/calibrated_light_path')
+      .default('@newswitch/calibrated_light_path'),
+    /** Pixel to sample micrometres, without where it looks: its 2x2 is the scale */
     affine_matrix: z
       .array(z.array(z.number()))
       .describe(
-        '4x4 affine transformation matrix for mapping between coordinate systems',
+        'Pixel to sample micrometres, without where it looks: its 2x2 is the scale',
       ),
-    /** Field of view width in micrometers */
-    fov_width: z.number().describe('Field of view width in micrometers'),
-    /** Field of view height in micrometers */
-    fov_height: z.number().describe('Field of view height in micrometers'),
-    /** Hash of the light path configuration this affine matrix corresponds to */
-    light_path_state_hash: z
+    /** Of what changes where a pixel looks: this matrix holds for as long as it does */
+    key: z
       .string()
       .describe(
-        'Hash of the light path configuration this affine matrix corresponds to',
+        'Of what changes where a pixel looks: this matrix holds for as long as it does',
       ),
   })
-  .brand('calibrated_light_path')
-  .describe('Shared state for affine transformation parameters.');
+  .brand('@newswitch/calibrated_light_path')
+  .describe(
+    'How a step along a column and along a row moves on the sample, for one light path: as the\n    optics predict it, or as it was measured (`newswitch.calibration`).',
+  );
 export type CalibratedLightPath = z.input<typeof CalibratedLightPathSchema>;
 export type CalibratedLightPathOutput = z.infer<
   typeof CalibratedLightPathSchema
@@ -34,10 +32,10 @@ export type CalibratedLightPathOutput = z.infer<
 // --- Schemas ---
 export const CalibrateLightPathArgsSchema = z.object({});
 export const CalibrateLightPathReturnSchema = z.object({
-  /** List of acquired images with metadata. */
+  /** The calibrated light paths. */
   return0: z.array(
     CalibratedLightPathSchema.describe(
-      'Shared state for affine transformation parameters.',
+      'How a step along a column and along a row moves on the sample, for one light path: as the\n    optics predict it, or as it was measured (`newswitch.calibration`).',
     ),
   ),
 });
@@ -60,14 +58,18 @@ export const CalibrateLightPathDefinition: ActionDefinition<
   name: 'calibrate_light_path',
   appKey: 'default',
   description:
-    'Simulate the acquisition of a multidimensional dataset based on the provided configuration.',
+    'Calibrate the light path of every active detector: its pixel-to-stage transform.\n\nThe stage moves in x only, then in y only, at a fixed focus, by as much as shifts the image\nby `SHIFT_OF_FRAME`; the image shifts give the pixel scale (rotation and flip included),\nstored per light path for the frames acquired through it. The stage ends where it started.',
   argsSchema: CalibrateLightPathArgsSchema,
   returnSchema: CalibrateLightPathReturnSchema,
-  lockKeys: ['camera_parameters', 'stage_position'],
+  lockKeys: ['detector', 'motion'],
 };
 
 /**
- * Simulate the acquisition of a multidimensional dataset based on the provided configuration.
+ * Calibrate the light path of every active detector: its pixel-to-stage transform.
+
+The stage moves in x only, then in y only, at a fixed focus, by as much as shifts the image
+by `SHIFT_OF_FRAME`; the image shifts give the pixel scale (rotation and flip included),
+stored per light path for the frames acquired through it. The stage ends where it started.
  */
 export const useCalibrateLightPath = () => {
   return useAction(CalibrateLightPathDefinition);

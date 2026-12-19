@@ -8,101 +8,64 @@ more web-stack-friendly, modern, and maintainable foundation for the same functi
 
 ## Quickstart
 
-You need Python 3.11 or 3.12 with uv, Node 22+, Yarn 1.x and
-[just](https://just.systems/man/en/). Run these commands from the repository root:
+You need Python 3.11+ with uv and Node 20+. The repo uses [just](https://just.systems/man/en/) for task automation. Install it, then:
 
 ```bash
-just install
-just dev         # backend, then frontend: http://localhost:5473
+just install                         # uv sync + yarn install
+cd backend && uv sync --extra agent  # the agent needs the extra 'agent'
+NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent --url <server>
 ```
 
-`just dev` uses `backend/base_config.yaml`. Ports come from the root `.env`:
-backend 8069, frontend 5473. To run with simulated devices, use
-`NEWSWITCH_MODE=virtual just dev`.
-
-### Start with a device YAML
+newswitch is an arkitekt app: `just agent` runs it as an agent that logs in to an arkitekt server and
+is shown in Orkestrator, which provides mikro and draws its UI. That is the standard way to run it.
+To work on the newswitch frontend instead, serve the same app through FastAPI:
 
 ```bash
-NEWSWITCH_CONFIG=configs/machines/openuc2-first-cord-30059.yaml \
-NEWSWITCH_MODE=hardware \
-just dev
+just dev         # mikro (docker), backend, then frontend (will autocodegen) -> http://localhost:5473
 ```
 
-This starts both services. `uv` installs any missing Serial/CAN Python dependencies
-before the backend starts; no separate `uv sync` is needed. Offline startup needs
-those packages installed or cached. Camera packages and manufacturer SDKs are separate.
+Run `just` on its own to see every recipe. Both ports come from the committed root `.env` — see
+[Environment](#environment).
 
-The YAML is validated before either service starts. A missing or invalid file
-stops the command. Hardware connections are established afterwards; an HTTP health
-check alone does not confirm they are connected.
+## The one rule: re-export the schemas when the API changes
 
-The example is our Pi's four-axis Serial setup with one LED output. The mixed
-Serial/CAN profile is `openuc2-first-cord-30059-mixed.yaml` in the same folder.
-Adapt ports, addresses and calibration for other instruments. Paths in the YAML
-refer to the machine running the backend, not the browser's computer.
-See the [configuration examples](backend/configs/demos/README.md).
-
-### Start the backend separately
-
-From `backend/`:
+The frontend's typed hooks are **generated from the backend's schemas** — but not from a running backend.
+What a backend registers is the same on every microscope (the global `app` in
+`backend/newswitch/microscope/registry.py`: every part, whatever the instrument has), so the schemas come
+from a committed export of it, made without any instrument:
 
 ```bash
-uv run --extra uc2 python main.py \
-  --config configs/machines/openuc2-first-cord-30059.yaml \
-  --mode hardware \
-  --port 8069
+just export-schemas   # = cd backend && uv run python -m newswitch.infra.export_schemas
 ```
 
-`--config` selects the device YAML; relative paths resolve against `backend/`.
-`--mode` accepts `hardware` or `virtual`. `--host` and `--port` set the listening
-address and port. Explicit arguments override the corresponding environment
-variables; otherwise the environment and base settings apply. Host and port not given
-come from the root `.env`, as with `just`; a variable exported in the shell wins.
+builds the app registry in-process, takes a snapshot of it — nothing is started — and writes exactly what a
+FastAPI backend serves at `/schemas/implementations`, `/schemas/states` and `/schemas/locks` into
+`frontend/schemas/{implementations,states,locks}.json`. It is the mirror of the blok catalog, which the
+frontend exports for the backend.
 
-`main.py` prints, whatever `log_to_terminal` says, the files in use (base settings, the
-device YAML read and the one saved on exit, the log file) and, once the backend listens, the
-backend URL, the command that starts the frontend (`just dev-frontend` from the repository
-root) with its URL, and how to stop both: the frontend with Ctrl+C in its terminal, the
-backend with Ctrl+C **once**, then wait for `newswitch backend stopped`. A second Ctrl+C
-aborts without saving the device configuration.
+On every `vite dev` and `vite build`, the plugin at `frontend/plugins/generate-app.ts` reads only those files
+(paths set in `frontend/vite.config.ts`) and regenerates the typed hooks in `frontend/src/apps/default/**`.
+No backend is needed for codegen, so `just dev` works on any instrument
+(e.g. `NEWSWITCH_CONFIG=configs/cam-test just dev`) without
+rewriting the generated hooks. A missing export file fails the build and points at `just export-schemas`.
 
-```bash
-uv run python main.py --help
-```
+> **After changing an action, state or lock, run `just export-schemas`** — otherwise the frontend keeps
+> generating from the old export. `just drift-check` catches it.
 
-The same options work with `uv run --extra uc2 python -m newswitch.app`.
-They belong to the Python entrypoint, not to uvicorn or `just dev`.
-
-For this separate-start variant, run `just dev-frontend` in another terminal from
-the repository root. If you change the backend port, pass it there too:
-`BACKEND_PORT=9000 just dev-frontend`.
-
-Run `just` to list the available recipes. See [Environment](#environment) for port
-and frontend URL settings.
-
-## The one rule: the backend comes up first
-
-The frontend is **generated from the backend**. On every `vite dev` and `vite build`, the plugin at
-`frontend/plugins/generate-app.ts` fetches three schema endpoints from a *running* backend —
-`/schemas/implementations`, `/schemas/states`, `/schemas/locks` — and regenerates the typed hooks in
-`frontend/src/apps/default/**` along with `frontend/blok.json`.
-
-If the backend is **not** reachable, the codegen does **not** fail. It warns and silently falls back to
-the committed generated files. 
-
-> **If you start the frontend without the backend, you are developing against stale hooks and nothing will
-> stop you.** `just dev` sequences the two and warns loudly if the backend never came up.
-
-`frontend/blok.json` and `frontend/src/apps/default/**` are **committed on purpose**. Don't gitignore them.
+`frontend/schemas/` and `frontend/src/apps/default/**` are **committed on purpose**.
+Don't gitignore them.
 
 
 ## Common recipes
 
 ```bash
 just install                 # install both halves + activate git hooks
-just dev                     # both, correctly sequenced
-just dev-backend             # backend only  -> :$BACKEND_PORT  (hot-reloads on edit)
-just dev-frontend            # frontend only -> :$FRONTEND_PORT (backend must already be up)
+just agent --url <server>    # agent mode (the standard one): the arkitekt app alone; mikro and the UI come from the server
+just agent-inspect           # what the agent declares, as `arkitekt plugin build` compiles it (no instrument read)
+just dev                     # FastAPI mode: mikro (docker), backend and frontend, correctly sequenced
+just dev-backend             # FastAPI mode, backend only (with mikro) -> :$BACKEND_PORT (hot-reloads on edit)
+just dev-frontend            # frontend only -> :$FRONTEND_PORT (codegen needs no backend)
+just mikro / just mikro-down # start / stop the mikro stack alone (it outlives `just dev`)
 
 just check                   # fmt-check + lint + types + tests
 just fmt                     # ruff format + prettier, in place
@@ -110,7 +73,8 @@ just lint                    # ruff + eslint
 just types                   # tsc against tsconfig.app.json
 just test                    # pytest + vitest
 just test-all                # also runs the backend integration tests
-just drift-check             # is the committed codegen still in sync with the backend?
+just export-schemas          # write the app's schemas into frontend/schemas/
+just drift-check             # are the committed export and codegen still in sync with the backend?
 
 just build                   # frontend bundle + backend wheel/sdist
 just clean                   # nuke .venv, node_modules, dist
@@ -120,12 +84,45 @@ just reset-password user pw   # recovery: set a new password for an existing acc
 just create-admin user pw     # recovery: create a fresh admin account
 ```
 
+### Two ways to serve: arkitekt agent or FastAPI
+
+newswitch is one global, static arkitekt app: `app` in `backend/app.py`, declared at module level. It
+imports and registers directly every action, state, context and startup hook newswitch has, whatever
+the microscope has, and the agent's own pieces and bloks. (FastAPI mode merges the same parts through
+their registries, `app` in `backend/newswitch/microscope/registry.py`; a test holds the two equal.) The microscope is the
+app context, a `Run` of the description `NEWSWITCH_CONFIG` names, read only when it starts. A part it lacks
+(a board, a stage, a detector) is a context its startup hook does not provide: arkitekt fails an action
+that needs it when it is called, and does not start the background tasks that need it. So the app can be
+inspected and compiled into a release without any instrument (`just agent-inspect`, which is what
+`arkitekt plugin build` runs).
+
+Both entry files register the startup hooks that provide `FrameSink`, the detectors send their
+frames to, and `DatasetStore`, an acquisition stores its datasets in, how the frames are watched and the UI.
+
+| Entry file | Run | Registry | Frames | UI | HTTP routes |
+| --- | --- | --- | --- | --- | --- |
+| `backend/app.py` (standard) | `python app.py`, `arkitekt run prod app --context app:load_run`, `just agent` | the global `app` | `LovekitSink` → one lovekit `VideoStream` per detector | the agent's own bloks (`newswitch/infra/ui/agent/`), in the base catalog | none |
+| `backend/main_fastapi.py` | `uvicorn main_fastapi:create --factory`, `just dev` | `create_fastapi_registry` | `FrameBroadcaster` → websocket live view `/stream/...` | the description's `ui`, in the newswitch frontend's catalog | auth, accounts, live view, files, cache |
+
+As an agent, newswitch runs through `arkitekt.run`, logs in to the arkitekt
+server fakts finds (`--url` or `$FAKTS_URL`) and is shown in Orkestrator. It needs the extra `agent`:
+
+```bash
+cd backend && uv sync --extra agent
+NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent   # extra args go to the agent, e.g. --url
+```
+
+The agent serves no HTTP routes: the files and the frame cache that
+`main_fastapi.py` serves (`/files/...`, `/cache/...`) are not reachable from Orkestrator yet. The agent is
+tested offline only, against a fake lovekit client; it has not been run against a real arkitekt
+server, lovekit or LiveKit yet.
+
 ### Codegen drift
 
-Because the generator falls back silently, committed hooks can quietly diverge from the backend.
-`just drift-check` (and the `codegen-drift` CI job) boots the backend, regenerates, and fails if the
-result differs from what's committed. If it fails, run `just dev-backend`, then `cd frontend && yarn build`,
-and commit the regenerated output.
+The committed export and hooks can quietly diverge from the backend if nobody re-exports.
+`just drift-check` (and the `codegen-drift` CI job) re-exports the schemas, runs `yarn build`, and fails if
+`frontend/schemas` or `frontend/src/apps` differ from what's committed — no backend
+is booted. If it fails, commit what it just regenerated.
 
 ### End-to-end tests with Playwright
 
@@ -162,33 +159,30 @@ complete runtime configuration.
 ### End-to-end test for camera
 
 Cameras are driven through [uc2_cam_py](https://github.com/openUC2/UC2_cam_py) (extra `camera`).
-This walkthrough tests the whole chain with its simulated camera, from loading the configuration
+This walkthrough tests the whole chain with its simulated camera, from loading the description
 to the image in a debug window; no camera hardware and no frontend are needed.
 
 **What happens on the way:**
 
-1. `backend/base_config.yaml` is read. `camera_debug_window: true` asks for a window per camera,
-   and `camera_recording_dir` sets where recordings go.
-2. `NEWSWITCH_MODE=hardware NEWSWITCH_CONFIG=configs/camTest_config.yaml` overrides two settings:
-   `use_virtual_microscope: false` (cameras are only used on real hardware) and the device file
-   `configs/camTest_config.yaml`.
-3. `config_io` validates that file, and `adapters.cameras()` finds the camera: a detector
-   (`manufacturer: Simulated`) mapped by a `usb3-vision` controller.
+1. `NEWSWITCH_CONFIG=configs/cam-test/microscope.yml` names the instrument, and `spec.load`
+   reads it. Everything about the camera comes from that one file; only whether it shows a
+   window is a global switch (`camera_debug_window` in `backend/sys_config.yaml`).
+2. It runs as a rig does: what its optics do is read from `predictions.yml` beside it (`just
+   predict cam-test` after changing the description), the camera is opened through uc2_cam_py,
+   and without the extra `camera` the start is refused. Its `settings` section has
+   `camera_recording_dir` (where recordings go).
+3. `cameras()` in `newswitch/instrument/parts.py` finds the camera: the entry of
+   its sensor in `hardware.cameras` (`protocol: usb3-vision`, `vendor: Simulated`).
 4. `build_detector_manager()` creates the `UC2DetectorManager`, which calls
-   `uc2_cam_py.create_camera(..., debug_window=True)`.
+   `uc2_cam_py.create_camera(..., debug_window=True)` when `sys_config.yaml` has
+   `camera_debug_window: true`.
 5. The debug window keeps the camera acquiring, so the window shows the live image from startup.
-
-`camTest_config.yaml` also lists the first HikRobot USB3 camera found (slot 2). Without the MVS SDK
-in the uc2_cam_py build, or without a connected camera, it is skipped with a warning
-(`camera 'hik-cam' skipped: ...`) and only the simulated camera runs.
 
 **Prerequisites:**
 
 - Linux with a graphical session (X11, or Wayland with XWayland: `DISPLAY` must be set).
-- Python 3.12 and a C++ compiler: uc2_cam_py is built from source.
-- For HikRobot cameras only: the MVS SDK at the path `MVS_ROOT` names in `backend/pyproject.toml`
-  (`[tool.uv] config-settings-package`, `/opt/MVS`). Without it uc2_cam_py builds with the
-  simulated camera only, which is all this guide needs.
+- Python 3.12, on 64-bit ARM or x86_64. No camera SDK: the drivers of HikRobot, Daheng and ToupTek
+  are in uc2_cam_py's wheel ([docs/CAMERA-DRIVERS.md](docs/CAMERA-DRIVERS.md)).
 - The extra installed: `just install` (it syncs `--all-extras`) or `cd backend && uv sync --extra camera`.
   Check it with:
 
@@ -196,94 +190,69 @@ in the uc2_cam_py build, or without a connected camera, it is skipped with a war
   cd backend && uv run python -c "import uc2_cam_py; print(uc2_cam_py.vendors())"
   ```
 
-  It prints `['HikRobot', 'Simulated']` with the SDK, `['Simulated']` without.
+  It should print `['HikRobot', 'Daheng', 'ToupTek', 'Simulated', 'V4L2']`, in any order.
 
 **Steps** (paths are relative to `backend/`):
 
-1. Validate the device file:
+1. Validate the description:
 
    ```bash
-   uv run python -m newswitch.config_io configs/camTest_config.yaml
+   uv run python -c "from newswitch.instrument import spec; print(spec.load('../configs/cam-test').detectors())"
    ```
 
-   It should list the controller and the detector `sim-cam` without errors.
+   It should print `['sim_cam']`.
 2. Run the automated camera tests. They use the same simulated camera and never open a window:
 
    ```bash
-   uv run pytest tests/test_uc2_detector.py tests/test_detector_selection.py tests/config_io/test_adapters.py
+   uv run pytest tests/test_uc2_detector.py tests/test_detector_selection.py tests/test_instrument_hardware.py
    ```
 
-3. Start the backend with the camera configuration, from the repository root:
+3. Switch the window on: set `camera_debug_window: true` in `backend/sys_config.yaml` (committed
+   as `false`). Then start the backend on that instrument, from the repository root:
 
    ```bash
-   NEWSWITCH_MODE=hardware NEWSWITCH_CONFIG=configs/camTest_config.yaml just dev-backend
+   NEWSWITCH_CONFIG=configs/cam-test/microscope.yml just dev-backend
    ```
 
 4. A window **"uc2_cam_py debug - Simulated UC2-SIM SN SIM-0001"** opens. It shows a bright
    Gaussian spot that walks row by row over a 5 × 4 grid of the 640 × 480 sensor, 20 images per
-   second. The terminal also prints `Initializing real hardware microscope managers`, followed
-   by repeated `UC2 serial bus error ... reconnecting` warnings. Those come from stage and
-   illumination looking for a UC2 board that is not there; they do not affect the camera.
+   second. Nothing on this instrument moves and it has no board, so only its detector and its
+   tunes are built: no focus routine and no UC2 bus is started for it.
 5. Optional: run `just dev-frontend`. After login, the live view shows the same camera in the
-   browser, next to the debug window.
-6. Optional: record to disk. Call the action `start_live_view_and_save_to_disk` (there is no
-   button yet; the frontend hook is `useStartLiveViewAndSaveToDisk`), e.g. with a token from
-   `/auth/login`:
-
-   ```bash
-   TOKEN=$(curl -s -u <user>:<password> -X POST http://localhost:8069/auth/login \
-     | python3 -c "import json, sys; print(json.load(sys.stdin)['token'])")
-   curl -s -X POST http://localhost:8069/start_live_view_and_save_to_disk \
-     -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-     -d '{"args": {}, "cached": false, "log": true, "capture": false, "ephemeral": false}'
-   ```
-
-   The images are written as a `.uc2rb` file plus a `.json` sidecar to
-   `backend/data/recordings/`, about 12 MB/s here, until `stop_live_view` (same call). A
-   single saved snapshot: `capture_image_and_save_to_disk`.
-7. Stop with Ctrl+C. The window closes and the runtime values are saved to
-   `configs/camTest_config.persistent.yaml`; the main persistent file is not touched.
-
-**Without frontend and `curl`:** the debug console starts the backend like `main.py` and drives
-the detectors from the terminal (status, activate/deactivate, start/stop, exposure, gain, frame
-rate, binning, ROI). It calls only the registered actions, as the frontend does:
-
-```bash
-cd backend
-NEWSWITCH_MODE=hardware NEWSWITCH_CONFIG=configs/camTest_config.yaml BACKEND_PORT=8069 uv run -q python backend_cli.py
-```
-
-`BACKEND_PORT=8069` lets `just dev-frontend` connect at the same time (without it: 8099; unlike
-`python main.py`, `backend_cli.py` does not read the root `.env`). The login is asked for, or taken from `NEWSWITCH_CLI_USER` /
-`NEWSWITCH_CLI_PASSWORD`. Everything the backend itself prints goes to
-`backend/data/backend_cli.log` (follow it with `tail -f`); `--verbose` shows it in the terminal
-instead. `-q` keeps uv's own warnings out.
+   browser, next to the debug window. Capturing works too: the light path is what the description's
+   edges say (here `sample`, `lens_a`, `lens_b` and `sim_cam`).
+6. Optional: record to disk. Set `store_image_data: true` for `sim_cam` in
+   `configs/cam-test/microscope.yml` and restart. Each acquisition session is written as a `.uc2rb`
+   file plus a `.json` sidecar to `backend/data/recordings/`. Because the debug window keeps
+   the camera running, this records continuously, about 12 MB/s here.
+7. Stop with Ctrl+C. The window closes. Nothing is written back: the next start begins from the
+   description's initial values again.
 
 **A real camera:**
 
-1. Copy the two camTest files and point the controller at the hardware: `protocol: gige-vision` or
-   `usb3-vision`. In the detector, set the vendor as uc2_cam_py names it, e.g.
-   `manufacturer: HikRobot`.
-2. Select the camera with `serial_number` in its mapping entry. List the connected cameras with:
+1. Copy `configs/cam-test` and change its camera in `hardware.cameras`: `protocol:
+   gige-vision` or `usb3-vision`, and the vendor as uc2_cam_py names it, e.g. `vendor: HikRobot`.
+   Set the sensor's size and pitch in its cube. `configs/hik-test` and `configs/touptek-test` are
+   such instruments.
+2. Select the camera with `serial_number` in its entry. List the connected cameras with:
 
    ```bash
-   uv run python -c "import uc2_cam_py; print(uc2_cam_py.list_devices())"
+   uv run python -c "import uc2_cam_py; print(uc2_cam_py.list_cameras())"
    ```
 
 3. Remove the `vendor_options`; they are options of the simulated camera only.
 
-Keys and options are described in `backend/configs/README.md`, section "Cameras".
+Keys and options are described in [`configs/README.md`](configs/README.md).
 
 **Troubleshooting:**
 
 | Symptom | Cause |
 | --- | --- |
 | No window, and an error `debug_window=True: no X11 display available` | No display (headless session, or `DISPLAY` not set). The camera works anyway. |
-| No window, and an error `this build has no X11 support` | uc2_cam_py was built without the X11 headers. Install `libX11-devel` (Fedora) or `libx11-dev` (Debian/Ubuntu), then `uv sync --extra camera --reinstall-package uc2-cam-py`. |
-| Warning `uc2_cam_py cannot be imported`, virtual detector used | The extra is not installed, e.g. after a `uv sync` without `--extra camera` / `--all-extras`. |
-| Warning `HikRobot cameras are not available`, `vendors()` only `['Simulated']` | uc2_cam_py was built without the MVS SDK: nothing usable at `MVS_ROOT` (`backend/pyproject.toml`). Install the SDK there, then `uv sync --all-extras --reinstall-package uc2-cam-py`. |
-| No window and no warning | `use_virtual_microscope` is still `true`; check that `NEWSWITCH_CONFIG` reached the backend. |
-| `camera_debug_window` should stay off | Set it to `false` in `backend/base_config.yaml`, e.g. on headless machines. |
+| `ImportError: libX11.so.6` | uc2_cam_py's wheel needs the system's X11 library, also without a window: `libx11-6` (Debian/Ubuntu), `libX11` (Fedora). |
+| The start is refused: `uc2_cam_py cannot be imported` | The extra is not installed. Its twin (`just simulate cam-test`) renders the camera instead. |
+| No window and no error | `camera_debug_window` is `false` in `backend/sys_config.yaml`, or it runs on its twin (`just simulate`), which opens no camera; check that `NEWSWITCH_CONFIG` reached the backend. |
+| `camera_debug_window` should stay off | Set it to `false` in `backend/sys_config.yaml` (the default), e.g. on headless machines. It applies to every instrument. |
 
 ### Commits
 
@@ -300,9 +269,9 @@ just down-hard   # ALSO drops the named volumes - see below
 just logs
 ```
 
-Compose is the one path with **no schema race**: the frontend's `depends_on` waits on a backend
-healthcheck. The probe hits `/health`, which is public and needs no credentials; because uvicorn
-serves nothing until startup completes, a healthy backend is also one whose schema endpoints answer.
+The frontend container's codegen reads the committed schema export (`frontend/schemas/`), so it does not
+need the backend container. Compose's backend healthcheck probes `/health`, which is public and needs no
+credentials.
 
 
 ## Authentication
@@ -314,7 +283,7 @@ one role (`admin`/`operator`/`viewer`/`analyst`). Accounts and sessions live in 
 sessions, audit trail).
 
 On a completely fresh clone, with no accounts yet, the backend seeds one `admin` account from the
-legacy single-account file if present:
+single-account file `auth.yaml` if present:
 
 ```bash
 cp backend/auth.example.yaml backend/auth.yaml   # optional, then edit the password
@@ -337,8 +306,8 @@ just create-admin rescue rescue-pass  # every admin locked out: create a fresh o
 ### How it works
 
 `POST /auth/login` takes HTTP Basic, checks the password (argon2) against `backend/auth.db`, and returns
-a random, revocable session token — unlike the legacy single-account token, a restart does *not* log
-everyone out, but `POST /auth/logout` (or a password change) revokes just that one session. The
+a random, revocable session token: a restart does *not* log
+anyone out, but `POST /auth/logout` (or a password change) revokes just that one session. The
 frontend keeps the token in `localStorage` until logout.
 
 The token then has to reach the backend over transports that carry credentials differently, because a
@@ -350,9 +319,10 @@ browser will only let you set headers on some of them:
 | Websockets (`/ws`, `/stream/*`) | the first message after connect - a `WebSocket` cannot set headers |
 | Images and zarr chunks | `?token=` - three.js' `TextureLoader` and zarrita cannot set headers either |
 
-`/health`, `/auth/login` and `/schemas/*` stay public. `/schemas/*` has to be - the frontend's codegen
-reads it at build time, before anyone could have logged in - and it exposes only the shape of the API,
-no data and no control.
+`/health`, `/auth/login` and `/schemas/*` stay public. `/schemas/*` is served for tools and inspection
+(`just export-schemas` writes the same objects from a registry snapshot without calling it, the
+frontend's codegen reads the committed export),
+and it exposes only the shape of the API, no data and no control.
 
 A rejected websocket closes with code **1008**, which the frontend treats as "log out", distinct from a
 dropped connection it should retry.
@@ -362,12 +332,16 @@ dropped connection it should retry.
 
 ### Ports live in the root `.env`
 
-Every port is defined **once**, in the committed root `.env` (defaults, not secrets):
+Every port is defined **once**, in the committed root `.env` (defaults, not secrets), beside the
+microscope to run:
 
 ```dotenv
 BACKEND_HOST=0.0.0.0
-BACKEND_PORT=8099
-FRONTEND_PORT=5173
+BACKEND_PORT=8069
+NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml
+FRONTEND_PORT=5473
+MIKRO_PORT=6580
+RUSTFS_PORT=6890
 ```
 
 It propagates everywhere from there:
@@ -376,22 +350,20 @@ It propagates everywhere from there:
 | --- | --- |
 | `just` | `set dotenv-load` — exported into every recipe, and used for `wait-backend`'s health URL |
 | `docker compose` | interpolation for the published ports, plus an `environment:` block so the value also reaches inside each container |
-| `frontend/.env`, `.env.docker` | `${BACKEND_PORT:-8099}` in the URLs; an exported value wins, the fallback keeps a bare `yarn dev` working |
+| `frontend/.env`, `.env.docker` | `${BACKEND_PORT:-8099}` in the URLs; an exported value wins, the fallback (not the root `.env`'s value) keeps a bare `yarn dev` working |
 | `vite.config.ts` | `server.port` / `preview.port` from `FRONTEND_PORT` |
-| backend | `newswitch.app:main` (`python main.py`) loads the file itself, exported values win; `backend/test.py` reads `os.environ`; the Dockerfile sets matching `ENV` defaults |
-| CI | a "Load the ports from .env" step exports them into `$GITHUB_ENV` |
+| backend | `os.environ` in `main_fastapi:main`, `--port` from `just`; the Dockerfile has `ENV` defaults of its own, which compose overrides |
+| Playwright | `frontend/playwright.config.ts` reads `FRONTEND_PORT` from the file, and starts `just dev-e2e` |
 
 To change a port for one run, export it — a shell variable beats the file in all of the above:
 
 ```bash
-BACKEND_PORT=9000 just dev      # backend, health check, codegen URLs and vite all follow
+BACKEND_PORT=9000 just dev      # backend, health check, frontend URLs and vite all follow
 BACKEND_PORT=9000 just up       # same for compose (published port + container port)
 ```
 
-To change it for good, edit the root `.env`. One caveat: `frontend/blok.json` records the schema URLs it
-was generated from, ports included, so a *permanent* port change means regenerating and committing it.
-An ad-hoc `BACKEND_PORT=... yarn dev` will dirty that file — `git checkout -- frontend/blok.json` after.
-CI is unaffected: it reads the same `.env`.
+To change it for good, edit the root `.env`. Codegen reads the committed export, not a backend URL, so a
+port change does not touch the generated files.
 
 ### Frontend URLs
 
@@ -402,13 +374,12 @@ gitignored):
 ```dotenv
 VITE_BACKEND_URL=http://my-lab-box:${BACKEND_PORT:-8099}
 VITE_WEBSOCKET_URL=ws://my-lab-box:${BACKEND_PORT:-8099}/ws
-VITE_SCHEMA_IMPLEMENTATION_URL=http://my-lab-box:${BACKEND_PORT:-8099}/schemas/implementations
-VITE_SCHEMA_STATES_URL=http://my-lab-box:${BACKEND_PORT:-8099}/schemas/states
-VITE_SCHEMA_LOCKS_URL=http://my-lab-box:${BACKEND_PORT:-8099}/schemas/locks
 ```
 
-Apart from `BACKEND_HOST` / `BACKEND_PORT`, the backend reads no `.env` — the rest is configured in
-`backend/base_config.yaml`, read by `ImswitchConfig` (`backend/newswitch/app.py`).
+Apart from `BACKEND_HOST`, `BACKEND_PORT`, `NEWSWITCH_CONFIG` (which microscope to run, by default the
+fake one) and, in FastAPI mode, `MIKRO_URL`, `MIKRO_DATALAYER_URL` and `MIKRO_TOKEN` (where a mikro is;
+`just dev` and `just dev-backend` set them for the stack they start), the backend reads no `.env`: everything about a microscope, how it runs
+included, is in its `microscope.yml` ([`configs/README.md`](configs/README.md)).
 
 ## Releases
 
@@ -417,6 +388,8 @@ One version for the whole repo, one tag (`vX.Y.Z`), **GitHub Releases only**.
 Pushing [conventional commits](https://www.conventionalcommits.org/) to `main` triggers
 `.github/workflows/release.yml`, which runs semantic-release from the root `release.config.cjs`. It bumps
 `backend/pyproject.toml` **and** `frontend/package.json` to the same version, rebuilds the frontend *after*
+that bump, builds the backend wheel and sdist, commits the bump and `CHANGELOG.md`, and attaches
+`blok.zip`, the wheel and the sdist to the GitHub Release.
 
 Preview what a release would do, without tagging or pushing:
 
@@ -426,5 +399,5 @@ just release-dry
 
 
 A full local dry run also needs a `GITHUB_TOKEN` in the environment (the GitHub plugin verifies auth even
-in `--dry-run`). In CI, both the URL and the token come from the Actions checkout automatically.
+in `--dry-run`). In CI, the workflow passes in its own `secrets.GITHUB_TOKEN`.
 

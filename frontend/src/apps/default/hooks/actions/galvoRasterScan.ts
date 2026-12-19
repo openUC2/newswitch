@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { useAction, type ActionDefinition } from '@/lib/rekuest/task';
+import { useAction, type ActionDefinition } from '@/lib/arkitekt/task';
 
 // --- Shared Models ---
 
 // --- Schemas ---
 export const GalvoRasterScanArgsSchema = z.object({
+  board: z.string(),
   x_min: z.number().nullable().optional(),
   x_max: z.number().nullable().optional(),
   y_min: z.number().nullable().optional(),

@@ -6,14 +6,14 @@ protocol, which is the seam `create_app` actually uses.
 """
 
 import sqlite3
-from pathlib import Path
 import time
+from pathlib import Path
 
 import pytest
 from argon2.exceptions import VerifyMismatchError
 
-from newswitch.auth import UserStoreAuthenticator
-from newswitch.users import (
+from newswitch.infra.accounts.auth import UserStoreAuthenticator
+from newswitch.infra.accounts.store import (
     Role,
     User,
     UserAlreadyExistsError,
@@ -54,7 +54,7 @@ def test_duplicate_username_is_rejected(store: UserStore) -> None:
 
 def test_invalid_role_is_rejected_at_the_database_level(store: UserStore) -> None:
     """The CHECK constraint is a second line of defence behind the `Role` enum."""
-    with store._connect() as connection, pytest.raises(Exception):  # noqa: PT011
+    with store._connect() as connection, pytest.raises(sqlite3.IntegrityError):
         connection.execute(
             "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
             ("mallory", "hash", "superuser"),
@@ -257,7 +257,7 @@ def test_authenticator_login_issues_a_working_session(store: UserStore) -> None:
 
 def test_authenticator_rejects_wrong_credentials(store: UserStore) -> None:
     """A wrong password must not issue a session."""
-    from rekuest_next.contrib.fastapi.auth import AuthenticationError
+    from arkitekt_fastapi.auth import AuthenticationError
 
     store.create_user("alice", "hunter2", Role.OPERATOR)
     authenticator = UserStoreAuthenticator(store)
@@ -375,7 +375,7 @@ def test_authenticator_records_login_success(store: UserStore) -> None:
 
 def test_authenticator_records_login_failure(store: UserStore) -> None:
     """A wrong password is recorded too - what an audit trail is for."""
-    from rekuest_next.contrib.fastapi.auth import AuthenticationError
+    from arkitekt_fastapi.auth import AuthenticationError
 
     store.create_user("alice", "hunter2", Role.OPERATOR)
     with pytest.raises(AuthenticationError):

@@ -1,0 +1,54 @@
+{
+  "count": 7,
+  "locks": {
+    "expanse_state": {
+      "key": "expanse_state",
+      "definition": {
+        "key": "expanse_state",
+        "description": "Lock definition for expanse_state"
+      }
+    },
+    "motion": {
+      "key": "motion",
+      "definition": {
+        "key": "motion",
+        "description": "Lock definition for motion"
+      }
+    },
+    "swap": {
+      "key": "swap",
+      "definition": {
+        "key": "swap",
+        "description": "Lock definition for swap"
+      }
+    },
+    "tune": {
+      "key": "tune",
+      "definition": {
+        "key": "tune",
+        "description": "Lock definition for tune"
+      }
+    },
+    "detector": {
+      "key": "detector",
+      "definition": {
+        "key": "detector",
+        "description": "Lock definition for detector"
+      }
+    },
+    "io": {
+      "key": "io",
+      "definition": {
+        "key": "io",
+        "description": "Lock definition for io"
+      }
+    },
+    "galvo": {
+      "key": "galvo",
+      "definition": {
+        "key": "galvo",
+        "description": "Lock definition for galvo"
+      }
+    }
+  }
+}

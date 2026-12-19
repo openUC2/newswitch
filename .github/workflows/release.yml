@@ -5,6 +5,7 @@ on:
     branches: [main]
 
 permissions:
+  actions: write # start build-container
   contents: write
   issues: write
   pull-requests: write
@@ -37,9 +38,8 @@ jobs:
       - name: Install frontend deps
         run: yarn --cwd frontend install --frozen-lockfile
 
-      # --no-extra camera: uc2_cam_py is left out as in CI (see ci.yml)
       - name: Install backend deps
-        run: uv sync --all-extras --no-extra camera --dev
+        run: uv sync --all-extras --dev
         working-directory: backend
 
       - name: Backend tests
@@ -48,6 +48,7 @@ jobs:
 
       # Drives everything: bumps both versions, builds both, commits, tags, uploads.
       - name: Semantic release
+        id: release
         uses: cycjimmy/semantic-release-action@v4
         with:
           semantic_version: 24.2.9
@@ -58,5 +59,13 @@ jobs:
             @semantic-release/exec@7.1.0
             @semantic-release/git@11.0.1
             @semantic-release/github@12.0.9
+            conventional-changelog-conventionalcommits@8.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The tag was pushed with GITHUB_TOKEN, which starts no workflow - except by asking for it.
+      - name: Build the container image of the release
+        if: steps.release.outputs.new_release_published == 'true'
+        run: gh workflow run build-container.yml --ref "v${{ steps.release.outputs.new_release_version }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

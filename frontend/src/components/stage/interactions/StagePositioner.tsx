@@ -1,10 +1,26 @@
-import { useMoveStage } from "@/apps/default/hooks/actions";
-import { useStageState } from "@/apps/default/hooks/states/StageState";
+import { useMoveTo } from "@/apps/default/hooks/actions";
 import { Html, Line } from "@react-three/drei";
 import { useState } from "react";
 import type { Vector3 } from "three";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useLookingAt, useViewDetector } from "@/lib/microscope/space";
+
+/**
+ * Brings a point of the scene's sample to the middle of the view's image, in x and y only: a click
+ * on the scene says nothing about focus. The server finds what to move (`move_to`): "the sample" is
+ * the one the view's camera sees.
+ */
+const useMoveViewTo = () => {
+  const { assign } = useMoveTo();
+  const looking = useViewDetector();
+  return (x: number, y: number) => {
+    assign({
+      position: { system: "sample", coordinates: { x, y } },
+      detector: looking?.name,
+    });
+  };
+};
 import { useModeStore } from "@/store/modeStore";
 
 /**
@@ -57,8 +73,7 @@ export const ClickWidget = ({
   position: Vector3;
   onClose: () => void;
 }) => {
-  const { data: stageState } = useStageState({ subscribe: true });
-  const { assign: moveToPosition } = useMoveStage();
+  const moveTo = useMoveViewTo();
 
   return (
     <Html position={position} center distanceFactor={1}>
@@ -85,13 +100,7 @@ export const ClickWidget = ({
         )}
         <Button
           onClick={() => {
-            moveToPosition({
-              x: (stageState?.x || 0) - position.x,
-              y: (stageState?.y || 0) - position.y,
-              z: 0,
-              is_absolute: true,
-              step_size: 10,
-            });
+            moveTo(position.x, position.y);
             onClose();
           }}
           className="w-full mt-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white py-1 px-2 rounded"
@@ -111,8 +120,8 @@ export const ClickWidget = ({
 export const StagePositioner = () => {
   const interactionMode = useModeStore((s) => s.interactionMode);
   const [clickPoint, setClickPoint] = useState<Vector3 | null>(null);
-  const { data: stageState } = useStageState({ subscribe: true });
-  const { call: moveToPosition } = useMoveStage();
+  const moveTo = useMoveViewTo();
+  const lookingAt = useLookingAt();
 
   if (interactionMode !== "MOVE") return null;
 
@@ -120,21 +129,16 @@ export const StagePositioner = () => {
     <group>
       {/* Invisible Catch-All Plane for Pointer Events */}
       <mesh
-        position={[0, 0, -2]} // Placed safely below the stage and grid
+        // Below the stage and its grid, around where the view is
+        position={[lookingAt?.x ?? 0, lookingAt?.y ?? 0, -2]}
         onClick={async (e) => {
           e.stopPropagation();
           setClickPoint(e.point);
-          moveToPosition({
-            x: (stageState?.x || 0) - e.point.x,
-            y: (stageState?.y || 0) - e.point.y,
-            z: 0,
-            is_absolute: true,
-            step_size: 10,
-          });
+          moveTo(e.point.x, e.point.y);
         }}
       >
-        {/* A massive plane to ensure you can click anywhere in the expanse */}
-        <planeGeometry args={[10000, 10000]} />
+        {/* Wider than any holder, so that anywhere on the sample can be clicked */}
+        <planeGeometry args={[300000, 300000]} />
         <meshBasicMaterial visible={false} />
       </mesh>
 
