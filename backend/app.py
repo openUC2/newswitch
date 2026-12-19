@@ -1,6 +1,6 @@
 """newswitch as an arkitekt app: the agent Orkestrator shows. The standard way to run newswitch.
 
-    NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent --url <server>
+    NEWSWITCH_CONFIG=configs/setups/fake-microscope/microscope.yml just agent --url <server>
     NEWSWITCH_CONFIG=... uv run --extra agent python app.py --url <server>
     NEWSWITCH_CONFIG=... uv run --extra agent arkitekt run prod app --context app:load_run --url <server>
     uv run --extra agent arkitekt inspect all app        # what it declares, without an instrument
@@ -58,7 +58,8 @@ from newswitch.managers.protocols.frame_sink import FrameSink
 from newswitch.microscope import registry
 from newswitch.microscope.registry import DESCRIPTION, IDENTIFIER, VERSION
 from newswitch.microscope.run import Run
-from newswitch.settings import BACKEND_DIR, load_settings
+from newswitch.paths import BACKEND_DIR
+from newswitch.settings import load_settings
 
 
 def cameras_of(instrument: Instrument) -> list[CameraStream]:
@@ -89,6 +90,7 @@ def load_run() -> Run:
 
     Raises:
         SpecError: None is named, or what is named is no valid description.
+        ConfigError: The general configuration or the user's is missing or not what it must be.
     """
     return Run.of(
         load_settings()
@@ -126,7 +128,7 @@ def main(current: Run | None = None) -> None:
     ``--force`` takes over a connection the server still holds for this agent (one that was not
     closed, say, and has not timed out yet); without it such a start is refused.
     """
-    # As sys_config.yaml says: what newswitch says at INFO (the firmware check, how the camera
+    # As the general configuration says: what newswitch says at INFO (the firmware check, how the camera
     # streams keep up) is in the log file; on the terminal with log_to_terminal: info.
     setup_logging()
     current = current if current is not None else load_run()

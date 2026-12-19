@@ -31,7 +31,7 @@ from newswitch.states.autofocus import AutofocusState
 from tests.conftest import acquisition, run_settings
 from tests.test_acquire import RecordingStore, sample_of
 
-INSTRUMENT = Path(__file__).parents[2] / "configs" / "light-sheet"
+INSTRUMENT = Path(__file__).parents[2] / "configs" / "setups" / "light-sheet"
 
 
 @pytest.fixture(scope="module")

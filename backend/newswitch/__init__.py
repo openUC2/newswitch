@@ -6,7 +6,8 @@ Start at ``backend/main.py`` (how it is built and served: ``app.py``, the arkite
 
 The microscope:
 
-- `settings`: how it runs (``NEWSWITCH_CONFIG`` names the description that says);
+- `settings`: how it runs: the microscope ``NEWSWITCH_CONFIG`` names, for the user ``NEWSWITCH_USER``
+  names (`user_config`), with what holds for all of them (`general_config`);
 - `instrument`: the description (`microscope.yml`), what follows from it, how it reaches hardware;
 - `microscope`: the parts it has (`parts`) and the app registry they fill (`registry`);
 - `actions`, `routines`: what the app offers, per part;

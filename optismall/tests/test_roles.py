@@ -12,14 +12,14 @@ import yaml
 from arkitekt import Task
 from main_fastapi import create_fastapi_registry
 from newswitch.actions import values as actions
-from newswitch.managers.drivers.base import register_driver
 from newswitch.instrument import spec
 from newswitch.instrument.roles import Roles
-from newswitch.microscope.parts import Microscope
-from newswitch.routines.autofocus import run_autofocus
+from newswitch.managers.drivers.base import register_driver
 from newswitch.managers.services.stage import stage_of, where
 from newswitch.managers.services.values import Values
-from newswitch.settings import CONFIGS_DIR
+from newswitch.microscope.parts import Microscope
+from newswitch.paths import SETUPS_DIR
+from newswitch.routines.autofocus import run_autofocus
 
 from optismall.compiler import influences
 from optismall.roles import roles_of
@@ -27,7 +27,7 @@ from optismall.twin.drivers import Simulated
 from optismall.twin.parts import build_microscope
 from tests.conftest import run_settings, wired_only
 
-INSTRUMENTS = CONFIGS_DIR
+INSTRUMENTS = SETUPS_DIR
 FAKE = INSTRUMENTS / "fake-microscope"
 CAM_TEST = INSTRUMENTS / "cam-test"
 

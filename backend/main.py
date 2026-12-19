@@ -1,7 +1,7 @@
 """newswitch: how a running microscope is put together. Start here.
 
-    NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent --url <server>  # app.py
-    NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just dev                   # main_fastapi.py
+    NEWSWITCH_CONFIG=configs/setups/fake-microscope/microscope.yml just agent --url <server>  # app.py
+    NEWSWITCH_CONFIG=configs/setups/fake-microscope/microscope.yml just dev                   # main_fastapi.py
     uv run python main.py [arkitekt | fastapi]
 
 newswitch is an arkitekt app (``app.py``), which Orkestrator shows: the standard way to run it. The
@@ -18,8 +18,9 @@ register the same, and both start the same way:
              - `main_fastapi`: adds the websocket live view's `FrameBroadcaster` and the
                description's ``ui`` bloks (the newswitch frontend's catalog), and serves it with
                auth, accounts, live view, files and the cache;
-3. settings  `newswitch.settings.load_settings`: the ``settings`` section of the instrument
-             ``NEWSWITCH_CONFIG`` names, read when it starts;
+3. settings  `newswitch.settings.load_settings`: the instrument ``NEWSWITCH_CONFIG`` names, the
+             folders of the user ``NEWSWITCH_USER`` names (``configs/users``) and the general
+             configuration (``configs/general``), read when it starts;
 4. devices   `newswitch.settings.load_devices`: the instrument the settings point at, its
              ``microscope.yml`` (``configs/README.md``), which is only ever read. Together
              they are the app context, a `newswitch.microscope.run.Run`; a part the instrument

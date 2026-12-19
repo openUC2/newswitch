@@ -11,10 +11,11 @@ import numpy as np
 import pytest
 from newswitch.calibration.mount import bright_spot, calibrate_mount
 from newswitch.calibration.states import MountCalibrationState
+from newswitch.instrument import spec
 from newswitch.managers.drivers.uc2.actuators import Laser, LedArray, Stepper
 from newswitch.managers.drivers.uc2.dispatch import dispatch_uc2_events
-from newswitch.instrument import spec
-from newswitch.settings import CONFIGS_DIR, load_settings
+from newswitch.paths import SETUPS_DIR
+from newswitch.settings import load_settings
 
 from optismall.simulate import Twin
 from optismall.twin.parts import build_microscope, twin_parts
@@ -22,7 +23,7 @@ from optismall.twin.simulator import SimulatedMicroscope
 from optismall.twin.uc2_bus import VirtualUC2Bus
 from tests.conftest import run_settings
 
-FRAME = CONFIGS_DIR / "johannes-frame"
+FRAME = SETUPS_DIR / "johannes-frame"
 
 
 def pinhole_um(instrument: spec.Instrument) -> tuple[float, float]:

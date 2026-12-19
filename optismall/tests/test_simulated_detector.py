@@ -13,22 +13,22 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
-from newswitch.managers.drivers import readout
 from newswitch.instrument import parts, spec
-from newswitch.microscope.parts import Microscope
-from newswitch.models.devices import AxisWindow
+from newswitch.managers.drivers import readout
 from newswitch.managers.protocols import DetectorManager
 from newswitch.managers.protocols.detector import DetectorFrame
-from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.managers.services.values import Values
-from newswitch.settings import CONFIGS_DIR
+from newswitch.microscope.parts import Microscope
+from newswitch.models.devices import AxisWindow
+from newswitch.paths import SETUPS_DIR
+from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.states.detector import DetectorState
 
 from optismall.twin.detector import SimulatedDetectorManager
 from optismall.twin.parts import build_microscope
 from tests.conftest import RecordingBroadcaster, run_settings, wait_until
 
-FAKE = CONFIGS_DIR / "fake-microscope"
+FAKE = SETUPS_DIR / "fake-microscope"
 
 
 @pytest.fixture

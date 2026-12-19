@@ -26,7 +26,7 @@ from tests.conftest import run_settings
 from tests.test_acquire import RecordingStore, StateStore, sample_of
 from tests.test_space import AWAY, bead_misses, on_beads, placed_by_metadata
 
-DUAL = Path(__file__).parents[2] / "configs" / "dual-sample"
+DUAL = Path(__file__).parents[2] / "configs" / "setups" / "dual-sample"
 #: The middle of a 75 x 25 mm slide, in its sample's micrometres (from its corner).
 MIDDLE = (37_500.0, 12_500.0)
 

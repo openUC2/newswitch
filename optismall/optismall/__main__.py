@@ -4,7 +4,7 @@
     python -m optismall check <instrument>                   # the whole loop, with images
     python -m optismall simulate <instrument> [--mode virtual] [--test-pattern] [--fastapi] [...]
 
-With no instrument, ``predict`` takes every instrument of ``configs`` and the reference
+With no instrument, ``predict`` takes every instrument of ``configs/setups`` and the reference
 microscope.
 """
 
@@ -15,15 +15,16 @@ import sys
 from pathlib import Path
 
 from newswitch.logging_setup import console, setup_logging
+from newswitch.paths import SETUPS_DIR
 from newswitch.reference import REFERENCE_INSTRUMENT
-from newswitch.settings import CONFIGS_DIR, description_path
+from newswitch.settings import description_path
 
 report = console("optismall")
 
 
 def _every_instrument() -> list[Path]:
-    """Every instrument of ``configs`` (a folder with a description), and the reference."""
-    found = sorted(path.parent for path in CONFIGS_DIR.glob("*/microscope.yml"))
+    """Every instrument of ``configs/setups`` (a folder with a description), and the reference."""
+    found = sorted(path.parent for path in SETUPS_DIR.glob("*/microscope.yml"))
     return [*found, REFERENCE_INSTRUMENT]
 
 
@@ -56,7 +57,7 @@ def simulate(argv: list[str]) -> int:
     from optismall.twin.parts import MODES
 
     parser = argparse.ArgumentParser(prog="optismall simulate")
-    parser.add_argument("instrument", help="a folder of configs, or a path")
+    parser.add_argument("instrument", help="a folder of configs/setups, or a path")
     parser.add_argument("--mode", choices=MODES, default="everything")
     parser.add_argument(
         "--test-pattern", action="store_true", help="streams send the time, not frames"

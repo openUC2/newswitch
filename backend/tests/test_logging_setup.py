@@ -1,6 +1,6 @@
 """Tests of the backend's logging: levels, log file, console loggers and libraries.
 
-The autouse fixture `log_dir` (conftest) points relative log files and ``sys_config.yaml`` at a
+The autouse fixture `log_dir` (conftest) points relative log files and the general configuration at a
 folder of the test's own and undoes what `configure_logging` changed.
 """
 
@@ -256,8 +256,10 @@ def test_uc2_cam_py_takes_a_logger_of_the_newswitch_tree(log_dir: Path) -> None:
 # --- setup_logging: what the entry points call
 
 
-def test_setup_logging_reads_sys_config(log_dir: Path, capsys: pytest.CaptureFixture) -> None:
-    """Levels and file come from sys_config.yaml (here: warn, debug, the test's log folder)."""
+def test_setup_logging_reads_the_general_config(
+    log_dir: Path, capsys: pytest.CaptureFixture
+) -> None:
+    """Levels and file come from the general configuration (here: warn, debug, the test's log folder)."""
     setup_logging()
     logging.getLogger("test.setup").info("only in the file")
     _flush()

@@ -3,7 +3,7 @@
     just canbus                          # what changes: commands, answers, moves, state changes
     just canbus --all                    # every frame, the periodic ones that repeat too
     just canbus --node Z --node laser    # only these nodes (a name from the node map, or an id)
-    just canbus --channel can0 --config configs/johannes-frame
+    just canbus --channel can0 --config configs/setups/johannes-frame
 
 It only listens: it opens a socket of its own on the SocketCAN interface and sends nothing, so it
 runs beside the agent (the kernel hands every socket on the host the frames the others send). A

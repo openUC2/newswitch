@@ -21,6 +21,7 @@ from newswitch import models, states
 from newswitch.calibration.manager import CalibrationManager
 from newswitch.calibration.states import CalibrationState
 from newswitch.calibration.store import CalibrationStore
+from newswitch.general_config import load_general_config
 from newswitch.instrument import parts as instrument_parts
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.hardware import Hardware
@@ -62,7 +63,6 @@ from newswitch.states.optics import OpticsState
 from newswitch.states.space import SpaceState
 from newswitch.states.uc2 import UC2State
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
-from newswitch.sys_config import load_sys_config
 
 logger = logging.getLogger(__name__)
 
@@ -196,8 +196,8 @@ def build_detector_manager(
     them; with no detector, a manager of none.
 
     Wired cameras without uc2_cam_py (the extra "camera") are an error: startup fails. One that is
-    not connected is left out, with a warning. ``camera_debug_window`` of ``sys_config.yaml`` opens uc2_cam_py's debug
-    window per camera; it is read only when cameras are opened.
+    not connected is left out, with a warning. ``camera_debug_window`` of the general configuration
+    opens uc2_cam_py's debug window per camera; it is read only when cameras are opened.
     """
     if parts is not None and parts.detector is not None:
         return parts.detector(instrument, detector_state, values, step)
@@ -217,7 +217,7 @@ def build_detector_manager(
         cameras=cameras,
         vendor_options=vendor_options,
         recording_dir=settings.camera_recording_dir,
-        debug_window=load_sys_config().camera_debug_window,
+        debug_window=load_general_config().camera_debug_window,
     )
 
 

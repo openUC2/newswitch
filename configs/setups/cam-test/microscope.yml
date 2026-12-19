@@ -1,0 +1,67 @@
+# One simulated uc2_cam_py camera and nothing else: no board, no stage, no light of its own to
+# control. Start the backend with
+#   NEWSWITCH_CONFIG=configs/setups/cam-test/microscope.yml
+# (needs the extra "camera": uv sync --extra camera). Walkthrough: "End-to-end test for camera" in
+# the repository's README.md.
+
+spec: newswitch/instrument/v0
+name: cam-test
+
+cubes:
+  sample:
+    element:
+      kind: sample
+      simulation: gfp-beads
+      simulations:   # what can be on it; simulation: says which is
+        gfp-beads:
+          fluorophore: egfp
+          absorbed: 1.0e-4
+          transmit: 0.9
+          reflect: 1.0e-6
+          pattern: {beads: 3600, radius: 10 um, depth: 4 um}
+
+  # Nothing can be imaged without lenses: two alike, so a pixel on the sample is a pixel on the sensor.
+  lens_a:
+    element: {kind: lens, f: 50 mm, na: 0.1, immersion: air}
+
+  lens_b:
+    element: {kind: lens, f: 50 mm}
+
+  sim_cam:
+    element:
+      kind: sensor
+      axes: {x: {size: 640, pitch: 5.86 um}, y: {size: 480, pitch: 5.86 um}}
+      readout: scmos
+    tunes:
+      frame_rate: {initial: 20 Hz, min: 1 Hz, max: 100 Hz, step: 1 Hz}
+      exposure: {initial: 10 ms, step: 1 ms, min: 1 ms, max: 10 s}
+      gain: {initial: 0 dB, step: 1 dB, min: 0 dB, max: 40 dB}
+      binning: {initial: 1, min: 1, max: 4, step: 1}
+
+illumination: []
+
+detection:
+  - {from: sample, to: lens_a, distance: focus}
+  - {from: lens_a, to: lens_b, distance: 100 mm}
+  - {from: lens_b, to: sim_cam, distance: focus}
+
+hardware:
+  cameras:
+    sim_cam:
+      protocol: usb3-vision
+      vendor: Simulated   # uc2_cam_py simulates it: a Gaussian spot walking over the sensor
+      buffer_size: 8
+      store_image_data: false  # true records every image to camera_recording_dir
+      vendor_options: {sensor_width: 640, sensor_height: 480, frame_rate: 20.0}
+
+# What the frontend shows: bloks in blok language v2, checked against the catalog the frontend
+# publishes (newswitch/infra/ui/newswitch-catalog.json). `catalog` names the version they were written
+# against; the blok marked default is shown first. A blok naming an action this microscope does not
+# have is refused at startup.
+ui:
+  catalog: newswitch@10
+  bloks:
+    view-camera:
+      description: 'Camera: the live image of the camera, its sensor and its settings.'
+      default: true
+      file: view.bsx

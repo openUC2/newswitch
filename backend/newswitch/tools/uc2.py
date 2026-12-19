@@ -243,7 +243,7 @@ def main(argv: list[str] | None = None) -> None:
         "-v",
         "--verbose",
         action="store_true",
-        help="log_to_terminal: info, whatever sys_config.yaml says",
+        help="log_to_terminal: info, whatever the general configuration says",
     )
     args = parser.parse_args(argv)
     setup_logging(terminal="info" if args.verbose else None)

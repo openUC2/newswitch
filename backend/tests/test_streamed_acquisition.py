@@ -591,7 +591,7 @@ def test_a_streamed_record_is_declared_with_its_store(fake_native: type[FakeUplo
     )
     client.rath = SimpleNamespace(query=query)  # type: ignore[attr-defined]
     client._headers = lambda task: None  # type: ignore[attr-defined]
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / "johannes-frame")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / "johannes-frame")
     store = MikroDatasetStore(client, instrument, SimpleNamespace())  # type: ignore[arg-type]
     record_stream = store.stream((1, 3, 1, 64, 64), "uint8", tuple(DIMS), 3)
     record_stream.write(0, 0, 0, FrameMemory.of_array(np.zeros((3, 64, 64), np.uint8)))
@@ -643,7 +643,7 @@ def test_a_streamed_pyramid_is_declared_with_each_levels_store_and_place(
     )
     client.rath = SimpleNamespace(query=query)  # type: ignore[attr-defined]
     client._headers = lambda task: None  # type: ignore[attr-defined]
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / "johannes-frame")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / "johannes-frame")
     store = MikroDatasetStore(client, instrument, SimpleNamespace())  # type: ignore[arg-type]
     shape = (1, 3, 1, 1024, 768)  # 1024 -> 512 -> 256: three levels
     record_stream = store.stream(shape, "uint8", tuple(DIMS), 3, pyramid=True)
@@ -692,7 +692,7 @@ def test_a_record_held_in_memory_is_declared_with_the_same_pyramid() -> None:
 
     created: list[dict[str, Any]] = []
     client = SimpleNamespace(create_array_dataset=lambda **kwargs: created.append(kwargs))
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / "johannes-frame")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / "johannes-frame")
     store = MikroDatasetStore(client, instrument, SimpleNamespace())  # type: ignore[arg-type]
     data = np.random.default_rng(2).integers(0, 255, (1, 1, 2, 600, 300), dtype=np.uint8)
     axes = tuple(

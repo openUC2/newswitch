@@ -1,0 +1,2607 @@
+optikit-report: '0.2'
+design:
+  name: FRAME fluorescence (HIK camera)
+  description: 'The FRAME configurator''s fluorescence setup (fluorescence OPM with the 488 nm LED and the 488/561
+    filter cube, 20x/0.4 objective, single mount, LED + condenser head, diffuser, slide holder), with the objective
+    on the light axis. The transmitted light is the library''s 525 nm LED cube with its ACL25416U-A condenser, in
+    the head''s on-axis cube cell. The stage moves the slide holder and the specimen through the inputs sample-x/y/z.
+    The sample is fixed cells with a triple stain: DAPI, Alexa Fluor 488 phalloidin and an Alexa Fluor 568 antibody.'
+warnings:
+- code: W_MAT_FITTED
+  where: components.cubfluledblu-acl25416/condenser.optics.fragment.surfaces[0].material_post
+  message: 'glass ''B270'' is tabulated in Optiland''s database: baked as the Sellmeier fitted to its 8 indices
+    (0.436-0.656 um, largest misfit 4.5e-05); outside that range it is extrapolated'
+- code: W_COATING_FIT_COARSE
+  where: components.cubkindicspl-emifil-db488-561/emission-filter
+  message: 'cubkindicspl-emifil-db488-561/emission-filter: transmit bands [0.5, 0.545], [0.575, 0.65] um at 0.0
+    deg: no stack here is built for that band shape; kept as a step curve that does not shift with angle'
+- code: W_MAT_FITTED
+  where: components.led/condenser.optics.fragment.surfaces[0].material_post
+  message: 'glass ''B270'' is tabulated in Optiland''s database: baked as the Sellmeier fitted to its 8 indices
+    (0.436-0.656 um, largest misfit 4.5e-05); outside that range it is extrapolated'
+- code: W_IDEAL_MODEL
+  where: components.soptop-hr-20x
+  message: 'ideal objective: no aberrations, no colour error'
+- code: W_DYE_CONSTANTS_MISSING
+  where: components.specimen.primitive.static-models.optiland-canvas-sample
+  message: 'triple-stain.optiland-canvas-sample.yml: extinction-coefficient-per-m-cm and quantum-yield not given,
+    and the spectra snapshot has none for fpbase:alexa-fluor-488-default; the sample has no dye body'
+- code: W_DYE_CONSTANTS_MISSING
+  where: components.specimen.primitive.static-models.optiland-canvas-sample
+  message: 'triple-stain.optiland-canvas-sample.yml: extinction-coefficient-per-m-cm and quantum-yield not given,
+    and the spectra snapshot has none for fpbase:alexa-fluor-568-default; the sample has no dye body'
+- code: W_DYE_CONSTANTS_MISSING
+  where: components.specimen.primitive.static-models.optiland-canvas-sample
+  message: 'triple-stain.optiland-canvas-sample.yml: extinction-coefficient-per-m-cm and quantum-yield not given,
+    and the spectra snapshot has none for fpbase:dapi-default; the sample has no dye body'
+- code: W_DETECTOR_BINNED
+  where: components.cubcam-mv-ce060/camera
+  message: '3072 x 2048 pixels binned 3 x 3 to 1024 x 683: the tracer holds at most 1048576 cells; a cell is 7.2
+    x 7.2 um'
+- code: W_REPORT_PIXEL_GRID
+  where: components.cubcam-mv-ce060/camera
+  message: 'the face is 7.37 x 4.92 mm, but 3072 x 2048 pixels of 2.4 um make 7.3728 x 4.9152 mm: the pixel coordinates
+    use the pixel grid, centred on the face'
+inputs:
+  sample-x:
+    value: -8.0
+    units: mm
+    min: -12.5
+    max: 12.5
+  sample-y:
+    value: 0.0
+    units: mm
+    min: -12.5
+    max: 12.5
+  sample-z:
+    value: 5.0628
+    units: mm
+    min: -12.5
+    max: 12.5
+sequences:
+  cubfluledblu-acl25416/led-to-specimen:
+    wavelength_um: 0.488
+    source:
+      part: cubfluledblu-acl25416/led
+      device: led-488
+    ends_on:
+      part: specimen
+      device: null
+    parts:
+    - part: cubfluledblu-acl25416/condenser
+      surface: 0
+      action: transmit
+    - part: cubfluledblu-acl25416/condenser
+      surface: 1
+      action: transmit
+    - part: cubkindicspl-emifil-db488-561/dichroic
+      surface: 0
+      action: reflect
+    - part: soptop-hr-20x
+      surface: 0
+      action: thin_lens
+  led/led-to-cubcam-mv-ce060/camera:
+    wavelength_um: 0.525
+    source:
+      part: led/led
+      device: led
+    ends_on:
+      part: cubcam-mv-ce060/camera
+      device: camera
+    parts:
+    - part: led/condenser
+      surface: 0
+      action: transmit
+    - part: led/condenser
+      surface: 1
+      action: transmit
+    - part: specimen
+      action: passes
+    - part: soptop-hr-20x
+      surface: 0
+      action: thin_lens
+    - part: cubkindicspl-emifil-db488-561/dichroic
+      surface: 0
+      action: transmit
+    - part: cubkindicspl-emifil-db488-561/emission-filter
+      surface: 0
+      action: transmit
+    - part: cubmir45-th3ver/optic
+      surface: 0
+      action: reflect
+    - part: cublend23f180/optic
+      surface: 0
+      action: transmit
+    - part: cublend23f180/optic
+      surface: 1
+      action: transmit
+    - part: cubmir45-th3/optic
+      surface: 0
+      action: reflect
+    - part: cubmir45-th3-2/optic
+      surface: 0
+      action: reflect
+    coordinates:
+      method: centroid
+      focus_method: minimum_flux_weighted_rms_radius
+      follows:
+        part: specimen
+        kind: sample
+        point_local_mm:
+        - 0.0
+        - 6.175
+        - 0.0
+      rays: 50000
+      image:
+        camera: cubcam-mv-ce060/camera
+        pixelcount:
+        - 3072
+        - 2048
+        pixelpitch_um: 2.4
+        grid: pixel (0, 0) at the (-u, -v) corner of the pixel grid (pixel count x pixel pitch, centred on the face);
+          columns along +u, rows along +v; the centre of pixel (0, 0) is at (0.5, 0.5)
+      at_rest_px:
+      - 1536.0
+      - 1024.0
+      spot_rms_px:
+      - 2.11
+      - 2.11
+      best_focus_mm: 0.2596
+      best_focus_stderr_mm: 0.009
+      coordinateSystems:
+      - name: motor-inputs
+        representation: cartesian
+        frame: optikit-world
+        origin: design-input-zero
+        axes:
+        - name: frame-xyz/x
+          type: space
+          unit: um
+        - name: frame-xyz/y
+          type: space
+          unit: um
+        - name: frame-xyz/z
+          type: space
+          unit: um
+      - name: camera-observation
+        representation: image-with-defocus
+        frame: cubcam-mv-ce060/camera
+        axes:
+        - name: col
+          type: array
+          discrete: false
+          unit: px
+        - name: row
+          type: array
+          discrete: false
+          unit: px
+        - name: defocus
+          type: space
+          unit: um
+        longitudinal_origin: sensor-face
+        longitudinal_positive: along-incident-light
+        longitudinal_direction_world:
+        - 0.0
+        - 1.0
+        - 0.0
+        longitudinal_definition: 'the signed distance along the normal of the sensor face from the face to the plane
+          where the flux-weighted rms spot of the followed light is smallest: 0 when that plane is on the face,
+          positive when it is behind the face (the light still converges at the face), negative when it is in front
+          of the face'
+      J:
+        type: jacobian
+        input: motor-inputs
+        output: camera-observation
+        rows:
+        - col
+        - row
+        - defocus
+        columns:
+        - frame-xyz/x
+        - frame-xyz/y
+        - frame-xyz/z
+        row_units:
+        - px
+        - px
+        - um
+        column_units:
+        - um
+        - um
+        - um
+        reference:
+          kind: export-design-inputs
+          input:
+          - -8000.0
+          - 0.0
+          - 5062.8
+          output:
+          - 1536.0
+          - 1024.0
+          - 259.6
+        differentiation:
+          schemes:
+          - central
+          - central
+          - central
+          steps:
+          - 10.0
+          - 10.0
+          - 10.0
+          common_random_numbers: true
+          stderr: bound
+        values:
+        - - 8.2544
+          - 0.0
+          - -0.0017
+        - - 0.0
+          - -8.2544
+          - 0.0027
+        - - -0.0007
+          - -0.0016
+          - -392.032
+        stderr:
+        - - 0.0014
+          - 0.0002
+          - 0.0019
+        - - 0.0002
+          - 0.0014
+          - 0.0027
+        - - 0.8358
+          - 0.8358
+          - 0.9162
+        status: valid
+        column_status:
+        - valid
+        - valid
+        - valid
+      motors:
+        frame-xyz/x:
+          input: sample-x
+          unit: mm
+          moves:
+          - specimen
+          direction_world:
+          - 1.0
+          - 0.0
+          - 0.0
+        frame-xyz/y:
+          input: sample-y
+          unit: mm
+          moves:
+          - specimen
+          direction_world:
+          - 0.0
+          - 1.0
+          - 0.0
+        frame-xyz/z:
+          input: sample-z
+          unit: mm
+          moves:
+          - specimen
+          direction_world:
+          - 0.0
+          - 0.0
+          - 1.0
+detectors:
+  cubcam-mv-ce060/camera:
+    device: camera
+    pixelcount:
+    - 3072
+    - 2048
+    pixelpitch_um: 2.4
+    position:
+    - 50.0
+    - -18.48
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        x: -90.0
+devices:
+  root:
+    connections:
+      camera:
+        protocol: usb3-vision
+        selectors:
+          user_defined_name: ''
+      frame-hat:
+        protocol: canopen
+        transport:
+          type: can
+          interface: socketcan
+          selectors:
+            channel: can0
+          bitrate: 500000
+    type: controller
+  frame-hat:
+    connections:
+      led-488:
+        protocol: direct
+        selectors:
+          id: 4
+          subid: 0
+      led:
+        protocol: direct
+        selectors:
+          id: 0
+          subid: 0
+      frame-xyz/x:
+        protocol: direct
+        selectors:
+          id: 1
+          subid: 0
+      frame-xyz/y:
+        protocol: direct
+        selectors:
+          id: 2
+          subid: 0
+      frame-xyz/z:
+        protocol: direct
+        selectors:
+          id: 3
+          subid: 0
+    type: controller
+    name: HAT+
+    manufacturer: openUC2
+  camera:
+    type: detector
+    name: MV-CE060-10UM
+    manufacturer: HIK ROBOTICS
+    tags:
+    - monochrome
+    - rolling-shutter
+    - usb3
+    pixelcount:
+    - 3072
+    - 2048
+    pixelpitch_um: 2.4
+    channels: 1
+    exposure_time_ms:
+      value: 25.0
+      min: 0.024
+      max: 10000.0
+      inc: 0.001
+      unit: ms
+    framerate_per_sec:
+      value: 163.0
+      min: 0.5
+      max: 163.0
+      unit: Hz
+    gain_db:
+      value: 0.0
+      min: 0.0
+      max: 23.98
+      inc: 0.01
+      unit: dB
+    binning: 1
+    trigger:
+      type: hardware
+      edge: rising
+  led-488:
+    type: lightsource
+    name: led-488
+    manufacturer: openUC2
+    wavelength_nm: 488
+    coherence: incoherent
+    channels: 1
+  frame-xyz:
+    type: stage
+    name: frame-sample
+    manufacturer: openUC2
+    homing_order:
+    - z
+    - y
+    - x
+    axes:
+      x: frame-xyz/x
+      y: frame-xyz/y
+      z: frame-xyz/z
+  frame-xyz/x:
+    type: axis
+    name: frame-xy
+    manufacturer: openUC2
+    steps_per_um: 8.0
+    homing_required: true
+    pos:
+      min: -10000.0
+      max: 10000.0
+      unit: um
+    vel:
+      value: 10000.0
+      unit: um/s
+    optikit_dsn_variable: sample-x
+  frame-xyz/y:
+    type: axis
+    name: frame-xy
+    manufacturer: openUC2
+    steps_per_um: 8.0
+    homing_required: true
+    pos:
+      min: -10000.0
+      max: 10000.0
+      unit: um
+    vel:
+      value: 10000.0
+      unit: um/s
+    optikit_dsn_variable: sample-y
+  frame-xyz/z:
+    type: axis
+    name: frame-z
+    manufacturer: openUC2
+    steps_per_um: 8.0
+    homing_required: true
+    pos:
+      min: -5000.0
+      max: 5000.0
+      unit: um
+    vel:
+      value: 5000.0
+      unit: um/s
+    optikit_dsn_variable: sample-z
+  led:
+    type: lightsource
+    name: led-525
+    manufacturer: openUC2
+    wavelength_nm: 525
+    coherence: incoherent
+    channels: 1
+optics:
+  cubfluledblu-acl25416/condenser:
+    position:
+    - 0.0
+    - -100.2
+    - 55.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        x: -90.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: 70.0
+          conic: 0
+        material_post:
+          type: Material
+          name: B270
+        thickness: 14.0
+        semi_aperture: 12.4
+      - type: standard
+        geometry:
+          type: EvenAsphere
+          radius: -8.818301479983722
+          conic: -0.9351219317436663
+          coefficients:
+          - 0.0
+          - -7.52057041226121e-05
+          - -5.733934554254134e-08
+          - -2.418807465355523e-09
+          - 1.723528298313667e-11
+        semi_aperture: 12.4
+    frames:
+      optical: {}
+  cubkindicspl-emifil-db488-561/dichroic:
+    position:
+    - 0.0
+    - -0.389
+    - 55.389
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        x: 45.0
+        y: -180.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        material_post:
+          type: Material
+          name: N-BK7
+        thickness: 1.1
+        semi_aperture: 8.5
+        interaction_model:
+          type: refractive_reflective
+          is_reflective: true
+        response:
+          kind: dichroic
+          reflect-bands-um:
+          - - 0.47
+            - 0.495
+          - - 0.55
+            - 0.568
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        semi_aperture: 8.5
+    frames:
+      optical: {}
+  soptop-hr-20x:
+    position:
+    - 0.0
+    - 0.0
+    - 175.3
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        y: -180.0
+        z: -180.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        interaction_model:
+          type: thin_lens
+          focal_length: 9.0
+        semi_aperture: 3.6
+    frames:
+      optical:
+        z-mm: -36.0
+        clear-aperture-mm: 7.2
+  led/condenser:
+    position:
+    - 0.0
+    - 0.0
+    - 326.3
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        y: -180.0
+        z: -180.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: 70.0
+          conic: 0
+        material_post:
+          type: Material
+          name: B270
+        thickness: 14.0
+        semi_aperture: 12.4
+      - type: standard
+        geometry:
+          type: EvenAsphere
+          radius: -8.818301479983722
+          conic: -0.9351219317436663
+          coefficients:
+          - 0.0
+          - -7.52057041226121e-05
+          - -5.733934554254134e-08
+          - -2.418807465355523e-09
+          - 1.723528298313667e-11
+        semi_aperture: 12.4
+    frames:
+      optical: {}
+  cubkindicspl-emifil-db488-561/emission-filter:
+    position:
+    - 0.0
+    - 0.0
+    - 33.3
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        y: -180.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        material_post:
+          type: Material
+          name: N-BK7
+        thickness: 1.0
+        semi_aperture: 12.5
+        response:
+          kind: absorptive
+          transmit-bands-um:
+          - - 0.5
+            - 0.545
+          - - 0.575
+            - 0.65
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        semi_aperture: 12.5
+    frames:
+      optical: {}
+  cubmir45-th3ver/optic:
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        x: -45.0
+        y: -180.0
+        z: -180.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        material_post:
+          type: Material
+          name: N-BK7
+        thickness: 3.0
+        semi_aperture: 15.0
+        interaction_model:
+          type: refractive_reflective
+          is_reflective: true
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        semi_aperture: 15.0
+    frames:
+      optical: {}
+  cublend23f180/optic:
+    position:
+    - 0.0
+    - -48.95
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        x: 90.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: 93.02
+          conic: 0
+        material_post:
+          type: Material
+          name: N-BK7
+        thickness: 6.73
+        semi_aperture: 11.5
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        semi_aperture: 11.5
+    frames:
+      optical: {}
+  cubmir45-th3/optic:
+    position:
+    - 0.0
+    - -100.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        y: 90.0
+        z: -135.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        material_post:
+          type: Material
+          name: N-BK7
+        thickness: 3.0
+        semi_aperture: 15.0
+        interaction_model:
+          type: refractive_reflective
+          is_reflective: true
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        semi_aperture: 15.0
+    frames:
+      optical: {}
+  cubmir45-th3-2/optic:
+    position:
+    - 50.0
+    - -100.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+      angles:
+        y: 90.0
+        z: -45.0
+    fragment:
+      surfaces:
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        material_post:
+          type: Material
+          name: N-BK7
+        thickness: 3.0
+        semi_aperture: 15.0
+        interaction_model:
+          type: refractive_reflective
+          is_reflective: true
+      - type: standard
+        geometry:
+          type: StandardGeometry
+          radius: .inf
+          conic: 0
+        semi_aperture: 15.0
+    frames:
+      optical: {}
+assemblies:
+  ? ''
+  : - id: cubcam-mv-ce060
+      kind: design
+      design: designs/openuc2.cube.cubcam_mv_ce060
+      instantiation:
+        inputs:
+          newswitch-device-id: camera
+      position:
+      - 50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubcam-mv-ce060/camera
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubcam_mv_ce060/BUY - HIKROBOT - Camera - MV-CE060-10UM.glb
+        step: designs/openuc2.cube.cubcam_mv_ce060/BUY - HIKROBOT - Camera - MV-CE060-10UM.stp
+      position:
+      - 50.0
+      - -18.48
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: -90.0
+    - id: cubcam-mv-ce060/cube
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubcam_mv_ce060/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cubcam_mv_ce060/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - 50.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubcam-mv-ce060/holder
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubcam_mv_ce060/templates/openuc2.tpl.cubtbshold28_5/ASS - 2058 - CUBTBSHOLD28.5
+          - V04.glb
+        step: designs/openuc2.cube.cubcam_mv_ce060/templates/openuc2.tpl.cubtbshold28_5/ASS - 2058 - CUBTBSHOLD28.5
+          - V04.stp
+      position:
+      - 50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubcam-mv-ce060/tube-40
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubcam_mv_ce060/BUY - Tubus - 40 mm IG+AG C-mount.glb
+        step: designs/openuc2.cube.cubcam_mv_ce060/BUY - Tubus - 40 mm IG+AG C-mount.stp
+      position:
+      - 50.0
+      - -36.14
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: -90.0
+    - id: cube-1x1
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - -50.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-10
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - 50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-10/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - 50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-2
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - -50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-2/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - -50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-3
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - -50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-3/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - -50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-4
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - -50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-4/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - -50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-5
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - 50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-5/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - 50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-6
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - -50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-6/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - -50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-7
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - 0.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-7/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - 0.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-8
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - 50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-8/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - 50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-9
+      kind: design
+      design: designs/openuc2.cube.cube_1x1
+      position:
+      - -50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1-9/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - -50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cube-1x1/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.glb
+        step: designs/openuc2.cube.cube_1x1/templates/openuc2.tpl.cube_1x1/ASS - 2000 - CUB - V04.stp
+      position:
+      - -50.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubfluledblu-acl25416
+      kind: design
+      design: designs/openuc2.cube.cubfluledblu_acl25416
+      instantiation:
+        inputs:
+          newswitch-device-id: led-488
+      position:
+      - 0.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubfluledblu-acl25416/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubfluledblu_acl25416/templates/openuc2.tpl.cubfluledblu_acl25416/ASS - 9401
+          - CUBFLULEDBLU+ACL25416 - V04.glb
+        step: designs/openuc2.cube.cubfluledblu_acl25416/templates/openuc2.tpl.cubfluledblu_acl25416/ASS - 9401
+          - CUBFLULEDBLU+ACL25416 - V04.stp
+      position:
+      - 0.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubfluledblu-acl25416/condenser
+      kind: primitive/static
+      position:
+      - 0.0
+      - -100.2
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: -90.0
+    - id: cubfluledblu-acl25416/cooling-star
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubfluledblu_acl25416/BUY - Cooling star D28.glb
+        step: designs/openuc2.cube.cubfluledblu_acl25416/BUY - Cooling star D28.stp
+      position:
+      - 0.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubfluledblu-acl25416/led
+      kind: primitive/static
+      position:
+      - 0.0
+      - -108.7
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: -90.0
+    - id: cubkindicspl-emifil-db488-561
+      kind: design
+      design: designs/openuc2.cube.cubkindicspl_emifil_db488_561
+      position:
+      - 0.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: -180.0
+    - id: cubkindicspl-emifil-db488-561/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubkindicspl_emifil_db488_561/templates/openuc2.tpl.cubkindicspl_emifil_db488_561/ASS
+          - 9404 - CUBKINDICSPL+EMIFIL_DB488-561 - V04.glb
+        step: designs/openuc2.cube.cubkindicspl_emifil_db488_561/templates/openuc2.tpl.cubkindicspl_emifil_db488_561/ASS
+          - 9404 - CUBKINDICSPL+EMIFIL_DB488-561 - V04.stp
+      position:
+      - 0.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: -180.0
+    - id: cubkindicspl-emifil-db488-561/dichroic
+      kind: primitive/static
+      position:
+      - 0.0
+      - -0.389
+      - 55.389
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: 45.0
+          y: -180.0
+    - id: cubkindicspl-emifil-db488-561/emission-filter
+      kind: primitive/static
+      position:
+      - 0.0
+      - 0.0
+      - 33.3
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          y: -180.0
+    - id: cubkindicspl-emifil-db488-561/kinematic-insert
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubkindicspl_emifil_db488_561/ASS - 9404 - CUBKINDICSPL+EMIFIL_DB488-561 - V04
+          - kinematic insert.glb
+        step: designs/openuc2.cube.cubkindicspl_emifil_db488_561/ASS - 9404 - CUBKINDICSPL+EMIFIL_DB488-561 - V04
+          - kinematic insert.stp
+      position:
+      - 0.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: -180.0
+    - id: cublend23f180
+      kind: design
+      design: designs/openuc2.cube.cublend23f180
+      position:
+      - 0.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cublend23f180/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cublend23f180/templates/openuc2.tpl.cublend23f180/ASS - 2068 - CUBLEND23F180
+          - V04.glb
+        step: designs/openuc2.cube.cublend23f180/templates/openuc2.tpl.cublend23f180/ASS - 2068 - CUBLEND23F180
+          - V04.stp
+      position:
+      - 0.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cublend23f180/optic
+      kind: primitive/static
+      position:
+      - 0.0
+      - -48.95
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: 90.0
+    - id: cubmir45-th3
+      kind: design
+      design: designs/openuc2.cube.cubmir45_th3
+      position:
+      - 0.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: 90.0
+    - id: cubmir45-th3-2
+      kind: design
+      design: designs/openuc2.cube.cubmir45_th3
+      position:
+      - 50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: -180.0
+    - id: cubmir45-th3-2/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubmir45_th3/templates/openuc2.tpl.cubmir45_th3/ASS - 2026 - CUBMIR45°TH3 - V04.glb
+        step: designs/openuc2.cube.cubmir45_th3/templates/openuc2.tpl.cubmir45_th3/ASS - 2026 - CUBMIR45°TH3 - V04.stp
+      position:
+      - 50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: -180.0
+    - id: cubmir45-th3-2/optic
+      kind: primitive/static
+      position:
+      - 50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          y: 90.0
+          z: -45.0
+    - id: cubmir45-th3/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubmir45_th3/templates/openuc2.tpl.cubmir45_th3/ASS - 2026 - CUBMIR45°TH3 - V04.glb
+        step: designs/openuc2.cube.cubmir45_th3/templates/openuc2.tpl.cubmir45_th3/ASS - 2026 - CUBMIR45°TH3 - V04.stp
+      position:
+      - 0.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: 90.0
+    - id: cubmir45-th3/optic
+      kind: primitive/static
+      position:
+      - 0.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          y: 90.0
+          z: -135.0
+    - id: cubmir45-th3ver
+      kind: design
+      design: designs/openuc2.cube.cubmir45_th3ver
+      position:
+      - 0.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubmir45-th3ver/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubmir45_th3ver/templates/openuc2.tpl.cubmir45_th3ver/ASS - 9408 - CUBMIR45°TH3VER
+          - V04.glb
+        step: designs/openuc2.cube.cubmir45_th3ver/templates/openuc2.tpl.cubmir45_th3ver/ASS - 9408 - CUBMIR45°TH3VER
+          - V04.stp
+      position:
+      - 0.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: cubmir45-th3ver/optic
+      kind: primitive/static
+      position:
+      - 0.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: -45.0
+          y: -180.0
+          z: -180.0
+    - id: frame
+      kind: design
+      design: designs/openuc2.cube.frame
+      position:
+      - 0.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame-arm
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.mechanics.frame_arm
+      position:
+      - 0.0
+      - 0.0
+      - 219.1
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame-box
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.electronics.frame_box
+      position:
+      - 0.0
+      - 111.0
+      - -35.9
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame-diffuser
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.mechanics.frame_diffuser
+      position:
+      - 0.0
+      - 0.0
+      - 296.1
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame-illumination-head-led
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.mechanics.frame_illumination_head_led
+      position:
+      - 0.0
+      - 0.0
+      - 326.1
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame-objective-mount-single
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.mechanics.frame_objective_mount_single
+      position:
+      - 14.9
+      - 0.0
+      - 146.4
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame-slide-holder
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.mechanics.frame_slide_holder
+      position:
+      - -7.95
+      - 0.0
+      - 223.1628
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame-xyz
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.stage.frame_xyz
+      position:
+      - 0.0
+      - 0.0
+      - 134.1
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: frame/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.frame/templates/openuc2.tpl.frame/model.glb
+      position:
+      - 0.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: led
+      kind: design
+      design: designs/openuc2.cube.cubfluled525_acl25416
+      instantiation:
+        inputs:
+          newswitch-device-id: led
+      position:
+      - 0.0
+      - 0.0
+      - 326.1
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: -90.0
+    - id: led/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubfluled525_acl25416/templates/openuc2.tpl.cubfluledblu_acl25416/ASS - 9401
+          - CUBFLULEDBLU+ACL25416 - V04.glb
+        step: designs/openuc2.cube.cubfluled525_acl25416/templates/openuc2.tpl.cubfluledblu_acl25416/ASS - 9401
+          - CUBFLULEDBLU+ACL25416 - V04.stp
+      position:
+      - 0.0
+      - 0.0
+      - 326.1
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: -90.0
+    - id: led/condenser
+      kind: primitive/static
+      position:
+      - 0.0
+      - 0.0
+      - 326.3
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          y: -180.0
+          z: -180.0
+    - id: led/cooling-star
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.cubfluled525_acl25416/BUY - Cooling star D28.glb
+        step: designs/openuc2.cube.cubfluled525_acl25416/BUY - Cooling star D28.stp
+      position:
+      - 0.0
+      - 0.0
+      - 326.1
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          x: -90.0
+    - id: led/led
+      kind: primitive/static
+      position:
+      - 0.0
+      - 0.0
+      - 334.8
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          y: -180.0
+          z: -180.0
+    - id: plate-3x3
+      kind: design
+      design: designs/openuc2.cube.plate_3x3
+      position:
+      - -50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: plate-3x3-port-1-2-top
+      kind: design
+      design: designs/openuc2.cube.plate_3x3_port_1_2_top
+      position:
+      - -50.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: plate-3x3-port-1-2-top/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.plate_3x3_port_1_2_top/templates/openuc2.tpl.plate_3x3_port_1_2_top/model.glb
+        step: designs/openuc2.cube.plate_3x3_port_1_2_top/templates/openuc2.tpl.plate_3x3_port_1_2_top/model.step
+      position:
+      - -50.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: plate-3x3/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.plate_3x3/templates/openuc2.tpl.plate_3x3/model.glb
+        step: designs/openuc2.cube.plate_3x3/templates/openuc2.tpl.plate_3x3/model.step
+      position:
+      - -50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-10
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-10/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-11
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-11/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-12
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-12/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - 0.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-13
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-13/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-14
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-14/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-15
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-15/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - -50.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-16
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-16/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-17
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-17/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-18
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-18/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - -100.0
+      - 55.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-19
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - 0.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-19/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - 0.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-2
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-2/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-20
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - 0.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-20/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - 0.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-21
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - 0.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-21/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - 0.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-22
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - -50.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-22/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - -50.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-23
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - -50.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-23/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - -50.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-24
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - -50.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-24/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - -50.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-25
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-25/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-26
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-26/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-27
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-27/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - -100.0
+      - 110.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-3
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-3/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-4
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-4/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-5
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-5/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-6
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-6/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - -50.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-7
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - -50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-7/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-8
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 0.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-8/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 0.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-9
+      kind: design
+      design: designs/openuc2.cube.puzzle_1x1
+      position:
+      - 50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1-9/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - 50.0
+      - -100.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: puzzle-1x1/body
+      kind: primitive/static
+      static-models:
+        gltf: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.glb
+        step: designs/openuc2.cube.puzzle_1x1/templates/openuc2.tpl.puzzle_1x1/PRT - 1004 - PUZ11 - V04 - A.stp
+      position:
+      - -50.0
+      - 0.0
+      - 0.0
+      rotation:
+        kind: extrinsic
+        order: zxy
+    - id: soptop-hr-20x
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.objective.soptop_hr_20x
+      position:
+      - 0.0
+      - 0.0
+      - 175.3
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          y: -180.0
+          z: -180.0
+    - id: specimen
+      kind: primitive/static
+      static-models:
+        gltf: openuc2.sample.specimen
+        optiland-canvas-detector: specimen-probe.optiland-canvas-detector.yml
+        optiland-canvas-sample: triple-stain.optiland-canvas-sample.yml
+      position:
+      - 6.175000000000001
+      - 0.0
+      - 220.36030000000002
+      rotation:
+        kind: extrinsic
+        order: zxy
+        angles:
+          z: 90.0
+  wiring:
+  - id: connection-camera
+    kind: design
+    design: designs/openuc2.wire.usb3_vision
+    instantiation:
+      inputs:
+        newswitch-controller-id: root
+        newswitch-peripheral-id: camera
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-camera/connection
+    kind: results
+    results:
+      newswitch-device-id: root
+      newswitch-device-config:
+        connections:
+          camera:
+            protocol: usb3-vision
+            selectors:
+              user_defined_name: ''
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-frame-hat
+    kind: design
+    design: designs/openuc2.wire.canopen_canbus
+    instantiation:
+      inputs:
+        newswitch-controller-id: root
+        newswitch-peripheral-id: frame-hat
+        interface: socketcan
+        channel: can0
+        bitrate: '500000'
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-frame-hat/connection
+    kind: results
+    results:
+      newswitch-device-id: root
+      newswitch-device-config:
+        connections:
+          frame-hat:
+            protocol: canopen
+            transport:
+              type: can
+              interface: socketcan
+              selectors:
+                channel: can0
+              bitrate: 500000
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-led
+    kind: design
+    design: designs/openuc2.wire.direct
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: led
+        id: '0'
+        subid: '0'
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-led-488
+    kind: design
+    design: designs/openuc2.wire.direct
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: led-488
+        id: '4'
+        subid: '0'
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-led-488/connection
+    kind: results
+    results:
+      newswitch-device-id: frame-hat
+      newswitch-device-config:
+        connections:
+          led-488:
+            protocol: direct
+            selectors:
+              id: 4
+              subid: 0
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-led/connection
+    kind: results
+    results:
+      newswitch-device-id: frame-hat
+      newswitch-device-config:
+        connections:
+          led:
+            protocol: direct
+            selectors:
+              id: 0
+              subid: 0
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-stage-x
+    kind: design
+    design: designs/openuc2.wire.direct
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: frame-xyz/x
+        id: '1'
+        subid: '0'
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-stage-x/connection
+    kind: results
+    results:
+      newswitch-device-id: frame-hat
+      newswitch-device-config:
+        connections:
+          frame-xyz/x:
+            protocol: direct
+            selectors:
+              id: 1
+              subid: 0
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-stage-y
+    kind: design
+    design: designs/openuc2.wire.direct
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: frame-xyz/y
+        id: '2'
+        subid: '0'
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-stage-y/connection
+    kind: results
+    results:
+      newswitch-device-id: frame-hat
+      newswitch-device-config:
+        connections:
+          frame-xyz/y:
+            protocol: direct
+            selectors:
+              id: 2
+              subid: 0
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-stage-z
+    kind: design
+    design: designs/openuc2.wire.direct
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: frame-xyz/z
+        id: '3'
+        subid: '0'
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: connection-stage-z/connection
+    kind: results
+    results:
+      newswitch-device-id: frame-hat
+      newswitch-device-config:
+        connections:
+          frame-xyz/z:
+            protocol: direct
+            selectors:
+              id: 3
+              subid: 0
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: cubcam-mv-ce060
+    kind: design
+    design: designs/openuc2.cube.cubcam_mv_ce060
+    instantiation:
+      inputs:
+        newswitch-device-id: camera
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: cubcam-mv-ce060/drivers
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.cube.cubcam_mv_ce060/hikcamera.newswitch-device.yml
+    results:
+      newswitch-device-id: camera
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: cubfluledblu-acl25416
+    kind: design
+    design: designs/openuc2.cube.cubfluledblu_acl25416
+    instantiation:
+      inputs:
+        newswitch-device-id: led-488
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: cubfluledblu-acl25416/drivers
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.cube.cubfluledblu_acl25416/led.newswitch-device.yml
+    results:
+      newswitch-device-id: led-488
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: frame-hat
+    kind: design
+    design: designs/openuc2.electronics.frame_hat
+    instantiation:
+      inputs:
+        newswitch-device-id: frame-hat
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: frame-hat/driver
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.electronics.frame_hat/hat-plus.newswitch-device.yml
+    results:
+      newswitch-device-id: frame-hat
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: frame-xyz-motors
+    kind: design
+    design: designs/openuc2.frame_xyz
+    instantiation:
+      inputs:
+        newswitch-device-id-sample: frame-xyz
+        newswitch-device-id-sample-x: frame-xyz/x
+        newswitch-device-id-sample-y: frame-xyz/y
+        newswitch-device-id-sample-z: frame-xyz/z
+        newswitch-input-variable-sample-x: sample-x
+        newswitch-input-variable-sample-y: sample-y
+        newswitch-input-variable-sample-z: sample-z
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: frame-xyz-motors/sample-stage-driver
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.frame_xyz/sample-stage.newswitch-device.yml
+    results:
+      newswitch-device-id: frame-xyz
+      newswitch-device-config:
+        axes:
+          x: frame-xyz/x
+          y: frame-xyz/y
+          z: frame-xyz/z
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: frame-xyz-motors/x-axis-driver
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.frame_xyz/xy-axis.newswitch-device.yml
+    results:
+      newswitch-device-id: frame-xyz/x
+      newswitch-device-config:
+        optikit_dsn_variable: sample-x
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: frame-xyz-motors/y-axis-driver
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.frame_xyz/xy-axis.newswitch-device.yml
+    results:
+      newswitch-device-id: frame-xyz/y
+      newswitch-device-config:
+        optikit_dsn_variable: sample-y
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: frame-xyz-motors/z-axis-driver
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.frame_xyz/z-axis.newswitch-device.yml
+    results:
+      newswitch-device-id: frame-xyz/z
+      newswitch-device-config:
+        optikit_dsn_variable: sample-z
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: led
+    kind: design
+    design: designs/openuc2.cube.cubfluled525_acl25416
+    instantiation:
+      inputs:
+        newswitch-device-id: led
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: led/drivers
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.cube.cubfluled525_acl25416/led.newswitch-device.yml
+    results:
+      newswitch-device-id: led
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: root-controller
+    kind: design
+    design: designs/openuc2.wire.root
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy
+  - id: root-controller/driver
+    kind: primitive/static
+    static-models:
+      newswitch-device: designs/openuc2.wire.root/root.newswitch-device.yml
+    results:
+      newswitch-device-id: root
+    position:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation:
+      kind: extrinsic
+      order: zxy

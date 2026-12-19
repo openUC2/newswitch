@@ -12,12 +12,12 @@ import pytest
 import yaml
 from newswitch.instrument import spec
 from newswitch.instrument.naming import APART_BY
-from newswitch.settings import CONFIGS_DIR
+from newswitch.paths import SETUPS_DIR
 
 from optismall.compiler import compile_instrument
 from optismall.naming import NAMES, channel_names, naming_from
 
-INSTRUMENTS = CONFIGS_DIR
+INSTRUMENTS = SETUPS_DIR
 
 
 def names(

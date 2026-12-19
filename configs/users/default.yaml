@@ -1,0 +1,12 @@
+# users/default.yaml -- where one user's files go. Read by newswitch.user_config.
+#
+# A user of your own: copy this file to configs/users/<name>.yaml (git ignores it) and start with
+#   NEWSWITCH_USER=<name> just dev
+# Every key must be there, and an unknown one is an error. Relative paths start at backend/, ~ is
+# the home folder.
+
+# Where the file IO writes images.
+image_dir: /tmp/newswitch/images
+# Where the cameras record (only those with store_image_data). null: uc2_cam_py's own default
+# (~/UC2_recordings).
+camera_recording_dir: data/recordings

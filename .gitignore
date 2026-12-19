@@ -124,6 +124,10 @@ backend/.arkitekt/
 backend/external/
 backend/configs/
 
+# Each user's own folders; only the default user is committed
+configs/users/*
+!configs/users/default.yaml
+
 # ---------- Native (Rust) ----------
 # The build folder of backend/native (cargo / maturin)
 backend/native/target/

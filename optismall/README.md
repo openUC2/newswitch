@@ -2,7 +2,7 @@
 
 newswitch's optics and its digital twin, kept out of newswitch.
 
-newswitch runs a microscope from its description (`configs/<name>/microscope.yml`)
+newswitch runs a microscope from its description (`configs/setups/<name>/microscope.yml`)
 and traces nothing. optismall does two things for it:
 
 - **Predicts** what the optics do. It traces every light path to each detector with optiland: one

@@ -28,7 +28,7 @@ from optismall.predictions import predict
 from optismall.twin.parts import build_microscope, twin_parts
 
 from main_fastapi import create_app, create_fastapi_registry
-from newswitch import logging_setup, sys_config
+from newswitch import general_config, logging_setup
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
@@ -41,10 +41,11 @@ from newswitch.models.acquisition import (
 )
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.settings import Settings
+from newswitch.user_config import USER_ENV_VAR
 
 #: The smallest microscope: one simulated camera, nothing else. For tests that need a run of some
 #: instrument, and nothing of it in particular (auth, accounts, routes).
-CAM_TEST = Path(__file__).parents[2] / "configs" / "cam-test"
+CAM_TEST = Path(__file__).parents[2] / "configs" / "setups" / "cam-test"
 
 
 async def _listen_losing_nothing(self: AsyncAgentTestClient) -> None:
@@ -90,7 +91,13 @@ def views_beside_copies(tmp_path: Path) -> None:
     for folder in (tmp_path, tmp_path.parent):
         link = folder / "views"
         if not link.exists():
-            link.symlink_to(Path(__file__).parents[2] / "configs" / "views")
+            link.symlink_to(Path(__file__).parents[2] / "configs" / "setups" / "views")
+
+
+@pytest.fixture(autouse=True)
+def nobody_in_particular(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tests run for the default user, whoever the shell they are started in is set to."""
+    monkeypatch.delenv(USER_ENV_VAR, raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -99,7 +106,7 @@ def log_dir(
 ) -> Iterator[Path]:
     """Logging into a folder of the test's own, undone afterwards: no test writes backend.log.
 
-    `sys_config.SYS_CONFIG_FILE` is a copy of the committed ``sys_config.yaml`` whose log file is
+    `general_config.GENERAL_CONFIG_FILE` is a copy of the committed file whose log file is
     in that folder, and relative log files (the fallback included) go there too. Its
     ``camera_debug_window`` is off, whatever the committed file says: no window may pop up
     during the tests (`test_detector_selection` switches it on itself). Afterwards only
@@ -107,12 +114,12 @@ def log_dir(
     root logger and removes them itself.
     """
     folder = tmp_path_factory.mktemp("log")
-    config = yaml.safe_load(sys_config.SYS_CONFIG_FILE.read_text(encoding="utf-8"))
+    config = yaml.safe_load(general_config.GENERAL_CONFIG_FILE.read_text(encoding="utf-8"))
     config["log_file_path"] = str(folder / "backend.log")
     config["camera_debug_window"] = False
-    copy = tmp_path_factory.mktemp("sys_config") / "sys_config.yaml"
+    copy = tmp_path_factory.mktemp("general") / "config.yaml"
     copy.write_text(yaml.safe_dump(config), encoding="utf-8")
-    monkeypatch.setattr(sys_config, "SYS_CONFIG_FILE", copy)
+    monkeypatch.setattr(general_config, "GENERAL_CONFIG_FILE", copy)
     monkeypatch.setattr(logging_setup, "LOG_DIR", folder)
 
     root = logging.getLogger()

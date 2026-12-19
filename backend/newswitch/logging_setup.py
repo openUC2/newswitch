@@ -1,7 +1,7 @@
 """Logging of the backend: one level for the terminal, one for the log file, and no print.
 
-The levels and the file come from ``backend/sys_config.yaml`` (``log_to_terminal``,
-``log_to_file``, ``log_file_path``; `newswitch.sys_config`). `setup_logging` reads it and calls
+The levels and the file come from ``configs/general/config.yaml`` (``log_to_terminal``,
+``log_to_file``, ``log_file_path``; `newswitch.general_config`). `setup_logging` reads it and calls
 `configure_logging`. The entry points call it (``main_fastapi.create``, ``app.main`` and the
 command-line tools), never `main_fastapi.create_app`, so tests write no log files.
 
@@ -34,7 +34,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
 
-from newswitch.settings import BACKEND_DIR
+from newswitch.paths import BACKEND_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -84,14 +84,14 @@ def console(name: str) -> logging.Logger:
 
 
 def setup_logging(*, terminal: LogLevel | None = None) -> None:
-    """Configure logging as ``sys_config.yaml`` says; `terminal` overrides ``log_to_terminal``.
+    """Configure logging as the general configuration says; `terminal` overrides ``log_to_terminal``.
 
     Raises:
-        SysConfigError: ``sys_config.yaml`` is missing or invalid.
+        ConfigError: ``configs/general/config.yaml`` is missing or invalid.
     """
-    from newswitch.sys_config import load_sys_config
+    from newswitch.general_config import load_general_config
 
-    config = load_sys_config()
+    config = load_general_config()
     configure_logging(
         terminal if terminal is not None else config.log_to_terminal,
         config.log_to_file,

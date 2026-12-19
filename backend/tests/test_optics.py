@@ -20,7 +20,7 @@ from newswitch.routines.common import focus_range, z_sweep
 from newswitch.settings import Settings
 from tests.conftest import run_settings
 
-INSTRUMENTS = Path(__file__).parents[2] / "configs"
+INSTRUMENTS = Path(__file__).parents[2] / "configs" / "setups"
 
 
 def built(tmp_path: Path, name: str) -> Microscope:

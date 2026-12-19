@@ -1,0 +1,804 @@
+optikit-version: v0.1.0-alpha.1
+design:
+  name: FRAME fluorescence (HIK camera)
+  version: 0.1.0
+  description: 'The FRAME configurator''s fluorescence setup (fluorescence OPM with the 488 nm LED and the 488/561
+    filter cube, 20x/0.4 objective, single mount, LED + condenser head, diffuser, slide holder), with the objective
+    on the light axis. The transmitted light is the library''s 525 nm LED cube with its ACL25416U-A condenser, in
+    the head''s on-axis cube cell. The stage moves the slide holder and the specimen through the inputs sample-x/y/z.
+    The sample is fixed cells with a triple stain: DAPI, Alexa Fluor 488 phalloidin and an Alexa Fluor 568 antibody.'
+inputs:
+  sample-x:
+    description: Sample stage travel along x
+    kind: float64
+    units: mm
+    min: -12.5
+    max: 12.5
+    tags:
+    - pose/actuator/translation
+    - adjustment/electronic
+  sample-y:
+    description: Sample stage travel along y
+    kind: float64
+    units: mm
+    min: -12.5
+    max: 12.5
+    tags:
+    - pose/actuator/translation
+    - adjustment/electronic
+  sample-z:
+    description: Sample stage travel along z
+    kind: float64
+    units: mm
+    min: -12.5
+    max: 12.5
+    tags:
+    - pose/actuator/translation
+    - adjustment/electronic
+instantiation:
+  inputs:
+    sample-x: -8.0
+    sample-y: 0.0
+    sample-z: 5.0628
+components:
+  frame:
+    kind: design
+    design: designs/openuc2.cube.frame
+    category: mechanics
+  frame-xyz:
+    kind: primitive
+    category: stage
+    primitive:
+      static-models:
+        gltf: openuc2.stage.frame_xyz
+  frame-objective-mount-single:
+    kind: primitive
+    category: mechanics
+    primitive:
+      static-models:
+        gltf: openuc2.mechanics.frame_objective_mount_single
+  soptop-hr-20x:
+    kind: primitive
+    category: objective
+    primitive:
+      static-models:
+        gltf: openuc2.objective.soptop_hr_20x
+    optics:
+      frames:
+        optical:
+          z-mm: -36.0
+          clear-aperture-mm: 7.2
+      fragment:
+        surfaces:
+        - type: standard
+          geometry:
+            type: StandardGeometry
+            radius: .inf
+            conic: 0
+          interaction_model:
+            type: thin_lens
+            focal_length: 9.0
+          semi_aperture: 3.6
+  frame-slide-holder:
+    kind: primitive
+    category: mechanics
+    primitive:
+      static-models:
+        gltf: openuc2.mechanics.frame_slide_holder
+  frame-arm:
+    kind: primitive
+    category: mechanics
+    primitive:
+      static-models:
+        gltf: openuc2.mechanics.frame_arm
+  frame-illumination-head-led:
+    kind: primitive
+    category: mechanics
+    primitive:
+      static-models:
+        gltf: openuc2.mechanics.frame_illumination_head_led
+  frame-diffuser:
+    kind: primitive
+    category: mechanics
+    primitive:
+      static-models:
+        gltf: openuc2.mechanics.frame_diffuser
+  frame-box:
+    kind: primitive
+    category: electronics
+    primitive:
+      static-models:
+        gltf: openuc2.electronics.frame_box
+  cubkindicspl-emifil-db488-561:
+    kind: design
+    design: designs/openuc2.cube.cubkindicspl_emifil_db488_561
+    category: dichroic
+  cubfluledblu-acl25416:
+    kind: design
+    design: designs/openuc2.cube.cubfluledblu_acl25416
+    category: source
+    instantiation:
+      inputs:
+        newswitch-device-id: led-488
+  cubmir45-th3ver:
+    kind: design
+    design: designs/openuc2.cube.cubmir45_th3ver
+    category: mirror
+  cublend23f180:
+    kind: design
+    design: designs/openuc2.cube.cublend23f180
+    category: lens
+  cubmir45-th3:
+    kind: design
+    design: designs/openuc2.cube.cubmir45_th3
+    category: mirror
+  cubmir45-th3-2:
+    kind: design
+    design: designs/openuc2.cube.cubmir45_th3
+    category: mirror
+  cubcam-mv-ce060:
+    kind: design
+    design: designs/openuc2.cube.cubcam_mv_ce060
+    category: detector
+    instantiation:
+      inputs:
+        newswitch-device-id: camera
+  cube-1x1:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-2:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-3:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-4:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-5:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-6:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-7:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-8:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-9:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  cube-1x1-10:
+    kind: design
+    design: designs/openuc2.cube.cube_1x1
+    category: mechanics
+  plate-3x3:
+    kind: design
+    design: designs/openuc2.cube.plate_3x3
+    category: mechanics
+  plate-3x3-port-1-2-top:
+    kind: design
+    design: designs/openuc2.cube.plate_3x3_port_1_2_top
+    category: mechanics
+  puzzle-1x1:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-2:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-3:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-4:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-5:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-6:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-7:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-8:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-9:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-10:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-11:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-12:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-13:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-14:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-15:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-16:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-17:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-18:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-19:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-20:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-21:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-22:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-23:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-24:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-25:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-26:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  puzzle-1x1-27:
+    kind: design
+    design: designs/openuc2.cube.puzzle_1x1
+    category: mechanics
+  frame-xyz-motors:
+    kind: design
+    design: designs/openuc2.frame_xyz
+    category: stage
+    instantiation:
+      inputs:
+        newswitch-device-id-sample: frame-xyz
+        newswitch-device-id-sample-x: frame-xyz/x
+        newswitch-device-id-sample-y: frame-xyz/y
+        newswitch-device-id-sample-z: frame-xyz/z
+        newswitch-input-variable-sample-x: sample-x
+        newswitch-input-variable-sample-y: sample-y
+        newswitch-input-variable-sample-z: sample-z
+  specimen:
+    kind: primitive
+    category: sample
+    primitive:
+      static-models:
+        gltf: openuc2.sample.specimen
+        optiland-canvas-sample: triple-stain.optiland-canvas-sample.yml
+        optiland-canvas-detector: specimen-probe.optiland-canvas-detector.yml
+    optics:
+      frames:
+        optical:
+          z-mm: 0
+      passthrough: true
+  led:
+    kind: design
+    design: designs/openuc2.cube.cubfluled525_acl25416
+    category: source
+    instantiation:
+      inputs:
+        newswitch-device-id: led
+  root-controller:
+    kind: design
+    design: designs/openuc2.wire.root
+  frame-hat:
+    kind: design
+    design: designs/openuc2.electronics.frame_hat
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-device-id: frame-hat
+  connection-frame-hat:
+    kind: design
+    design: designs/openuc2.wire.canopen_canbus
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-controller-id: root
+        newswitch-peripheral-id: frame-hat
+        interface: socketcan
+        channel: can0
+        bitrate: 500000
+  connection-camera:
+    kind: design
+    design: designs/openuc2.wire.usb3_vision
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-controller-id: root
+        newswitch-peripheral-id: camera
+        name: ''
+  connection-led:
+    kind: design
+    design: designs/openuc2.wire.direct
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: led
+        id: 0
+        subid: 0
+  connection-led-488:
+    kind: design
+    design: designs/openuc2.wire.direct
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: led-488
+        id: 4
+        subid: 0
+  connection-stage-x:
+    kind: design
+    design: designs/openuc2.wire.direct
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: frame-xyz/x
+        id: 1
+        subid: 0
+  connection-stage-y:
+    kind: design
+    design: designs/openuc2.wire.direct
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: frame-xyz/y
+        id: 2
+        subid: 0
+  connection-stage-z:
+    kind: design
+    design: designs/openuc2.wire.direct
+    category: electronics
+    instantiation:
+      inputs:
+        newswitch-controller-id: frame-hat
+        newswitch-peripheral-id: frame-xyz/z
+        id: 3
+        subid: 0
+assemblies:
+  ? ''
+  : children:
+      frame: {}
+      frame-xyz:
+        pose:
+          translation:
+            offset-mm:
+              z: 134.1
+      frame-objective-mount-single:
+        pose:
+          translation:
+            offset-mm:
+              x: 14.9
+              z: 146.4
+      soptop-hr-20x:
+        pose:
+          rotation:
+            kind: grid
+            grid:
+              z: -z
+              x: +x
+          translation:
+            offset-mm:
+              x: 0.0
+              z: 175.3
+      frame-slide-holder:
+        pose:
+          translation:
+            offset-mm:
+              x: ~ 0.05 + inputs['sample-x'].value
+              y: ~ inputs['sample-y'].value
+              z: ~ 218.1 + inputs['sample-z'].value
+      frame-arm:
+        pose:
+          translation:
+            offset-mm:
+              z: 219.1
+      frame-illumination-head-led:
+        pose:
+          translation:
+            offset-mm:
+              z: 326.1
+      frame-diffuser:
+        pose:
+          translation:
+            offset-mm:
+              z: 296.1
+      frame-box:
+        pose:
+          translation:
+            offset-mm:
+              y: 111
+              z: -35.9
+      cubkindicspl-emifil-db488-561:
+        pose:
+          rotation:
+            kind: grid
+            grid:
+              z: +z
+              x: -x
+          translation:
+            offset-grid:
+              z: 1
+      cubfluledblu-acl25416:
+        pose:
+          translation:
+            offset-grid:
+              y: -2
+              z: 1
+      cubmir45-th3ver: {}
+      cublend23f180:
+        pose:
+          translation:
+            offset-grid:
+              y: -1
+      cubmir45-th3:
+        pose:
+          rotation:
+            kind: grid
+            grid:
+              z: +z
+              x: +y
+          translation:
+            offset-grid:
+              y: -2
+      cubmir45-th3-2:
+        pose:
+          rotation:
+            kind: grid
+            grid:
+              z: +z
+              x: -x
+          translation:
+            offset-grid:
+              x: 1
+              y: -2
+      cubcam-mv-ce060:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -1
+      cube-1x1:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+      cube-1x1-2:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -1
+      cube-1x1-3:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -2
+      cube-1x1-4:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              z: 1
+      cube-1x1-5:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              z: 1
+      cube-1x1-6:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -1
+              z: 1
+      cube-1x1-7:
+        pose:
+          translation:
+            offset-grid:
+              y: -1
+              z: 1
+      cube-1x1-8:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -1
+              z: 1
+      cube-1x1-9:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -2
+              z: 1
+      cube-1x1-10:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -2
+              z: 1
+      plate-3x3:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -2
+      plate-3x3-port-1-2-top:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -2
+              z: 2
+      puzzle-1x1:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+      puzzle-1x1-2: {}
+      puzzle-1x1-3:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+      puzzle-1x1-4:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -1
+      puzzle-1x1-5:
+        pose:
+          translation:
+            offset-grid:
+              y: -1
+      puzzle-1x1-6:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -1
+      puzzle-1x1-7:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -2
+      puzzle-1x1-8:
+        pose:
+          translation:
+            offset-grid:
+              y: -2
+      puzzle-1x1-9:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -2
+      puzzle-1x1-10:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              z: 1
+      puzzle-1x1-11:
+        pose:
+          translation:
+            offset-grid:
+              z: 1
+      puzzle-1x1-12:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              z: 1
+      puzzle-1x1-13:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -1
+              z: 1
+      puzzle-1x1-14:
+        pose:
+          translation:
+            offset-grid:
+              y: -1
+              z: 1
+      puzzle-1x1-15:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -1
+              z: 1
+      puzzle-1x1-16:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -2
+              z: 1
+      puzzle-1x1-17:
+        pose:
+          translation:
+            offset-grid:
+              y: -2
+              z: 1
+      puzzle-1x1-18:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -2
+              z: 1
+      puzzle-1x1-19:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              z: 2
+      puzzle-1x1-20:
+        pose:
+          translation:
+            offset-grid:
+              z: 2
+      puzzle-1x1-21:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              z: 2
+      puzzle-1x1-22:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -1
+              z: 2
+      puzzle-1x1-23:
+        pose:
+          translation:
+            offset-grid:
+              y: -1
+              z: 2
+      puzzle-1x1-24:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -1
+              z: 2
+      puzzle-1x1-25:
+        pose:
+          translation:
+            offset-grid:
+              x: -1
+              y: -2
+              z: 2
+      puzzle-1x1-26:
+        pose:
+          translation:
+            offset-grid:
+              y: -2
+              z: 2
+      puzzle-1x1-27:
+        pose:
+          translation:
+            offset-grid:
+              x: 1
+              y: -2
+              z: 2
+      specimen:
+        pose:
+          rotation:
+            kind: grid
+            grid:
+              z: +z
+              x: +y
+          translation:
+            offset-mm:
+              x: ~ 14.175 + inputs['sample-x'].value
+              y: ~ inputs['sample-y'].value
+              z: ~ 215.2975 + inputs['sample-z'].value
+      led:
+        pose:
+          rotation:
+            kind: grid
+            grid:
+              z: +y
+              x: +x
+          translation:
+            offset-mm:
+              z: 326.1
+  wiring:
+    children:
+      root-controller:
+        assembly: wiring
+        children:
+          connection-frame-hat:
+            assembly: wiring
+          connection-camera:
+            assembly: wiring
+      frame-hat:
+        assembly: wiring
+        children:
+          connection-led:
+            assembly: wiring
+          connection-led-488:
+            assembly: wiring
+          connection-stage-x:
+            assembly: wiring
+          connection-stage-y:
+            assembly: wiring
+          connection-stage-z:
+            assembly: wiring
+      frame-xyz-motors:
+        assembly: wiring
+      led:
+        assembly: wiring
+      cubfluledblu-acl25416:
+        assembly: wiring
+      cubcam-mv-ce060:
+        assembly: wiring

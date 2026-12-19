@@ -428,7 +428,8 @@ def _simulation(data: dict[str, Any]) -> dict[str, Any]:
         (lambda d: d["detection"][0].update(via="absorb"), "absorb"),
         (lambda d: d["detection"][1].update(distance="far"), "distance"),
         (lambda d: d.update(parts={}), "parts"),
-        (lambda d: d.pop("settings"), "settings"),
+        # Where files go is the user's and the general configuration's.
+        (lambda d: d.update(settings={"image_dir": "images"}), "configs/users/<name>.yaml"),
         (lambda d: d["cubes"]["camera"]["tunes"]["frame_rate"].pop("initial"), "frame_rate"),
         (
             lambda d: d["cubes"]["camera"]["tunes"]["frame_rate"].update(initial="30 mm"),
@@ -550,9 +551,9 @@ def test_sources_are_in_the_order_of_the_file(tmp_path: Path) -> None:
 def test_real_and_simulated_detectors_are_refused_together(tmp_path: Path) -> None:
     """One manager runs them all: it would leave the simulated ones out without a word."""
     data = yaml.safe_load(
-        (Path(__file__).parents[2] / "configs" / "dual-camera" / spec.DESCRIPTION).read_text(
-            encoding="utf-8"
-        )
+        (
+            Path(__file__).parents[2] / "configs" / "setups" / "dual-camera" / spec.DESCRIPTION
+        ).read_text(encoding="utf-8")
     )
     data.pop("ui", None)
     data.pop("agent_ui", None)
@@ -576,7 +577,7 @@ def test_real_and_simulated_detectors_are_refused_together(tmp_path: Path) -> No
 )
 def test_the_example_wiring_can_be_built(name: str, tmp_path: Path) -> None:
     """They all simulate everything, so nothing else would notice a wrong option."""
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / name)
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / name)
     bus = build_uc2_bus(instrument, UC2State())
     drivers = build_drivers(instrument, bus, None)
     wired = [v.name for v in instrument.variables.values() if v.actuator is not None]

@@ -8,14 +8,14 @@ import pytest
 import yaml
 from newswitch.instrument import spec
 from newswitch.instrument.predictions import PREDICTIONS, Predictions
+from newswitch.paths import SETUPS_DIR
 from newswitch.reference import REFERENCE_INSTRUMENT
-from newswitch.settings import CONFIGS_DIR
 
 from optismall.__main__ import _every_instrument
 from optismall.comments import commented
 from optismall.predictions import differences, predict, write
 
-FAKE = CONFIGS_DIR / "fake-microscope"
+FAKE = SETUPS_DIR / "fake-microscope"
 
 
 @pytest.mark.parametrize("folder", _every_instrument(), ids=lambda folder: folder.name)
@@ -27,8 +27,7 @@ def test_each_committed_prediction_is_what_tracing_says(folder: Path) -> None:
 def test_every_instrument_is_predicted() -> None:
     folders = set(_every_instrument())
     assert Path(REFERENCE_INSTRUMENT) in folders
-    assert CONFIGS_DIR / "johannes-frame" in folders
-    assert not any("expected-failures" in str(folder) for folder in folders)
+    assert SETUPS_DIR / "johannes-frame" in folders
 
 
 def test_what_is_written_reads_back_as_what_was_traced(tmp_path: Path) -> None:
@@ -68,7 +67,7 @@ def test_the_comments_change_nothing_and_are_fresh(folder: Path) -> None:
 
 def test_each_light_path_is_said_in_words() -> None:
     """Where its light goes, how large a pixel is, and how the image lies on the stage."""
-    instrument = spec.load(CONFIGS_DIR / "johannes-frame")
+    instrument = spec.load(SETUPS_DIR / "johannes-frame")
     text = commented(instrument, predict(instrument))
     assert "# led -> stage -> objective -> dichroic -> tube -> camera" in text
     assert "# 10x, 0.24 um per pixel" in text

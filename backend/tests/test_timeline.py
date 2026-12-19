@@ -20,7 +20,7 @@ from newswitch.routines.acquire import acquire as run_plan
 from tests.conftest import run_settings
 from tests.test_acquire import StateStore
 
-MEA = Path(__file__).parents[2] / "configs" / "mea-microscope"
+MEA = Path(__file__).parents[2] / "configs" / "setups" / "mea-microscope"
 
 
 @pytest.fixture

@@ -41,7 +41,7 @@ from newswitch.infra.streaming.lovekit import (
 from newswitch.models.space import DetectorPlacement
 from newswitch.states.space import SpaceState
 
-CAM_TEST = Path(__file__).parents[2] / "configs" / "cam-test"
+CAM_TEST = Path(__file__).parents[2] / "configs" / "setups" / "cam-test"
 
 
 class FakeTrack:

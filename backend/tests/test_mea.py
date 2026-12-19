@@ -20,7 +20,7 @@ from newswitch.routines.acquire import acquire as run_plan
 from tests.conftest import run_settings
 from tests.test_acquire import StateStore, sample_of
 
-MEA = Path(__file__).parents[2] / "configs" / "mea-microscope"
+MEA = Path(__file__).parents[2] / "configs" / "setups" / "mea-microscope"
 #: Where electrode A1 is on the chip, and how far apart they are, in micrometres.
 A1, PITCH = 23_800.0, 200.0
 

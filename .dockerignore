@@ -10,3 +10,6 @@
 **/.ruff_cache
 **/.coverage
 **/*.db
+# who uses a machine is not the image's: only the committed user goes in
+configs/users/*
+!configs/users/default.yaml

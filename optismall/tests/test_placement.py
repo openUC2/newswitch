@@ -12,13 +12,13 @@ import numpy as np
 import pytest
 import yaml
 from newswitch.instrument import spec
-from newswitch.settings import CONFIGS_DIR
+from newswitch.paths import SETUPS_DIR
 
 from optismall.compiler import compile_instrument, traced_answer
 from optismall.roles import roles_of
 from optismall.twin.simulator import Simulator
 
-INSTRUMENTS = CONFIGS_DIR
+INSTRUMENTS = SETUPS_DIR
 
 #: dual-camera: a 20 mm objective and 200 mm tube lenses, so 10 times; 6.5 um pixels.
 MAGNIFICATION = 10.0

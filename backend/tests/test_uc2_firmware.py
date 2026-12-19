@@ -20,7 +20,7 @@ from newswitch.managers.drivers.uc2.rest_bus import UC2RestBus
 from newswitch.models.uc2 import UC2Node
 from newswitch.states.uc2 import UC2State
 
-FAKE = Path(__file__).parents[2] / "configs" / "fake-microscope"
+FAKE = Path(__file__).parents[2] / "configs" / "setups" / "fake-microscope"
 RELEASE = "v2026.0.0-beta.4"
 FIRMWARE = Firmware(
     release=RELEASE,
@@ -606,7 +606,7 @@ def test_a_failure_on_start_is_said_and_the_server_runs_on() -> None:
 
 def test_johannes_frame_pins_what_its_bus_runs() -> None:
     """The frame's description: its board on the CP2102, and each node pinned to its build."""
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / "johannes-frame")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / "johannes-frame")
     board = instrument.hardware.board
     assert board is not None and board.transport == "canopen" and board.firmware is not None
     firmware = board.firmware
@@ -646,7 +646,7 @@ def test_a_board_without_motion_refuses_every_motion_before_sending(transport: s
 
 def test_johannes_frame_moves_its_stage_on_its_board() -> None:
     """Its stage's X, Y and Z are the board's steppers, and its board lets them move."""
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / "johannes-frame")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / "johannes-frame")
     moves = {v.name: v for v in instrument.variables.values() if v.verb == "moves"}
     assert {n: v.actuator for n, v in moves.items()} == {
         "stage.x": "stg-x",
@@ -668,7 +668,7 @@ def test_johannes_frame_talks_canopen_on_can0_with_its_node_ids(tmp_path: Path) 
     from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus
     from newswitch.microscope.parts import build_uc2_bus
 
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / "johannes-frame")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / "johannes-frame")
     bus = build_uc2_bus(instrument, UC2State())
     assert isinstance(bus, UC2CanBus) and not bus.has_port_board
     config = bus.config

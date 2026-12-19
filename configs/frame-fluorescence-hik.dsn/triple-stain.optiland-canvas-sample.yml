@@ -1,0 +1,16 @@
+# Fixed cells with a common triple stain: DAPI (nuclei), Alexa Fluor 488 phalloidin (F-actin) and an
+# Alexa Fluor 568 antibody (mitochondria); a 5 um cell layer under a No. 1.5 cover glass. The cover
+# glass faces down, toward the objective of this inverted FRAME. Glycerol stands in for the mounting
+# medium. The concentrations are round stand-ins.
+slide: slide-soda-lime-76x26x1
+cover-glass: cover-glass-no1-5-22x22
+cover-glass-side: "-z"
+medium: glycerol
+layer-thickness-mm: 0.005
+dyes:
+  - fluorophore: fpbase:alexa-fluor-488-default
+    concentration-um: 10
+  - fluorophore: fpbase:alexa-fluor-568-default
+    concentration-um: 5
+  - fluorophore: fpbase:dapi-default
+    concentration-um: 5

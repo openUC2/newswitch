@@ -21,7 +21,7 @@ from tests.conftest import (
     twin_app,
 )
 
-INSTRUMENTS = Path(__file__).parents[2] / "configs"
+INSTRUMENTS = Path(__file__).parents[2] / "configs" / "setups"
 CAM_TEST = INSTRUMENTS / "cam-test"
 
 VALUE_STATES = {"move", "swap", "tune", "source"}

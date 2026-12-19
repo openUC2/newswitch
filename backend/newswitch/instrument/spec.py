@@ -2,7 +2,7 @@
 
 An instrument is a folder: its description (``microscope.yml``) and the optics files it names. A
 server computes what it does when it starts (`newswitch.instrument.compiler`), and runs from it directly
-(``NEWSWITCH_CONFIG=configs/<name>/microscope.yml``).
+(``NEWSWITCH_CONFIG=configs/setups/<name>/microscope.yml``).
 
 `Instrument` is that file, validated, all the way down in pydantic dataclasses: unknown keys, a
 value of the wrong type or unit, a missing one, or parts that contradict each other are errors,
@@ -35,7 +35,6 @@ from pydantic.dataclasses import dataclass
 from newswitch.instrument.errors import SpecError, problems_of
 from newswitch.instrument.hardware import STRICT, Hardware
 from newswitch.instrument.ui import UiConfig
-from newswitch.settings import Settings
 
 #: The description's name in an instrument's folder.
 DESCRIPTION = "microscope.yml"
@@ -1212,7 +1211,6 @@ class Instrument:
     cubes: dict[str, Cube]
     illumination: tuple[Edge, ...]
     detection: tuple[Edge, ...]
-    settings: Settings
     drives: tuple[Drive, ...] = ()
     ui: UiConfig | None = None  # what the frontend shows
     hardware: Hardware = field(default_factory=Hardware)
@@ -1365,11 +1363,11 @@ class Instrument:
     def design_hash(self) -> str:
         """What a calibration of this microscope is of: a digest of everything it is built as
         (its parts, light paths, wiring and hardware, with what its library entries say), and
-        not of how a run behaves (``settings``), its views (``ui``), where its file lies or how
-        it is placed in a room (``footprint``, its samples' ``slot``). A calibration stored under
+        not of its views (``ui``), where its file lies or how it is placed in a room
+        (``footprint``, its samples' ``slot``). A calibration stored under
         another digest is of another design."""
         data = _INSTRUMENT.dump_python(self, mode="json")
-        for key in ("settings", "ui", "folder", "footprint"):
+        for key in ("ui", "folder", "footprint"):
             data.pop(key, None)
         # Where it stands and where its holders are put on it are not what is calibrated.
         for cube in data["cubes"].values():
@@ -2052,6 +2050,11 @@ def load(path: str | Path) -> Instrument:
         raise SpecError(
             f"{path}: agent_ui: the agent's bloks ship with newswitch (newswitch/infra/ui/agent/) "
             "and are the same on every microscope; remove the section"
+        )
+    if "settings" in data:
+        raise SpecError(
+            f"{path}: settings: where files go is the user's (configs/users/<name>.yaml) and the "
+            "general configuration's (configs/general/config.yaml); remove the section"
         )
     data = _with_view_files(_with_components(data), path.parent)
     try:

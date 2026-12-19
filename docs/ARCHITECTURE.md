@@ -85,7 +85,7 @@ detector's own tunes go through its manager (`DetectorTune`), a wired actuator g
 `driver:` names, and the rest is held where it starts (`newswitch/managers/drivers/held.py`), or moved by the
 twin when one runs it (optismall, below). An actuator
 a variable names has to be declared in `hardware.actuators`. When a driver fails, `Values.set` raises
-and the optics still hear of what did move; nothing retries. `configs/expected-failures/`
+and the optics still hear of what did move; nothing retries. `backend/tests/data/expected-failures/`
 holds descriptions that must be refused, and motors that misbehave, each tested.
 
 A sample always has depth. `Instrument.lit_um` says where the part of it that is seen is: the part
@@ -159,7 +159,7 @@ arkitekt uses the classic **actor model**. Translated to newswitch:
   - the startup/shutdown hooks and background workers,
   - all running **assignments** (tasks) and the actors executing them,
   - the **journal** and a SQLite store (`arkitekt_agent.db`, `db_path` in
-    the description's `settings`) that persists it.
+    the general configuration) that persists it.
 - An **actor** is the execution vehicle for one implementation. When a client
   *assigns* a task ("run `move_one` with these args"), the agent routes the
   assignment to the actor for that implementation, which runs the function
@@ -178,8 +178,8 @@ external server.
 `App("newswitch", app_context=Run)` declares which class is the
 **app context**: `Run` (`backend/newswitch/microscope/run.py`), what one run of newswitch
 has: its `Settings`, its instrument, its mikro connection and the one `build_microscope`
-they make. `Settings` lives in `backend/newswitch/settings.py` (a pydantic model: the
-`settings` section of the instrument's `microscope.yml`).
+they make. `Settings` lives in `backend/newswitch/settings.py` (a pydantic model, put
+together from the general configuration, the user's, and which instrument is run).
 
 The `Run` an entry file passes (`run(app, context=load_run())` in `app.py`, `app_context=`
 into `configure_fastapi` in `main_fastapi.py`) travels into
@@ -455,7 +455,7 @@ backend surface. When the server starts, the agent serves a validated, frozen
 A blok is different: it ships a **server-defined UI fragment** written in a
 JSX-like markup. The newswitch frontend's bloks live in the description's `ui` section, as BSX
 source, written out or named with `file:`, relative to the description; the views instruments
-share are in `configs/views/`. `declare_ui(app, instrument)` declares them, the blok
+share are in `configs/setups/views/`. `declare_ui(app, instrument)` declares them, the blok
 marked `default` shown first, checked against the catalog the frontend publishes
 (`newswitch/infra/ui/newswitch-catalog.json`, written by `cd frontend && yarn catalog:export`, versioned
 as `newswitch@<n>` by `NEWSWITCH_CATALOG_VERSION` in `frontend/src/lib/blok/microscope/catalog.tsx`,
@@ -493,8 +493,9 @@ an agent, `app.py` has no routes and no lifespan: `run(app, context=load_run())`
 arkitekt server and the agent runs the same startup hooks and background workers with that `Run`):
 
 1. **`main_fastapi.create()`** (uvicorn calls the factory, on every reload again):
-   `newswitch.settings.load_settings()` reads the `settings` section of the instrument
-   `NEWSWITCH_CONFIG` names (unset, or anything but a valid description, is a `SpecError`), and `create_app(settings)` runs. Importing
+   `newswitch.settings.load_settings()` puts together the instrument `NEWSWITCH_CONFIG` names
+   (unset, or anything but a valid description, is a `SpecError`), the folders of the user
+   `NEWSWITCH_USER` names and the general configuration, and `create_app(settings)` runs. Importing
    modules starts nothing.
 2. **`create_app`** builds the FastAPI app, adds auth and CORS middleware, makes the app
    context (`Run.of(config, MikroConnection.from_env())`: the settings, the instrument
@@ -752,7 +753,8 @@ microscope/     the composition root: builds the real parts, or takes what a twi
 | `app.py` | Served as an arkitekt agent, the standard way (arkitekt's default target; `python -m optismall simulate` runs the same on a twin): `cameras_of(instrument)`, the startup hooks `provide_lovekit_sink` (a `LovekitSink` as the `FrameSink`, None without detectors, and `CameraStreams`) and `provide_dataset_store` (a `MikroDatasetStore` as the `DatasetStore`), the global, module-level `app` (`App` with `lovekit_service` and `mikro_service`; every model, state, context, startup hook, action and background task registered directly; the state `CameraStreams`, those startup hooks, `publish_camera_streams`, `declare_agent_ui`), `load_run()` (its context), `main(current=None)` (`run(app, context=current or load_run())`). |
 | `main_fastapi.py` | Served by FastAPI: the startup hooks `provide_frame_broadcaster` (a `FrameBroadcaster` as the `FrameSink`) and `provide_no_dataset_store` (a `NoDatasetStore` as the `DatasetStore`), `create_fastapi_registry(instrument, with_mikro)` → `App` (a fresh one the microscope registry is merged into, those startup hooks, or the part `mikro_app` in place of the second when asked for, `declare_ui`: the instrument only decides which `ui` bloks), `create_app(config, authenticator, parts)` (`configure_fastapi`, auth, accounts, the routers of `newswitch/infra/http/`), the uvicorn factory `create`, `main`. |
 | `newswitch/tools/` | Tools beside the servers: `uc2.py` (`just uc2 scan|status|flash`: what is on a UC2 bus, and flashing the firmware the description names, on the port directly). |
-| `newswitch/settings.py` | `Settings` (`db_path`, `test_pattern`, `instrument`, `camera_recording_dir`, `image_dir`, `cache_dir`), the description's `settings` section, `load_settings` (`NEWSWITCH_CONFIG` names the instrument; unset or invalid, a `SpecError`) `apart(settings, name)` (a twin's own files beside the rig's) and `load_devices(config)` → `Instrument \| None`: the settings and instrument both servers start from. |
+| `newswitch/settings.py` | `Settings` (`db_path`, `test_pattern`, `instrument`, `camera_recording_dir`, `image_dir`, `cache_dir`, `calibration_dir`), `load_settings` (puts them together from `general_config.py`, `user_config.py` and `NEWSWITCH_CONFIG`, which names the instrument; unset or invalid, a `SpecError`), `apart(settings, name)` (a twin's own files beside the rig's) and `load_devices(config)` → `Instrument \| None`: the settings and instrument both servers start from. |
+| `newswitch/general_config.py`, `user_config.py` | What holds for every run (`configs/general/config.yaml`: logging, the cameras' debug window, `db_path`, `cache_dir`, `calibration_dir`, `default_user`) and what is one user's (`configs/users/<name>.yaml`: `image_dir`, `camera_recording_dir`; `NEWSWITCH_USER` names the user). Both are read by `config_file.py` (a wrong file is a `ConfigError`); `paths.py` says where everything is. |
 | `newswitch/microscope/registry.py` | `IDENTIFIER`, `VERSION`, `DESCRIPTION`, which the served apps take, and `app`: FastAPI mode's microscope, `App("newswitch", app_context=Run)` with every part registry merged on import, the same on every microscope (a part the instrument lacks is a context not provided); no UI, no streams (`main_fastapi.py` adds those). |
 | `newswitch/microscope/startup.py` | The startup hooks, plain functions: `provide_core`, `provide_values`, `provide_detector`, `provide_focus`, `provide_uc2` (each provides all it names, on every microscope: empty for a part the instrument lacks). |
 | `newswitch/microscope/models.py` | `MODELS`: every model registered, in order. |
@@ -778,7 +780,7 @@ microscope/     the composition root: builds the real parts, or takes what a twi
 | `newswitch/infra/accounts/` | Users and auth of the FastAPI server: `auth.py` (login, tokens, middleware), `store.py` (the account database), `routes.py` (account management), `cli.py` (account recovery from a shell). (Live view, files and cache are in `newswitch/infra/http/`.) |
 | `newswitch/reference/` | The reference microscope, `REFERENCE_INSTRUMENT` (`complete-microscope/microscope.yml`): one of every part, on its twin, no views; what the tests run on (`tests/conftest.py`). |
 | `../optismall/` | Not newswitch: the optics and the digital twin (`optismall/README.md`). `tracing.py` (the only importer of optiland), `compiler.py` (`Traced`), `roles.py`, `naming.py`, `predictions.py` (`just predict`), `twin/` (`simulator.py`, `light.py`, `truth.py`, `detector.py`, `uc2_bus.py`, `drivers.py`, `parts.py`: `twin_parts(instrument, mode)`), `simulate.py` (`just simulate`, `just twin`), `check.py` (`just check-instrument`). |
-| `../configs/` | The microscopes newswitch runs, a folder each, only ever read (see `configs/README.md`): `fake-microscope/`, the default in the root `.env`; `cam-test/`, one simulated uc2_cam_py camera, with nothing simulated by newswitch; `dual-camera/`, `rgb-camera/`, `point-scanner/`, `light-sheet/`, `flim/`; `views/`, the `ui` views they share. |
+| `../configs/` | Only ever read (see `configs/README.md`): `general/`, `users/`, and in `setups/` the microscopes newswitch runs, a folder each: `fake-microscope/`, the default in the root `.env`; `cam-test/`, one simulated uc2_cam_py camera, with nothing simulated by newswitch; `dual-camera/`, `rgb-camera/`, `point-scanner/`, `light-sheet/`, `flim/`; `views/`, the `ui` views they share. |
 | `tests/` | pytest; agent-level tests drive the app through `AsyncAgentTestClient` (`arkitekt_fastapi.testing`). |
 
 ### The "controller/manager/widget" mapping for ImSwitch veterans
@@ -794,11 +796,11 @@ microscope/     the composition root: builds the real parts, or takes what a twi
 
 ### Instruments: a microscope described by its optical elements
 
-The microscope's only description, read-only, in `configs/<name>/microscope.yml`
+The microscope's only description, read-only, in `configs/setups/<name>/microscope.yml`
 (`newswitch/instrument/spec.py`); its format is in [`configs/README.md`](../configs/README.md).
 `NEWSWITCH_CONFIG` names it (the file or its folder; the root `.env` and the Dockerfile default it to
-`configs/fake-microscope/microscope.yml`); unset, or anything but a valid description, is a `SpecError`. There is no
-other file: its `settings` section says how it runs. newswitch never writes it: what changes while it runs lives in the
+`configs/setups/fake-microscope/microscope.yml`); unset, or anything but a valid description, is a `SpecError`. There is no
+other file about the microscope; where files go is the user's and the general configuration's. newswitch never writes it: what changes while it runs lives in the
 arkitekt states, and restarts from each variable's `initial`. It runs in both ways of serving (section 6.1), simulated or
 on real hardware.
 

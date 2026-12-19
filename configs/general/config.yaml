@@ -1,0 +1,31 @@
+# general/config.yaml -- what holds whatever the microscope and whoever the user.
+# Read by newswitch.general_config. The backend and its tools do not start without it; every key
+# must be there, and an unknown one is an error. Relative paths start at backend/.
+# What belongs to one user is in configs/users/<name>.yaml, what belongs to one microscope in
+# configs/setups/<name>/.
+
+# Logging of the backend (the frontend logs in the browser). Each output gets records from
+# its level up: fatal | error | warn | info | debug, or none for no output at all.
+# What a command-line tool reports as its result (just uc2 scan, ...) is written to the
+# terminal whatever log_to_terminal says, and to the log file like everything else.
+log_to_terminal: warn
+log_to_file: debug
+# It is appended to and rotated at 10 MB (backend.log.1 ... .3 are kept). null, or not openable
+# (e.g. its folder does not exist): backend/backend.log is used, with a warning in it.
+log_file_path: backend.log
+
+# Cameras: true shows every real camera's newest image in a window of uc2_cam_py (debugging
+# without the frontend), and the cameras acquire from startup on. Simulated cameras show none;
+# without a display (headless) only an error is logged and the camera works anyway.
+camera_debug_window: false
+
+# Files of the backend's own.
+# State history and journal of the arkitekt agent; relative to the working directory.
+db_path: arkitekt_agent.db
+# Acquired frames; cleared on every start.
+cache_dir: /tmp/newswitch/cache
+# What was calibrated, one file per microscope; kept, never cleared.
+calibration_dir: data/calibration
+
+# The user a run is for (a file of configs/users/) when NEWSWITCH_USER names none.
+default_user: default

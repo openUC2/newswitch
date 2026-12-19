@@ -1,4 +1,4 @@
-"""Every description in ``configs/expected-failures/refused`` stops a server, for its reason.
+"""Every description in ``data/expected-failures/refused`` stops a server, for its reason.
 
 Each file is a working microscope but for one mistake, and says what must be said about it in its
 ``# expected:`` lines. A new way of being refused is one more file. Each is started on its twin,
@@ -21,7 +21,7 @@ from tests.conftest import run_settings
 #: What the optics do, for a real run of none of them: each is refused before it is asked.
 NO_PREDICTIONS = Predictions(design="", generator="", configurations=())
 
-REFUSED = sorted((Path(__file__).parents[2] / "configs/expected-failures/refused").glob("*.yml"))
+REFUSED = sorted((Path(__file__).parent / "data/expected-failures/refused").glob("*.yml"))
 
 
 def expected_of(path: Path) -> list[str]:

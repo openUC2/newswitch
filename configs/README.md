@@ -1,6 +1,17 @@
+# Configurations
+
+| Folder | What it says | Chosen by |
+| --- | --- | --- |
+| `setups/<name>/` | One microscope: its description, predictions and view. `setups/views/` holds the views they share. | `NEWSWITCH_CONFIG` |
+| `users/<name>.yaml` | One user: where images and recordings go. Only `default.yaml` is committed. | `NEWSWITCH_USER`, else `default_user` |
+| `general/config.yaml` | What holds for all of them: logging, the cameras' debug window, the backend's own files, `default_user`. | always read |
+
+The backend reads them when it starts, the agent (`app.py`) and FastAPI mode (`main_fastapi.py`)
+alike, and never writes them. Of all this only the views (`.bsx`) reach the frontend.
+
 # Instruments
 
-An instrument is a folder: its description (`microscope.yml`) and the optics files it names.
+An instrument is a folder of `setups/`: its description (`microscope.yml`) and the optics files it names.
 **newswitch only ever reads it.** What its optics do is worked out ahead of a run by optismall
 (`../optismall`), ray tracing with optiland, into the `predictions.yml` beside it, under the
 description's design hash. A server reads that and refuses to start when it is missing or of
@@ -13,13 +24,14 @@ changes while it runs
 
 ```bash
 just simulate fake-microscope --url <server>        # the agent on its twin: nothing real touched
-NEWSWITCH_CONFIG=configs/johannes-frame just agent --url <server>   # a rig, as it is wired
+NEWSWITCH_CONFIG=configs/setups/johannes-frame just agent --url <server>   # a rig, as it is wired
 just dev-fake                                       # FastAPI and the frontend, on the fake microscope's twin
 ```
 
 `NEWSWITCH_CONFIG` is a path from the repository's root, or just the folder's name (`johannes-frame`).
 It is the only thing that picks a microscope (the root `.env` and the Dockerfile
-default it to the fake one). There is no other file: everything about it is in its description.
+default it to the fake one). Everything about it is in its description; where files go is not
+([How it runs](#how-it-runs)).
 
 The description is validated when it is loaded (`Instrument` in `newswitch/instrument/spec.py`,
 pydantic dataclasses all the way down): an unknown key, a value of the wrong type or unit, or a missing one stops
@@ -299,27 +311,38 @@ pile-up. A detector without `m` beside it keeps a record of its own, without it.
 
 ## How it runs
 
-`settings` has every key, with no built-in defaults. Relative folders start at `backend/`, `db_path`
-at the working directory.
+Where files go is not the microscope's to say: a description with a `settings` section is refused.
+Both files below have every key, with no built-in defaults, and an unknown key is an error. Relative
+paths start at `backend/` (`db_path` at the working directory), `~` is the home folder.
+
+`users/<name>.yaml`, one per user:
 
 ```yaml
-settings:
-  db_path: arkitekt_agent.db         # state history and journal of the arkitekt agent
-  image_dir: /tmp/newswitch/images   # where the file IO writes
-  cache_dir: /tmp/newswitch/cache    # acquired frames; cleared on every start
-  calibration_dir: data/calibration  # what was calibrated of this copy; kept, never cleared
-  camera_recording_dir: data/recordings   # null: uc2_cam_py's own default
+image_dir: /tmp/newswitch/images        # where the file IO writes
+camera_recording_dir: data/recordings   # null: uc2_cam_py's own default
 ```
 
-Whether the cameras show a debug window is no setting of one microscope: `camera_debug_window` in
-`backend/sys_config.yaml`, for every instrument.
+A user of your own: copy `users/default.yaml` to `users/<name>.yaml` (git ignores it) and start with
+`NEWSWITCH_USER=<name> just dev`. A name without a file stops the start, and the error lists the
+users there are. These are no accounts: who may log in is FastAPI mode's own (`just list-users`).
+
+`general/config.yaml`, whatever the microscope and whoever the user, holds beside logging
+(`log_to_terminal`, `log_to_file`, `log_file_path`) and the cameras' debug window
+(`camera_debug_window`):
+
+```yaml
+db_path: arkitekt_agent.db         # state history and journal of the arkitekt agent
+cache_dir: /tmp/newswitch/cache    # acquired frames; cleared on every start
+calibration_dir: data/calibration  # what was calibrated of this copy; kept, never cleared
+default_user: default              # when NEWSWITCH_USER names none
+```
 
 **What is calibrated** is kept apart from the description, which stays the design (the same for
 every copy of a microscope): in `calibration_dir/<name>.yml`, the calibration store
 (`newswitch/calibration/store.py`). It holds the light paths measured (`calibrate_light_path`: a
 detector's pixels on the sample, per setup) and how far each holder was measured from its design's
 `mount` (`calibrate_mount`), and the design they are of (`Instrument.design_hash`: everything but
-`settings`, `ui` and where the file lies). Each start applies it while the design is that one;
+`ui` and where the file lies). Each start applies it while the design is that one;
 once the design changes, none of it is (`CalibrationState.stale`) until it is measured again. A twin
 (optismall) keeps its own, in `calibration_dir/<mode>`, so a twin's calibration is never taken for
 the rig's.
@@ -374,13 +397,13 @@ does not have, stops the start.
 | `flim` | A point scanner on a thin section, timing each photon against a pulsed laser. |
 
 Each has a view of its own, as its first: `view.bsx` beside its description where it is not written
-inside it, named by `file:` as the shared ones in `views/` are.
+inside it, named by `file:` as the shared ones in `setups/views/` are.
 
 All of these run on their twin (`just simulate <name>`). Only `cam-test` states hardware that exists; the others' `hardware`
 sections are example wiring with made-up boards, axes and `steps_per_um`, and say so, for a real rig
 to replace. `fake-microscope` has no actuator on its tube lens, as a board's X, Y, Z and A are taken.
 
-`expected-failures/` holds what must not work, and is tested:
+`backend/tests/data/expected-failures/` holds what must not work, and is tested:
 
 | Folder | What is in it |
 | --- | --- |
@@ -534,7 +557,7 @@ and is then held on a rig.
 | `uc2.turret` | A swap, by the objective changer | `board`, `positions` per slot in steps on a `canopen` board; a `rest` board's firmware keeps its own |
 
 A board with `allow_motion: false` refuses every motion command (moves, homing, the objective
-changer) before anything is sent; stopping still works. `configs/johannes-frame` uses it, with its
+changer) before anything is sent; stopping still works. `configs/setups/johannes-frame` uses it, with its
 stage unwired, while its stage must not move.
 
 On a HAT+ CAN master, `uc2.laser` channels 0-3 reach the laser satellite (node 20) and channel 4 the
@@ -620,7 +643,7 @@ A board says which firmware it and its CAN nodes run: a release of
 each, which is the image the release publishes (`esp32_<env>.bin`). A node is an env (of the release),
 or pinned to a build: `{env, version, release}`, where `version` is exactly what it reports (a release
 image reports its tag; a development build `git describe`, `v2026.0.0-beta.4-13-ge86ebf3-t…`) and
-`release` where an image of it is fetched from. `configs/johannes-frame` pins every node to the
+`release` where an image of it is fetched from. `configs/setups/johannes-frame` pins every node to the
 build it runs.
 
 On every start on real hardware (not on a twin's virtual board) a server reads what the board and each

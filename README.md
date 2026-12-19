@@ -13,7 +13,7 @@ You need Python 3.11+ with uv and Node 20+. The repo uses [just](https://just.sy
 ```bash
 just install                         # uv sync + yarn install
 cd backend && uv sync --extra agent  # the agent needs the extra 'agent'
-NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent --url <server>
+NEWSWITCH_CONFIG=configs/setups/fake-microscope/microscope.yml just agent --url <server>
 ```
 
 newswitch is an arkitekt app: `just agent` runs it as an agent that logs in to an arkitekt server and
@@ -46,7 +46,7 @@ frontend exports for the backend.
 On every `vite dev` and `vite build`, the plugin at `frontend/plugins/generate-app.ts` reads only those files
 (paths set in `frontend/vite.config.ts`) and regenerates the typed hooks in `frontend/src/apps/default/**`.
 No backend is needed for codegen, so `just dev` works on any instrument
-(e.g. `NEWSWITCH_CONFIG=configs/cam-test just dev`) without
+(e.g. `NEWSWITCH_CONFIG=configs/setups/cam-test just dev`) without
 rewriting the generated hooks. A missing export file fails the build and points at `just export-schemas`.
 
 > **After changing an action, state or lock, run `just export-schemas`** — otherwise the frontend keeps
@@ -109,7 +109,7 @@ server fakts finds (`--url` or `$FAKTS_URL`) and is shown in Orkestrator. It nee
 
 ```bash
 cd backend && uv sync --extra agent
-NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent   # extra args go to the agent, e.g. --url
+NEWSWITCH_CONFIG=configs/setups/fake-microscope/microscope.yml just agent   # extra args go to the agent, e.g. --url
 ```
 
 The agent serves no HTTP routes: the files and the frame cache that
@@ -164,17 +164,17 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 
 **What happens on the way:**
 
-1. `NEWSWITCH_CONFIG=configs/cam-test/microscope.yml` names the instrument, and `spec.load`
+1. `NEWSWITCH_CONFIG=configs/setups/cam-test/microscope.yml` names the instrument, and `spec.load`
    reads it. Everything about the camera comes from that one file; only whether it shows a
-   window is a global switch (`camera_debug_window` in `backend/sys_config.yaml`).
+   window is a global switch (`camera_debug_window` in `configs/general/config.yaml`).
 2. It runs as a rig does: what its optics do is read from `predictions.yml` beside it (`just
    predict cam-test` after changing the description), the camera is opened through uc2_cam_py,
-   and without the extra `camera` the start is refused. Its `settings` section has
-   `camera_recording_dir` (where recordings go).
+   and without the extra `camera` the start is refused. Where recordings go is the user's
+   (`camera_recording_dir` in `configs/users/<name>.yaml`).
 3. `cameras()` in `newswitch/instrument/parts.py` finds the camera: the entry of
    its sensor in `hardware.cameras` (`protocol: usb3-vision`, `vendor: Simulated`).
 4. `build_detector_manager()` creates the `UC2DetectorManager`, which calls
-   `uc2_cam_py.create_camera(..., debug_window=True)` when `sys_config.yaml` has
+   `uc2_cam_py.create_camera(..., debug_window=True)` when the general config has
    `camera_debug_window: true`.
 5. The debug window keeps the camera acquiring, so the window shows the live image from startup.
 
@@ -199,7 +199,7 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 1. Validate the description:
 
    ```bash
-   uv run python -c "from newswitch.instrument import spec; print(spec.load('../configs/cam-test').detectors())"
+   uv run python -c "from newswitch.instrument import spec; print(spec.load('../configs/setups/cam-test').detectors())"
    ```
 
    It should print `['sim_cam']`.
@@ -209,11 +209,11 @@ to the image in a debug window; no camera hardware and no frontend are needed.
    uv run pytest tests/test_uc2_detector.py tests/test_detector_selection.py tests/test_instrument_hardware.py
    ```
 
-3. Switch the window on: set `camera_debug_window: true` in `backend/sys_config.yaml` (committed
+3. Switch the window on: set `camera_debug_window: true` in `configs/general/config.yaml` (committed
    as `false`). Then start the backend on that instrument, from the repository root:
 
    ```bash
-   NEWSWITCH_CONFIG=configs/cam-test/microscope.yml just dev-backend
+   NEWSWITCH_CONFIG=configs/setups/cam-test/microscope.yml just dev-backend
    ```
 
 4. A window **"uc2_cam_py debug - Simulated UC2-SIM SN SIM-0001"** opens. It shows a bright
@@ -224,7 +224,7 @@ to the image in a debug window; no camera hardware and no frontend are needed.
    browser, next to the debug window. Capturing works too: the light path is what the description's
    edges say (here `sample`, `lens_a`, `lens_b` and `sim_cam`).
 6. Optional: record to disk. Set `store_image_data: true` for `sim_cam` in
-   `configs/cam-test/microscope.yml` and restart. Each acquisition session is written as a `.uc2rb`
+   `configs/setups/cam-test/microscope.yml` and restart. Each acquisition session is written as a `.uc2rb`
    file plus a `.json` sidecar to `backend/data/recordings/`. Because the debug window keeps
    the camera running, this records continuously, about 12 MB/s here.
 7. Stop with Ctrl+C. The window closes. Nothing is written back: the next start begins from the
@@ -232,7 +232,7 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 
 **A real camera:**
 
-1. Copy `configs/cam-test` and change its camera in `hardware.cameras`: `protocol:
+1. Copy `configs/setups/cam-test` and change its camera in `hardware.cameras`: `protocol:
    gige-vision` or `usb3-vision`, and the vendor as uc2_cam_py names it, e.g. `vendor: HikRobot`.
    Set the sensor's size and pitch in its cube.
 2. Select the camera with `serial_number` in its entry. List the connected cameras with:
@@ -252,8 +252,8 @@ Keys and options are described in [`configs/README.md`](configs/README.md).
 | No window, and an error `debug_window=True: no X11 display available` | No display (headless session, or `DISPLAY` not set). The camera works anyway. |
 | No window, and an error `this build has no X11 support` | uc2_cam_py was built without the X11 headers. Install `libX11-devel` (Fedora) or `libx11-dev` (Debian/Ubuntu), then `uv sync --extra camera --reinstall-package uc2-cam-py`. |
 | The start is refused: `uc2_cam_py cannot be imported` | The extra is not installed. Its twin (`just simulate cam-test`) renders the camera instead. |
-| No window and no error | `camera_debug_window` is `false` in `backend/sys_config.yaml`, or it runs on its twin (`just simulate`), which opens no camera; check that `NEWSWITCH_CONFIG` reached the backend. |
-| `camera_debug_window` should stay off | Set it to `false` in `backend/sys_config.yaml` (the default), e.g. on headless machines. It applies to every instrument. |
+| No window and no error | `camera_debug_window` is `false` in `configs/general/config.yaml`, or it runs on its twin (`just simulate`), which opens no camera; check that `NEWSWITCH_CONFIG` reached the backend. |
+| `camera_debug_window` should stay off | Set it to `false` in `configs/general/config.yaml` (the default), e.g. on headless machines. It applies to every instrument. |
 
 ### Commits
 
@@ -339,7 +339,7 @@ microscope to run:
 ```dotenv
 BACKEND_HOST=0.0.0.0
 BACKEND_PORT=8069
-NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml
+NEWSWITCH_CONFIG=configs/setups/fake-microscope/microscope.yml
 FRONTEND_PORT=5473
 MIKRO_PORT=6580
 RUSTFS_PORT=6890
@@ -378,9 +378,9 @@ VITE_WEBSOCKET_URL=ws://my-lab-box:${BACKEND_PORT:-8099}/ws
 ```
 
 Apart from `BACKEND_HOST`, `BACKEND_PORT`, `NEWSWITCH_CONFIG` (which microscope to run, by default the
-fake one) and, in FastAPI mode, `MIKRO_URL`, `MIKRO_DATALAYER_URL` and `MIKRO_TOKEN` (where a mikro is;
-`just dev` and `just dev-backend` set them for the stack they start), the backend reads no `.env`: everything about a microscope, how it runs
-included, is in its `microscope.yml` ([`configs/README.md`](configs/README.md)).
+fake one), `NEWSWITCH_USER` (whose folders images and recordings go to) and, in FastAPI mode, `MIKRO_URL`, `MIKRO_DATALAYER_URL` and `MIKRO_TOKEN` (where a mikro is;
+`just dev` and `just dev-backend` set them for the stack they start), the backend reads no `.env`: everything about a microscope is in its `microscope.yml`, and how the
+backend runs is in `configs/general` and `configs/users` ([`configs/README.md`](configs/README.md)).
 
 ## Releases
 

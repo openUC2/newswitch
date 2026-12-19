@@ -29,7 +29,7 @@ from newswitch.routines.autofocus import autofocus_sweep
 from tests.conftest import run_settings
 from tests.test_acquire import StateStore, acquire
 
-INSTRUMENTS = Path(__file__).parents[2] / "configs"
+INSTRUMENTS = Path(__file__).parents[2] / "configs" / "setups"
 
 
 def described(tmp_path: Path, change: Callable[[dict[str, Any]], Any]) -> Microscope:

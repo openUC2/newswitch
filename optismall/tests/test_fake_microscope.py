@@ -9,12 +9,12 @@ import pytest
 import yaml
 from newswitch.instrument import spec
 from newswitch.instrument.predict import Compiled
-from newswitch.settings import BACKEND_DIR, CONFIGS_DIR
+from newswitch.paths import BACKEND_DIR, SETUPS_DIR
 
 from optismall.compiler import compile_instrument, impacts
 
 BACKEND = BACKEND_DIR
-INSTRUMENT = CONFIGS_DIR / "fake-microscope"
+INSTRUMENT = SETUPS_DIR / "fake-microscope"
 OPTISMALL = Path(__file__).parent.parent / "optismall"
 #: What predicts: newswitch's design, and optismall's tracing and finding.
 PREDICTORS = (

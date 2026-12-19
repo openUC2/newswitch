@@ -17,7 +17,7 @@ import yaml
 from optismall.twin import parts as twin
 from optismall.twin.detector import SimulatedDetectorManager
 
-from newswitch import sys_config
+from newswitch import general_config
 from newswitch.actions.detector import close_detector
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
@@ -28,7 +28,7 @@ from newswitch.states.detector import DetectorState
 from tests.conftest import run_settings
 
 #: One simulated uc2_cam_py camera and nothing else.
-CAM_TEST = Path(__file__).parents[2] / "configs" / "cam-test"
+CAM_TEST = Path(__file__).parents[2] / "configs" / "setups" / "cam-test"
 
 #: Modules that import uc2_cam_py; removed so a test can make the import fail.
 CAMERA_MODULES = (
@@ -61,8 +61,8 @@ def _build(
 def _settings(tmp_path: Path) -> Settings:
     """Settings of `CAM_TEST`, recording into `tmp_path`.
 
-    The debug window is off (``sys_config.yaml``, see the autouse fixture `log_dir`): no window
-    may pop up during the tests.
+    The debug window is off (the general configuration, see the autouse fixture `log_dir`): no
+    window may pop up during the tests.
     """
     return run_settings(tmp_path, instrument=CAM_TEST)
 
@@ -130,7 +130,7 @@ def test_real_hardware_opens_the_cameras(
 def test_camera_debug_window_is_passed_on(
     tmp_path: Path, camera_instrument: spec.Instrument, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """camera_debug_window of sys_config.yaml reaches uc2_cam_py, and the camera acquires for
+    """camera_debug_window of the general configuration reaches uc2_cam_py, and the camera acquires for
     the window.
 
     Without a display, so uc2_cam_py only logs an error instead of opening the window.
@@ -138,11 +138,11 @@ def test_camera_debug_window_is_passed_on(
     pytest.importorskip("uc2_cam_py")
     from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager
 
-    config = yaml.safe_load(sys_config.SYS_CONFIG_FILE.read_text(encoding="utf-8"))
+    config = yaml.safe_load(general_config.GENERAL_CONFIG_FILE.read_text(encoding="utf-8"))
     config["camera_debug_window"] = True
-    switched_on = tmp_path / "sys_config.yaml"
+    switched_on = tmp_path / "config.yaml"
     switched_on.write_text(yaml.safe_dump(config), encoding="utf-8")
-    monkeypatch.setattr(sys_config, "SYS_CONFIG_FILE", switched_on)
+    monkeypatch.setattr(general_config, "GENERAL_CONFIG_FILE", switched_on)
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     manager = _build(_settings(tmp_path), camera_instrument)

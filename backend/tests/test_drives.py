@@ -90,13 +90,6 @@ BASE = {
         {"from": "tube", "to": "camera", "distance": "focus"},
     ],
     "drives": [{"from": "camera.frame", "to": "stage.z", "by": "2 um"}],
-    "settings": {
-        "db_path": "agent.db",
-        "image_dir": "/tmp/newswitch/images",
-        "cache_dir": "/tmp/newswitch/cache",
-        "calibration_dir": "/tmp/newswitch/calibration",
-        "camera_recording_dir": None,
-    },
 }
 
 
@@ -243,7 +236,7 @@ def test_a_wire_gives_a_camera_a_z_axis(tmp_path: Path) -> None:
 
 def test_a_color_camera_delivers_its_colors() -> None:
     """Already: an axis of its own."""
-    instrument = spec.load(Path(__file__).parents[2] / "configs" / "rgb-camera")
+    instrument = spec.load(Path(__file__).parents[2] / "configs" / "setups" / "rgb-camera")
     assert [axis.name for axis in instrument.detector_axes("camera")] == ["c", "y", "x"]
 
 

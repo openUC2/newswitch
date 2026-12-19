@@ -15,11 +15,11 @@ from newswitch.instrument import spec
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.predict import Compiled
 from newswitch.instrument.predictions import PREDICTIONS, Predictions, load_predictions
+from newswitch.paths import SETUPS_DIR
 from newswitch.reference import REFERENCE_INSTRUMENT
-from newswitch.settings import CONFIGS_DIR
 
 DESCRIBED = [
-    *sorted(path.parent for path in CONFIGS_DIR.glob("*/microscope.yml")),
+    *sorted(path.parent for path in SETUPS_DIR.glob("*/microscope.yml")),
     Path(REFERENCE_INSTRUMENT),
 ]
 
@@ -36,7 +36,7 @@ def test_every_description_has_predictions_of_its_design(folder: Path) -> None:
 
 def test_a_rig_without_predictions_is_refused(tmp_path: Path) -> None:
     folder = tmp_path / "fake-microscope"
-    shutil.copytree(CONFIGS_DIR / "fake-microscope", folder)
+    shutil.copytree(SETUPS_DIR / "fake-microscope", folder)
     (folder / PREDICTIONS).unlink()
     with pytest.raises(SpecError, match="no predictions.yml .*just predict"):
         load_predictions(spec.load(folder))
@@ -44,7 +44,7 @@ def test_a_rig_without_predictions_is_refused(tmp_path: Path) -> None:
 
 def test_predictions_of_another_design_are_refused(tmp_path: Path) -> None:
     folder = tmp_path / "fake-microscope"
-    shutil.copytree(CONFIGS_DIR / "fake-microscope", folder)
+    shutil.copytree(SETUPS_DIR / "fake-microscope", folder)
     data = yaml.safe_load((folder / PREDICTIONS).read_text(encoding="utf-8"))
     data["design"] = "0" * 64
     (folder / PREDICTIONS).write_text(yaml.safe_dump(data), encoding="utf-8")
@@ -59,7 +59,7 @@ def test_another_format_is_refused(spec_: str) -> None:
 
 
 def test_what_is_read_is_what_was_written() -> None:
-    found = load_predictions(spec.load(CONFIGS_DIR / "fake-microscope"))
+    found = load_predictions(spec.load(SETUPS_DIR / "fake-microscope"))
     again = Predictions.from_data(yaml.safe_load(found.dump()))
     assert again == found
 
@@ -69,7 +69,7 @@ def test_what_is_read_is_what_was_written() -> None:
 
 def table_of(name: str) -> Compiled:
     """What the committed predictions of `name` say."""
-    instrument = spec.load(CONFIGS_DIR / name)
+    instrument = spec.load(SETUPS_DIR / name)
     return load_predictions(instrument).table(instrument)
 
 

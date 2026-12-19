@@ -16,7 +16,7 @@ from newswitch.instrument import spec
 from newswitch.managers.drivers.uc2.uc2_detector import UC2DetectorManager
 from newswitch.states.detector import DetectorState
 
-FRAME = Path(__file__).parents[2] / "configs" / "johannes-frame"
+FRAME = Path(__file__).parents[2] / "configs" / "setups" / "johannes-frame"
 
 
 class Triggered:

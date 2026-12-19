@@ -9,8 +9,8 @@ import pytest
 from arkitekt import Task
 from newswitch.instrument import spec
 from newswitch.models.acquisition import AcquisitionChannel
+from newswitch.paths import SETUPS_DIR
 from newswitch.routines.acquire import acquire as run_plan
-from newswitch.settings import CONFIGS_DIR
 from tests.test_acquire import RecordingStore
 
 from optismall.roles import roles_of
@@ -18,7 +18,7 @@ from optismall.twin.parts import build_microscope
 from optismall.twin.simulator import SimulatedMicroscope
 from tests.conftest import acquisition, run_settings
 
-INSTRUMENT = CONFIGS_DIR / "he-microscope"
+INSTRUMENT = SETUPS_DIR / "he-microscope"
 
 
 @pytest.fixture(scope="module")

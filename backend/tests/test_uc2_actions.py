@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
 from tests.conftest import collect_until_completed, run_settings, state_of, twin_app
 
-FAKE = Path(__file__).parents[2] / "configs" / "fake-microscope"
+FAKE = Path(__file__).parents[2] / "configs" / "setups" / "fake-microscope"
 
 
 @pytest.mark.asyncio

@@ -86,13 +86,6 @@ detection:
   - {from: filter_wheel, to: tube, distance: 30 mm}
   - {from: tube, to: camera, distance: focus}
 
-settings:
-  db_path: arkitekt_agent.db
-  image_dir: /tmp/newswitch/images
-  cache_dir: /tmp/newswitch/cache
-  calibration_dir: data/calibration
-  camera_recording_dir: data/recordings
-
 # Having a board is what gives it the UC2 part; on its twin, that is a virtual bus.
 hardware:
   boards:

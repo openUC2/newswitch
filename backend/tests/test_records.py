@@ -29,9 +29,9 @@ from newswitch.managers.drivers.uc2.replies import (
     scan_of,
 )
 from newswitch.models.light_path import CalibratedLightPath
-from newswitch.settings import CONFIGS_DIR
+from newswitch.paths import SETUPS_DIR
 
-FRAME = CONFIGS_DIR / "johannes-frame"
+FRAME = SETUPS_DIR / "johannes-frame"
 
 
 # --- predictions.yml

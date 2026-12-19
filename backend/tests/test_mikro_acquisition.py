@@ -49,7 +49,7 @@ from tests.conftest import (
 )
 from tests.test_acquire import assert_same_beads, bead_pixels
 
-INSTRUMENTS = Path(__file__).parents[2] / "configs"
+INSTRUMENTS = Path(__file__).parents[2] / "configs" / "setups"
 
 
 def sample_space(mikro: Mikro, instrument: str, m: Microscope, sample: str) -> Any:  # noqa: ANN401

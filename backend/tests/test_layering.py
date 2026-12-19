@@ -136,6 +136,8 @@ RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "newswitch.actions",
             "newswitch.microscope",
             "newswitch.settings",
+            "newswitch.general_config",
+            "newswitch.user_config",
         ),
     ),
     # Nothing of newswitch imports what traces it or pretends to be it.
@@ -148,13 +150,9 @@ RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
-#: What a rule allows: the description has a ``settings`` section, whose schema is `Settings`.
-ALLOWED: set[str] = {"newswitch.instrument.spec -> newswitch.settings"}
-
-
 def _violations(rule: str) -> set[str]:
     importers, forbidden = RULES[rule]
-    return set().union(*(_imports_of(prefix, importers) for prefix in forbidden)) - ALLOWED
+    return set().union(*(_imports_of(prefix, importers) for prefix in forbidden))
 
 
 @pytest.mark.parametrize("rule", sorted(RULES))

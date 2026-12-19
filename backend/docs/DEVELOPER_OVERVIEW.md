@@ -19,10 +19,10 @@ Files: backend/app.py, backend/main_fastapi.py, newswitch/microscope/registry.py
 
 ### What it does
 
-- `settings.py` (`load_settings`, `load_devices`) reads the `settings` section of the instrument `NEWSWITCH_CONFIG` names, and that instrument; both entrypoints use it.
+- `settings.py` (`load_settings`, `load_devices`) puts together how a run is set up: the instrument `NEWSWITCH_CONFIG` names, the folders of the user `NEWSWITCH_USER` names (`user_config.py`, `configs/users/<name>.yaml`) and the general configuration (`general_config.py`, `configs/general/config.yaml`), and reads that instrument; both entrypoints use it. `paths.py` says where these are.
 - `main.py` is where to start: the steps every way of serving shares (registry → serve; settings → `load_devices(config)`, the instrument, as the app context `Run`; `python main.py [arkitekt|fastapi]`, the agent by default). `app.py` is the agent (below). `main_fastapi.py` (`create_fastapi_registry`, `create_app`, the uvicorn factory `create`, `main`) bootstraps the FastAPI app, reads the instrument (`Run.of(config, ...)`), creates its registry (`create_fastapi_registry(instrument)` → `App`: a fresh one the global microscope registry is merged into, the module-level startup hook `provide_frame_broadcaster(run: Run) -> FrameSink`, which provides a new `FrameBroadcaster` as the detectors' `FrameSink`, then `declare_ui`, for which alone the instrument counts) and serves it through arkitekt-fastapi:
   `configure_fastapi(app=..., app_registry=registry.registry, app_context=run, db_file=config.db_path, ...)`, then adds the auth and account routes (`newswitch/infra/accounts/`) and the module-level routers of `newswitch/infra/http/` (`liveview.router` at `/stream`, `files.router`, `cache.router`).
-  The agent's journal and task history go into `arkitekt_agent.db` (`db_path` in the description's `settings`).
+  The agent's journal and task history go into `arkitekt_agent.db` (`db_path` in the general configuration).
 - `microscope/registry.py` declares `app`, `App("newswitch", app_context=Run)` (with `IDENTIFIER`, `VERSION`, `DESCRIPTION` for the served apps), and includes every part registry of `microscope/apps/` on import: the models (`MODELS`, `microscope/models.py`), the startup hooks (`microscope/startup.py`), and each state, context, action and background task. `app.py` and `main_fastapi.py` both include it. The parts: `core` (the models, io, hooks, expanse, calibration, light path, metadata, cache, the contexts `FrameSink` and `DatasetStore`, the action `clear_expanse`); `values` (the variables: `MoveState`, `SwapState`, `TuneState`, `SourceState`, `Values`, `move`, `move_one`, `move_home`, `swap`, `tune`); `detector`; `uc2` (a UC2 board in the instrument's `hardware` section, with its two background tasks); what needs several parts: `focus` (the state `AutofocusState` provided by `provide_focus`, and `run_autofocus`, `calibrate_light_path`, `scan_region`) and `acquisition` (`acquire`, `acquire_mda`). A part merges the parts it names things of, so what reaches an app through two parts counts once. What is registered does not depend on the instrument, which is known only at run time, through the app context `Run`: a part the instrument lacks (no UC2 board, no detector, no variables) is built all the same, empty, and every context and state is always provided. An argument naming a part (a stage, a variable, a detector, a board) is `Annotated[str, withStateChoices("self.<state>.<list>")]`, chosen from what its state lists (`self.move.homes`, `self.uc2.boards`, ...). States are published under short names, the class without `State` in lower case (`detector`, `move`, `uc2`, ...): a microscope without one lists nothing, and an action asked anyway refuses by name. The declaration has to be static: `arkitekt plugin build` runs `arkitekt inspect all app` inside the image, which imports the module-level `app` without any app context and bakes the declared actions, states and bloks into the release (`just agent-inspect` runs that locally, with `NEWSWITCH_CONFIG` unset). The `FrameSink` context (a runtime-checkable protocol, `newswitch.managers.protocols.frame_sink.FrameSink`: where the detectors send their frames) is declared by the core but provided by the entry file, with a startup hook of its own; the `services` come from the entry file too, whose app merges the microscope's and registers how the frames are watched and the UI (`declare_agent_ui` for the agent's bloks, which ship with newswitch; `declare_ui` for the description's `ui` bloks). Nothing is declared on the microscope's registry from outside: it lives as long as the process. The bloks are validated strictly against what was registered: a blok calling an action newswitch does not register is refused.
 - `microscope/parts.py` is data and functions: `build_microscope(settings, instrument)` creates the **state objects** and the **manager implementations** of the configured parts and returns them as a `Microscope` record (no sink: detector managers take none; `DetectorManager.acquire_live(sink)` streams to the sink it is given).
 - `microscope/run.py::Run` is the app context: the settings, instrument and mikro of one run, and its one `build_microscope` (`Run.microscope`, made on the first hook: hooks see only the app context, and the parts depend on each other). Each part's startup hook in `microscope/apps/` is a plain module-level function handing out what that build made, as dependency-injection tuples used by registered functions.
@@ -42,15 +42,17 @@ Files: backend/app.py, backend/main_fastapi.py, newswitch/microscope/registry.py
 
 ### The instrument (`newswitch/instrument/`)
 
-`Settings` (`newswitch/settings.py`, the app context of the registry) is the `settings` section of the description (unknown keys are
-errors, and every key must be there). It never says whether the run is simulated: a twin (optismall,
+`Settings` (`newswitch/settings.py`, the app context of the registry) is put together by `load_settings` from two
+files (in each, unknown keys are errors, and every key must be there): `configs/general/config.yaml` gives
+`db_path`, `cache_dir` and `calibration_dir`, the user's `configs/users/<name>.yaml` gives `image_dir` and
+`camera_recording_dir`. The user is the one `NEWSWITCH_USER` names, else the general `default_user`. It never says whether the run is simulated: a twin (optismall,
 `../optismall`) hands its parts to `build_microscope` instead. It says the agent's database
 (`db_path`), the cameras' `camera_recording_dir`, where the file IO writes (`image_dir`)
 and where acquired frames are cached (`cache_dir`, cleared when the microscope starts).
 `load_settings` takes the instrument from `NEWSWITCH_CONFIG` (a file or folder; the root `.env` and the
-Dockerfile default it to `configs/fake-microscope/microscope.yml`); unset, or anything but a valid description, is
-a `SpecError`. `load_devices(config)` reads the instrument, `Instrument | None`:
-a read-only description, `configs/<name>/microscope.yml` (`instrument/spec.py`), whose `parts` section
+Dockerfile default it to `configs/setups/fake-microscope/microscope.yml`); unset, or anything but a valid description, is
+a `SpecError`; a missing or wrong general or user file is a `ConfigError`. `load_devices(config)` reads the instrument, `Instrument | None`:
+a read-only description, `configs/setups/<name>/microscope.yml` (`instrument/spec.py`), whose `parts` section
 states what the server has a control for, in which role and by which slot. newswitch never writes it: runtime values live only in the
 arkitekt states and restart from each variable's `initial`. `instrument/parts.py` turns it into the managers' dataclasses
 (`Illumination`, `Detector`, `ObjectiveLens`, `Filter`, stage limits;
@@ -60,16 +62,17 @@ says what the cubes' actuators are wired to. A simulated run ignores it, apart f
 on a `VirtualUC2Bus`; a real one reaches the board over its `transport` (`rest`, `canopen`) and refuses to start until
 everything with a control is wired (`check_wired`). Details: `configs/README.md`.
 
-### Logging (`newswitch/logging_setup.py`, `backend/sys_config.yaml`)
+### Logging (`newswitch/logging_setup.py`, `configs/general/config.yaml`)
 
 The backend does not print, its command-line tools included (ruff rule T20, no exceptions); every
-module logs through `logging.getLogger(__name__)`. `backend/sys_config.yaml` holds the backend's
-global settings, whatever the microscope (`newswitch/sys_config.py`: every key must be there,
+module logs through `logging.getLogger(__name__)`. `configs/general/config.yaml` holds what is
+set whatever the microscope and whoever the user (`newswitch/general_config.py`: every key must be there,
 unknown keys are errors): one level for the terminal (`log_to_terminal`) and one for the log file
 (`log_to_file`), each `fatal`, `error`, `warn`, `info`, `debug` or `none`, and the file
 (`log_file_path`, relative to `backend/`). The file is appended to and rotated at 10 MB
 (`backend.log.1` … `.3`); if it cannot be opened, `backend/backend.log` is used with a warning.
-Besides logging it holds `camera_debug_window` (see the cameras below).
+Besides logging it holds `camera_debug_window` (see the cameras below), the backend's own files
+(`db_path`, `cache_dir`, `calibration_dir`) and the `default_user`.
 `setup_logging()` reads the file and configures logging; it runs in the entry points
 (`main_fastapi.create`, the uvicorn factory; `app.main`; the tools `tools/uc2.py` (`--verbose`:
 terminal at `info`), `infra/accounts/cli.py`, `infra/export_schemas.py`),
@@ -226,13 +229,13 @@ is the entry's `vendor`, passed on unchanged; vendor-specific options come from 
   `RgbaFrame`; any other sink gets a copy.
 - A camera acquires while anyone holds it (live stream, snapshot, debug window); every
   start is a new session and, with `store_image_data`, a new `.uc2rb` file in
-  `camera_recording_dir` (the description's `settings`).
-- `camera_debug_window` (`backend/sys_config.yaml`, global, committed as `false`) passes
+  `camera_recording_dir` (the user's configuration).
+- `camera_debug_window` (`configs/general/config.yaml`, global, committed as `false`) passes
   `debug_window=True` to every `create_camera`: uc2_cam_py shows each camera's newest image in
   an X11 window, and the manager holds the cameras from startup so the window always has an
   image. `build_detector_manager` reads it only when it opens real cameras.
-- `configs/cam-test/` is a simulated camera for trying it out; boot with
-  `NEWSWITCH_CONFIG=configs/cam-test/microscope.yml` (real-hardware mode). The
+- `configs/setups/cam-test/` is a simulated camera for trying it out; boot with
+  `NEWSWITCH_CONFIG=configs/setups/cam-test/microscope.yml` (real-hardware mode). The
   walkthrough is "End-to-end test for camera" in the root `README.md`.
 
 Managers are used in two places:
@@ -280,7 +283,7 @@ File: newswitch/infra/http/liveview.py
 
 ## Where to look next
 
-- The app registry and settings: newswitch/microscope/registry.py, newswitch/settings.py, newswitch/settings.py
+- The app registry and settings: newswitch/microscope/registry.py, newswitch/settings.py, newswitch/general_config.py, newswitch/user_config.py
 - The two entry files: backend/main.py, backend/app.py, backend/main_fastapi.py; frame sinks: newswitch/infra/streaming/ (lovekit.py for the agent)
 - Managers and states of the configured parts: newswitch/microscope/parts.py
 - Actions, background and shutdown functions: newswitch/actions/ (one module per part); routines: newswitch/routines/
