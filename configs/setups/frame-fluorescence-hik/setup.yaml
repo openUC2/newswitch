@@ -1,0 +1,68 @@
+# The FRAME with fluorescence (488 nm LED), transmitted light (525 nm LED) and a HIK MV-CE060.
+# optikit's design is frame-fluorescence-hik.dsn, and frame-fluorescence-hik.report.yml is generated
+# from it: never edit that. What it lacks or has wrong is here (configs/README.md).
+#
+# NOT CHECKED ON THE RIG YET: node ids, homing and steps are those of configs/setups/johannes-frame,
+# the same kind of frame, and the powers are placeholders. So the stage is kept from moving
+# (allow_motion below) until each is checked.
+#
+# What it makes of both files:   just check-setup frame-fluorescence-hik
+
+spec: newswitch/setup/v0
+report: frame-fluorescence-hik.report.yml
+
+# What the report does not say.
+additions:
+  camera:
+    # The first camera found. Better: its serial_number, or a name in the design
+    # (connection-camera: name), which the camera keeps as its user-defined name.
+    index: 0
+    store_image_data: false   # true records every image to the user's camera_recording_dir
+
+  # The motor satellites on can0. Each homes towards +, to a normally-high switch; Z backs off
+  # 3.125 mm afterwards.
+  frame-xyz/x:
+    node: 11
+    homing: {direction: 1, speed: 20000, timeout_ms: 30000, release: 0, polarity: 1}
+  frame-xyz/y:
+    node: 12
+    homing: {direction: 1, speed: 20000, timeout_ms: 20000, release: 0, polarity: 1}
+  frame-xyz/z:
+    node: 13
+    homing: {direction: 1, speed: 10000, timeout_ms: 20000, release: -10000, polarity: 1}
+
+  # PLACEHOLDERS: neither power is measured, and which output each LED is on is a guess (the design
+  # has led-488 on output 4 of the HAT+, which is the transmitted light's by its README).
+  led-488: {node: 20, channel: 0, pwm_max: 1023, max_power: 50 mW}
+  led: {node: 30, channel: 0, pwm_max: 1023, max_power: 5 uW}
+
+# What the report says wrong. Each line belongs into optikit's library, and is to be removed here
+# once it is right there.
+overrides:
+  camera: {manufacturer: HikRobot}     # as uc2_cam_py names it
+  # 3.2 steps/um: the FRAME's lead screws. X and Y count down away from their endstops.
+  frame-xyz/x: {steps_per_um: -3.2}
+  frame-xyz/y: {steps_per_um: -3.2}
+  frame-xyz/z: {steps_per_um: 3.2}
+
+# true once steps, directions and limits are checked: the design has z at 5062.8 um, beyond the
+# 5000 um its axis goes to, and that stops the start then.
+allow_motion: false
+
+# What the newswitch frontend shows (FastAPI mode only).
+ui:
+  catalog: newswitch@10
+  bloks:
+    view-minimal:
+      description: 'Minimal: the live image and the stage, nothing else.'
+      default: true
+      file: ../views/minimal.bsx
+    view-stage:
+      description: 'Stage: the sample on the stage, with the images taken there.'
+      file: ../views/stage.bsx
+    view-fluorescence:
+      description: 'Fluorescence: excitation, emission and detection, built from blok primitives.'
+      file: ../views/fluorescence.bsx
+    view-acquire:
+      description: 'Acquire: time, positions, z planes and detectors, stored in mikro.'
+      file: ../views/acquire.bsx

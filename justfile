@@ -94,6 +94,11 @@ predict *args:
 simulate instrument *args:
     cd backend && uv run --extra agent python -m optismall simulate {{instrument}} {{args}}
 
+# Its devices and light paths, what setup.yaml adds and overrides, and what is missing. It opens nothing.
+# What newswitch makes of a setup's optikit report (a folder of configs/setups)
+check-setup setup:
+    cd backend && uv run python -m newswitch.tools.check_setup {{setup}}
+
 # The whole loop on one instrument's twin: what it predicts, what images measure, what was true
 check-instrument instrument:
     cd backend && uv run python -m optismall check {{instrument}}

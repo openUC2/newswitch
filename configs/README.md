@@ -9,6 +9,10 @@
 The backend reads them when it starts, the agent (`app.py`) and FastAPI mode (`main_fastapi.py`)
 alike, and never writes them. Of all this only the views (`.bsx`) reach the frontend.
 
+A microscope is described in one of two ways: by hand (`microscope.yml`, [Instruments](#instruments)),
+or by an optikit report with a `setup.yaml` beside it ([From an optikit report](#from-an-optikit-report)),
+which is to replace the first. A report is read and checked so far, **not run yet**.
+
 # Instruments
 
 An instrument is a folder of `setups/`: its description (`microscope.yml`) and the optics files it names.
@@ -700,3 +704,42 @@ just uc2 scan --no-description --port /dev/ttyUSB0 --baudrate 921600   # any boa
   GPIO 60; the canopen node map's defaults (`node_a: 14`, `node_led: 20`, `node_laser: 21`,
   `node_galvo: 30`) follow uc2canopen instead. `just uc2 status` says where they disagree with what
   answers.
+
+# From an optikit report
+
+optikit exports a design archive (`<name>.dsn`) as a report (`<name>.report.yml`): what is wired
+(`devices`), the parts light passes (`optics`), the paths it takes (`sequences`), and how what a
+camera sees moves with each motor (`coordinates`). The report is generated: never edit it. newswitch
+reads version 0.2, and passes over what it has no use for (`assemblies`).
+
+```
+setups/<name>/
+  <name>.dsn/          the design, optikit's
+  <name>.report.yml    exported from it
+  setup.yaml           what the report lacks or has wrong, and the views
+```
+
+`setup.yaml` names the report and says the rest, by the report's own device names:
+
+| Key | What it says |
+| --- | --- |
+| `additions` | What the report does not say. A camera: `serial_number` or `index` (unless the design names it), `buffer_size`, `store_image_data`, `vendor_options`. An axis: `node`, `sub`, `homing`. A light source: `node`, `channel`, `pwm_max`, `max_power`. A board: `firmware`. |
+| `overrides` | What the report says wrong: only keys it has, value by value. Each is logged at every start. |
+| `allow_motion` | `false` refuses every motion command before it reaches the board. It has to be stated; `true` once steps, directions and limits are checked on the rig. |
+| `ui` | The views, as in a `microscope.yml` ([What it shows](#what-it-shows)). |
+
+Both belong back into the design, or into optikit's library: once the report says it right, an
+override is needless, and newswitch says so.
+
+```bash
+just check-setup frame-fluorescence-hik     # what newswitch makes of both files; opens nothing
+```
+
+It fails, as a start will, on a device nothing leads to, a camera nothing selects, a light source
+without a channel or a maximum, an axis without its CAN node or (if it has to be homed) its homing
+direction, and a design that stands outside an axis's travel. The last is a warning while
+`allow_motion` is `false`. Every problem is listed at once.
+
+| Setup | What it is |
+| --- | --- |
+| `frame-fluorescence-hik` | The FRAME with a 488 nm LED for fluorescence, a 525 nm LED for transmitted light and a HIK MV-CE060. Nothing of it is checked on a rig yet: see the comments in its `setup.yaml`. |

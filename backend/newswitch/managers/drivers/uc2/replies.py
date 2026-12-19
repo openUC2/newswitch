@@ -14,6 +14,7 @@ from typing import Annotated, Any, TypeVar
 from pydantic import BeforeValidator, Field, ValidationError
 
 from newswitch.instrument.errors import problems_of
+from newswitch.instrument.options import STEPPER_ID_TO_AXIS
 from newswitch.instrument.records import Reply
 
 logger = logging.getLogger(__name__)
@@ -22,10 +23,6 @@ logger = logging.getLogger(__name__)
 Text = Annotated[str, BeforeValidator(lambda value: "" if value is None else str(value))]
 #: A flag, as C says one: 0 or not 0.
 Flag = Annotated[bool, BeforeValidator(bool)]
-
-
-#: The motors of a board, by their number in its firmware (UC2-REST's convention).
-STEPPER_ID_TO_AXIS = {0: "A", 1: "X", 2: "Y", 3: "Z"}
 
 
 class ScannedNode(Reply):

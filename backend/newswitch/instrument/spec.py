@@ -1995,7 +1995,7 @@ def _with_components(data: Mapping[str, Any]) -> dict[str, Any]:
     return {**data, "cubes": cubes}
 
 
-def _with_view_files(data: dict[str, Any], folder: Path) -> dict[str, Any]:
+def with_view_files(data: dict[str, Any], folder: Path) -> dict[str, Any]:
     """`data`, with each blok that names a `file` holding what that file says.
 
     A blok names one explicitly, relative to its description, so that instruments can share a view
@@ -2056,7 +2056,7 @@ def load(path: str | Path) -> Instrument:
             f"{path}: settings: where files go is the user's (configs/users/<name>.yaml) and the "
             "general configuration's (configs/general/config.yaml); remove the section"
         )
-    data = _with_view_files(_with_components(data), path.parent)
+    data = with_view_files(_with_components(data), path.parent)
     try:
         return _INSTRUMENT.validate_python({**data, "folder": path.parent.resolve()})
     except ValidationError as exc:

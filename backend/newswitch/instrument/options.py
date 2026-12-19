@@ -19,6 +19,8 @@ Number = StrictInt | StrictFloat
 PositiveNumber = Annotated[StrictInt, Field(gt=0)] | Annotated[StrictFloat, Field(gt=0.0)]
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
 Count = Annotated[StrictInt, Field(ge=0)]
+#: The motors of a UC2 board, by their number in its firmware (UC2-REST's convention).
+STEPPER_ID_TO_AXIS = {0: "A", 1: "X", 2: "Y", 3: "Z"}
 #: One of the board's axes.
 AxisName = Annotated[StrictStr, Field(pattern="^[XYZAxyza]$")]
 #: A CAN node's id.

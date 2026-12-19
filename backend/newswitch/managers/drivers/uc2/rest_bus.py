@@ -18,12 +18,11 @@ from contextlib import asynccontextmanager, suppress
 from typing import TYPE_CHECKING
 
 from newswitch.instrument.hardware import Firmware
-from newswitch.instrument.options import UC2RestBusConfig
+from newswitch.instrument.options import STEPPER_ID_TO_AXIS, UC2RestBusConfig
 from newswitch.logging_setup import log_prints, route_to_root
 from newswitch.managers.drivers.uc2 import firmware as fw
 from newswitch.managers.drivers.uc2.event_broker import UC2EventBroker
 from newswitch.managers.drivers.uc2.replies import (
-    STEPPER_ID_TO_AXIS,
     EmergencyStop,
     GalvoFlags,
     ObjectiveStatus,

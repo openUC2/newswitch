@@ -62,6 +62,16 @@ says what the cubes' actuators are wired to. A simulated run ignores it, apart f
 on a `VirtualUC2Bus`; a real one reaches the board over its `transport` (`rest`, `canopen`) and refuses to start until
 everything with a control is wired (`check_wired`). Details: `configs/README.md`.
 
+### From an optikit report (`instrument/report.py`, `instrument/setup.py`)
+
+The coming way to describe a microscope; so far it is read and checked, not run. `report.py` holds the
+models of optikit's generated `<name>.report.yml` (version 0.2; `Reply`s: what newswitch has no use for
+is passed over) and `Report.problems()`, where it contradicts itself. `setup.py` reads `setup.yaml`
+beside it: `additions` (what the report lacks, typed per kind of device), `overrides` (what it has wrong,
+applied to the raw report before it is validated), `allow_motion` and `ui`. `read_setup` puts both into a
+`Setup`; `load_setup` also refuses one with `Setup.problems()` and logs its overrides and warnings.
+`tools/check_setup.py` (`just check-setup <name>`) shows all of it.
+
 ### Logging (`newswitch/logging_setup.py`, `configs/general/config.yaml`)
 
 The backend does not print, its command-line tools included (ruff rule T20, no exceptions); every
