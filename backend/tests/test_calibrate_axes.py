@@ -23,6 +23,7 @@ from optismall.twin.parts import twin_parts
 from optismall.twin.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 from scipy import ndimage
 
+from newswitch import general_config
 from newswitch.calibration.axes import calibrate_axes
 from newswitch.calibration.light_path import calibrate_light_path
 from newswitch.calibration.models import CalibratedAxis
@@ -31,16 +32,15 @@ from newswitch.instrument.devices import load
 from newswitch.instrument.spec import Instrument
 from newswitch.managers.drivers.uc2.dispatch import apply_uc2_event
 from newswitch.managers.protocols.uc2 import UC2BusManager
+from newswitch.microscope import parts
 from newswitch.microscope.parts import Microscope, Parts, build_microscope, bus_config
 from newswitch.models.space import Position
 from newswitch.models.uc2 import PositionUpdate
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.routines.autofocus import run_autofocus
 from newswitch.states.uc2 import UC2State
-from tests.conftest import Change, edited, run_settings
+from tests.conftest import SMALL_CAMERA, Change, edited, run_settings, small_camera
 
-#: The camera's pixels, fewer than the HIK's: the same field in the middle of it.
-PIXELS = (768, 512)
 #: The design's: where the stage has the reference point in view, and in focus.
 REFERENCE = {"stage.x": -8000.0, "stage.y": 0.0, "stage.z": 5063.46}
 #: Micrometres of the stage a step of one pixel is, by the report's Jacobian.
@@ -77,27 +77,15 @@ class _Bus(VirtualUC2Bus):
 
 
 def _small_and_free(data: dict[str, Any]) -> None:
-    """A camera of `PIXELS`, and a stage that may move: z as far as the design needs it."""
+    """A camera of `SMALL_CAMERA`, and a stage that may move: z as far as the design needs it."""
     data["overrides"]["camera"]["manufacturer"] = "Simulated"
     data["additions"]["camera"]["vendor_options"] = {
-        "sensor_width": PIXELS[0],
-        "sensor_height": PIXELS[1],
+        "sensor_width": SMALL_CAMERA[0],
+        "sensor_height": SMALL_CAMERA[1],
         "frame_rate": 163.0,
     }
     data["allow_motion"] = True
     data["overrides"]["frame-xyz/z"]["pos"] = {"max": 6000.0}
-
-
-def _small(report: dict[str, Any]) -> None:
-    for device in report["devices"].values():
-        if "pixelcount" in device:
-            device["pixelcount"] = list(PIXELS)
-    for path in report["sequences"].values():
-        if path.get("coordinates"):
-            path["coordinates"]["at_rest_px"] = [PIXELS[0] / 2, PIXELS[1] / 2]
-            path["coordinates"]["image"]["pixelcount"] = list(PIXELS)
-    for detector in report["detectors"].values():
-        detector["pixelcount"] = list(PIXELS)
 
 
 class Rig:
@@ -146,8 +134,8 @@ class Rig:
     def capture_image(self, name: str | None = None) -> SimpleNamespace:
         """The beads where the stage is: as the design has it (columns along -x, rows along y)."""
         columns, rows = np.meshgrid(
-            np.arange(PIXELS[0]) - (PIXELS[0] - 1) / 2.0,
-            np.arange(PIXELS[1]) - (PIXELS[1] - 1) / 2.0,
+            np.arange(SMALL_CAMERA[0]) - (SMALL_CAMERA[0] - 1) / 2.0,
+            np.arange(SMALL_CAMERA[1]) - (SMALL_CAMERA[1] - 1) / 2.0,
         )
         x = self.where("X") / UM_PER_PIXEL - columns
         y = self.where("Y") / UM_PER_PIXEL + rows
@@ -205,7 +193,7 @@ def start(setup_folder: Path, tmp_path: Path) -> Iterator[Callable[..., Rig]]:
     """Start the rig, again as often as it is called; its calibrations stay. `change` is what else
     its ``setup.yaml`` says."""
     pytest.importorskip("uc2_cam_py")
-    edited(setup_folder, _small_and_free, _small)
+    edited(setup_folder, _small_and_free, small_camera)
     started: list[Rig] = []
 
     def starting(change: Change | None = None, **rig: Any) -> Rig:  # noqa: ANN401
@@ -320,7 +308,7 @@ def test_the_sample_stays_where_it_is(start: Callable[..., Rig]) -> None:
     space.remember("taken", space.placement("camera"))
     rig.calibrate_axes()
     assert space.looking_at("camera") == pytest.approx(before, abs=0.01)
-    middle = {"x": (PIXELS[0] - 1) / 2.0, "y": (PIXELS[1] - 1) / 2.0, "z": 0.0}
+    middle = {"x": (SMALL_CAMERA[0] - 1) / 2.0, "y": (SMALL_CAMERA[1] - 1) / 2.0, "z": 0.0}
     there = space.targets(Position("image:taken", middle), "camera")
     assert (there["stage.x"], there["stage.y"]) == pytest.approx((-8000.0, 0.0), abs=0.01)
 
@@ -405,6 +393,31 @@ def test_moving_before_homing_is_said_once(
         rig.home()
         rig.built.values.set({"stage.y": 10.0})
     assert "without having been homed" not in caplog.text
+
+
+def test_a_stage_that_was_not_homed_is_published_until_it_is(start: Callable[..., Rig]) -> None:
+    """For the frontend to warn of: each move as long as its motor counts from nowhere."""
+    rig = start()
+    published = rig.built.move_state
+    assert list(published.not_homed) == ["stage.x", "stage.y", "stage.z"]
+    rig.built.values.home(["stage.z"])
+    assert list(published.not_homed) == ["stage.x", "stage.y"]
+    rig.home()
+    assert list(published.not_homed) == []
+
+
+def test_the_frontend_is_not_told_where_that_is_turned_off(
+    start: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """``not_homed_warning_in_frontend`` of the general configuration; the log warns all the same."""
+    config = general_config.load_general_config()
+    off = config.model_copy(update={"not_homed_warning_in_frontend": False})
+    monkeypatch.setattr(parts, "load_general_config", lambda: off)
+    rig = start()
+    with caplog.at_level(logging.WARNING):
+        rig.built.values.set({"stage.x": -7990.0})
+    assert list(rig.built.move_state.not_homed) == []
+    assert "stage.x moves without having been homed" in caplog.text
 
 
 # --- the focus of a light path
@@ -506,8 +519,8 @@ def test_the_twin_of_a_design_that_is_wrong_is_found_out(
     """The twin renders the microscope as described; newswitch is told of another: with a pixel 1.3
     times as large, and seen the other way along y."""
     instrument = spec.load(REFERENCE_INSTRUMENT)
-    parts = twin_parts(instrument)
-    assert parts.predictions is not None
+    twin = twin_parts(instrument)
+    assert twin.predictions is not None
 
     def other(one: Any) -> Any:  # noqa: ANN401 - a configuration
         x, y = one.pixel_to_stage
@@ -520,10 +533,10 @@ def test_the_twin_of_a_design_that_is_wrong_is_found_out(
             }
         )
 
-    told = parts.predictions.model_copy(
-        update={"configurations": tuple(map(other, parts.predictions.configurations))}
+    told = twin.predictions.model_copy(
+        update={"configurations": tuple(map(other, twin.predictions.configurations))}
     )
-    built = build_microscope(run_settings(tmp_path), instrument, replace(parts, predictions=told))
+    built = build_microscope(run_settings(tmp_path), instrument, replace(twin, predictions=told))
     with caplog.at_level(logging.WARNING):
         _calibrated(built)
     inverted, scale = built.optics_state.detectors["camera"].off_design

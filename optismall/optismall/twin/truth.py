@@ -16,6 +16,8 @@ from optismall.tracing import Errors
 
 #: The hidden errors, in an instrument's folder.
 TRUTH = "truth.yml"
+#: The one the tracer applies: how many times as long as it says the objective's focal length is.
+OBJECTIVE_ERROR = "objective_focal_error"
 
 
 def load_truth(instrument: Instrument) -> dict[str, Any]:
@@ -29,4 +31,4 @@ def optical_errors(instrument: Instrument) -> Errors | None:
     truth = load_truth(instrument)
     if not truth:
         return None
-    return Errors(objective_focal_factor=truth.get("objective_focal_error", 1.0))
+    return Errors(objective_focal_factor=truth.get(OBJECTIVE_ERROR, 1.0))

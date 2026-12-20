@@ -1,7 +1,8 @@
 """What holds whatever the microscope and whoever the user: ``configs/general/config.yaml``.
 
 How the backend logs (`newswitch.logging_setup`), whether the cameras show a debug window
-(`newswitch.microscope.parts.build_detector_manager`), where the backend keeps files of its own (the
+(`newswitch.microscope.parts.build_detector_manager`), whether the frontend warns of a stage that was
+not homed (`newswitch.managers.services.values`), where the backend keeps files of its own (the
 agent's database, the cache, what was calibrated) and which user it runs for unless told otherwise.
 What belongs to one user is in `newswitch.user_config`, what belongs to one microscope in its
 description (`newswitch.instrument.spec`). Every key must be there, and an unknown one is an error,
@@ -40,6 +41,9 @@ class GeneralConfig(BaseModel):
     camera_debug_window: StrictBool
     """Show every real camera's newest image in a window of uc2_cam_py (debugging without the
     frontend); the cameras then acquire from startup on. Simulated cameras show none."""
+    not_homed_warning_in_frontend: StrictBool
+    """Publish which moves are not homed yet (`MoveState.not_homed`), which the frontend warns of. The
+    log does, whatever this is."""
     db_path: str
     """SQLite file of the arkitekt agent (state history, journal); relative to the working
     directory."""

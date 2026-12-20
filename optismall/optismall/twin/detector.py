@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import koil
 import numpy as np
+from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.spec import Instrument
 from newswitch.managers.drivers import readout as windows_of
 from newswitch.managers.protocols.detector import DetectorFrame, DetectorSessionInfo
@@ -89,6 +90,7 @@ class SimulatedDetectorManager:
         detectors: list[Detector],
         values: Callable[[], Mapping[str, Any]],
         step: Callable[[str, float], None],
+        predictions: Predictions | None = None,
     ) -> None:
         """The `detectors` of `instrument`.
 
@@ -98,10 +100,11 @@ class SimulatedDetectorManager:
             detectors: Which to run.
             values: What every variable is now.
             step: Takes a variable to a value, for what a detector's own events drive.
+            predictions: What its optics do, where they are not traced (`Simulator`).
         """
         self.instrument = instrument
         self.state = detector_state
-        self.simulator = Simulator(instrument)
+        self.simulator = Simulator(instrument, predictions)
         self.values = values
         self.step = step
         self._readouts: dict[str, Readout] = {}

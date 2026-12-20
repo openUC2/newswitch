@@ -49,7 +49,7 @@ def apply_uc2_event(event: UC2Event, values: Values, uc2_state: UC2State) -> Non
     elif isinstance(event, HomingChanged):
         # Whoever homed it: while it homes, and once that failed, its 0 is nowhere.
         for name, _ in _steppers(values, event.axis):
-            (values.homed.add if event.status == _HOMED else values.homed.discard)(name)
+            values.set_homed(name, event.status == _HOMED)
     elif isinstance(event, EStopChanged):
         uc2_state.estop_active = event.active
     elif isinstance(event, NodeSeen):

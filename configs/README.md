@@ -11,7 +11,7 @@ alike, and never writes them. Of all this only the views (`.bsx`) reach the fron
 
 A microscope is described in one of two ways: by hand (`microscope.yml`, [Instruments](#instruments)),
 or by an optikit report with a `setup.yaml` beside it ([From an optikit report](#from-an-optikit-report)),
-which is to replace the first. Both run in both modes; only the first has a twin so far.
+which is to replace the first. Both run in both modes, and on a twin.
 
 # Instruments
 
@@ -332,8 +332,9 @@ A user of your own: copy `users/default.yaml` to `users/<name>.yaml` (git ignore
 users there are. These are no accounts: who may log in is FastAPI mode's own (`just list-users`).
 
 `general/config.yaml`, whatever the microscope and whoever the user, holds beside logging
-(`log_to_terminal`, `log_to_file`, `log_file_path`) and the cameras' debug window
-(`camera_debug_window`):
+(`log_to_terminal`, `log_to_file`, `log_file_path`), the cameras' debug window
+(`camera_debug_window`) and the frontend's warning of a stage that was not homed
+(`not_homed_warning_in_frontend`):
 
 ```yaml
 db_path: arkitekt_agent.db         # state history and journal of the arkitekt agent
@@ -757,17 +758,40 @@ What runs is made of both files when newswitch starts (`newswitch/instrument/fro
   from its endstop, once homed. The end of the travel an axis homes to is taken to be there until
   `calibrate_axes` measures it ([Calibrating it](#calibrating-it)). Until the board says where it is,
   the stage is shown where the design has it. Before it was homed its limits mean nothing: the first
-  move logs a warning.
+  move logs a warning, and the frontend shows one at the stage control until then
+  (`not_homed_warning_in_frontend` in `general/config.yaml`).
 - **Channels.** A light whose own wavelength reaches the camera is `Brightfield` (through the sample) or
   `Reflection`. One the coatings keep from it is `Fluorescence`, in the first band they let through
   within 100 nm above it.
 - **The camera.** The one `additions` picks. Where they pick none, the one that has the design's
   `user_defined_name` as its user-defined name; none or several with it, and the camera is left out.
-- **Not known from a report:** how bright an image gets (`expected_counts` is empty), so there is no
-  twin (`just simulate` says so), and the immersion, which is taken to be air. A hardware trigger is
-  read and not set up.
+- **Not known from a report:** how bright an image gets (`expected_counts` is empty), and the
+  immersion, which is taken to be air. A hardware trigger is read and not set up.
 
 It runs a report with one board on CANopen, one sample, and one stage that moves the sample.
+
+## Its twin
+
+```bash
+just simulate frame-fluorescence-hik --url <server>     # everything simulated
+just twin frame-fluorescence-hik --url <server>         # its own drivers, on a virtual board
+```
+
+Nothing is traced: the images are rendered from the report's Jacobian and focus, so they are right about
+where things are and how sharp. What a report leaves open the twin makes up, for its images alone
+(`optismall/optismall/twin/assumed.py`):
+
+- **On the stage:** small beads, around the point the design was traced with.
+- **Light:** each source fills 40 % of a pixel's well at its full power and the camera's first exposure. So
+  an image says nothing about how bright a channel will be, and newswitch still shows no
+  `expected_counts`.
+- **The camera** counts as a typical scientific CMOS.
+
+As on the rig, a stage goes no further than its limits, and with `allow_motion: false` `just twin` refuses
+to move it. `frame-fluorescence-hik` has its focus beyond its z limit, so its images stay blurred until the
+design is corrected (or `overrides: {frame-xyz/z: {pos: {max: 6000.0}}}`). A `truth.yml` beside
+`setup.yaml` hides errors, as for a description, but `objective_focal_error`, which takes tracing, is
+refused.
 
 ## Calibrating it
 

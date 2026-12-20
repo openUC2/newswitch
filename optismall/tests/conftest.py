@@ -8,6 +8,7 @@ from tests.conftest import (  # noqa: F401 - pytest finds fixtures by their name
     log_dir,
     microscope,
     settings,
+    setup_folder,
     views_beside_copies,
     virtual_microscope_app,
 )

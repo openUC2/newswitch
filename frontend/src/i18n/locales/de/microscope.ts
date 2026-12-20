@@ -21,6 +21,9 @@ export const microscope = {
   binning: "Binning",
   noObjectives: "Keine Objektive eingesetzt",
   stageControl: "Probentischsteuerung",
+  notHomed: "Nicht gehomt",
+  notHomedHint:
+    "{{moves}}: Position und damit auch die Grenzen sind nicht bekannt. Bitte zuerst homen.",
   xyMovement: "XY-Bewegung",
   focus: "Z (Fokus)",
   up: "Nach oben",

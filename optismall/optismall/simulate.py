@@ -17,8 +17,8 @@ import sys
 from dataclasses import dataclass
 
 from newswitch.instrument import devices
-from newswitch.instrument.errors import SpecError
-from newswitch.instrument.spec import Instrument
+from newswitch.instrument.devices import Devices
+from newswitch.microscope.parts import Parts
 from newswitch.settings import CONFIG_ENV_VAR, Settings, apart, load_settings
 
 from optismall.twin.parts import Mode, twin_parts
@@ -43,21 +43,19 @@ class Twin:
         return found.model_copy(update={"test_pattern": self.test_pattern})
 
 
-def described(settings: Settings) -> Instrument:
-    """The instrument `settings` name, whose optics are traced for its twin.
+def described(settings: Settings) -> Devices:
+    """The instrument `settings` name, and what its optics do where its files say so (an optikit
+    report): its twin traces them otherwise.
 
     Raises:
-        SpecError: It is no valid description; or it is an optikit report, which says where a
-            camera's pixels look, and not how much light gets there: no image can be rendered yet.
+        SpecError: It is no valid description, or no valid setup.
     """
     assert settings.instrument is not None  # load_settings names one
-    found = devices.load(settings.instrument)
-    if found.predictions is not None:
-        raise SpecError(
-            f"{found.instrument.name}: there is no twin of a setup from an optikit report yet; "
-            "run the microscope itself (just agent, just dev)"
-        )
-    return found.instrument
+    return devices.load(settings.instrument)
+
+
+def _parts(found: Devices, mode: Mode) -> Parts:
+    return twin_parts(found.instrument, mode, found.predictions)
 
 
 def run_agent(twin: Twin, argv: list[str]) -> None:
@@ -67,9 +65,9 @@ def run_agent(twin: Twin, argv: list[str]) -> None:
     from newswitch.microscope.run import Run
 
     settings = twin.settings()
-    instrument = described(settings)
+    found = described(settings)
     sys.argv = [sys.argv[0], *argv]
-    app.main(Run(settings, instrument, parts=twin_parts(instrument, twin.mode)))
+    app.main(Run(settings, found.instrument, parts=_parts(found, twin.mode)))
 
 
 def create() -> object:
@@ -85,4 +83,4 @@ def create() -> object:
         os.environ.get(PATTERN_ENV_VAR, "") not in ("", "0", "false"),
     )
     settings = twin.settings()
-    return create_app(settings, parts=twin_parts(described(settings), twin.mode))
+    return create_app(settings, parts=_parts(described(settings), twin.mode))

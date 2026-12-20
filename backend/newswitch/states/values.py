@@ -23,6 +23,10 @@ class MoveState:
     """The cubes whose moves can be homed (`home_stage`)."""
     stops: list[str] = field(default_factory=list)
     """The cubes whose moves can be stopped (`stop_stage`)."""
+    not_homed: list[str] = field(default_factory=list)
+    """The moves that count from an endstop and were not homed since the start: where they are, and so
+    how far they may go, is not known. Empty, too, when the general configuration turns that off
+    (``not_homed_warning_in_frontend``)."""
 
 
 @dataclass

@@ -343,6 +343,7 @@ def build_microscope(
         unwired=(parts.unwired if parts is not None and parts.unwired is not None else held),
         roles=Roles(instrument, predictions.roles, predictions.table(instrument)),
         zeros=calibration.zeros(),
+        show_not_homed=load_general_config().not_homed_warning_in_frontend,
     )
     unmeasured = sorted(set(predictions.reference) - set(calibration.zeros()))
     if unmeasured:

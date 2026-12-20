@@ -4731,6 +4731,39 @@
             ],
             "widget": null,
             "provides": null
+          },
+          {
+            "key": "not_homed",
+            "label": null,
+            "kind": "LIST",
+            "description": null,
+            "identifier": null,
+            "nullable": false,
+            "effects": [],
+            "choices": null,
+            "referenceUnit": null,
+            "proposedUnits": null,
+            "dimension": null,
+            "children": [
+              {
+                "key": "...",
+                "label": null,
+                "kind": "STRING",
+                "description": null,
+                "identifier": null,
+                "nullable": false,
+                "effects": [],
+                "choices": null,
+                "referenceUnit": null,
+                "proposedUnits": null,
+                "dimension": null,
+                "children": null,
+                "widget": null,
+                "provides": null
+              }
+            ],
+            "widget": null,
+            "provides": null
           }
         ],
         "name": "move"

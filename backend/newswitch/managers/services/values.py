@@ -63,6 +63,7 @@ class Values:
         unwired: Unwired,
         roles: Roles | None = None,
         zeros: Mapping[str, float] | None = None,
+        show_not_homed: bool = True,
     ) -> None:
         """The values of `instrument`, at what its `drivers` say they start at.
 
@@ -70,6 +71,7 @@ class Values:
         chose for what no hardware reaches (`newswitch.managers.drivers.held`, or a twin's). What each
         variable is for is `roles`' (the predictions'); without them, nothing was found. `zeros` are
         those that were measured, of the moves whose motors count from one (`set_zero`).
+        `show_not_homed` publishes which of them were not homed yet; the log says so anyway.
         """
         self.instrument = instrument
         self.roles = roles if roles is not None else Roles(instrument, {})
@@ -85,7 +87,9 @@ class Values:
             for name, variable in instrument.variables.items()
         }
         self.homed: set[str] = set()
-        """The moves homed since the start: only then is a motor's 0 known to be at its endstop."""
+        """The moves homed since the start (`set_homed`): only then is a motor's 0 known to be at its
+        endstop."""
+        self._show_not_homed = show_not_homed
         self._told_not_homed: set[str] = set()
         for name, zero_um in (zeros or {}).items():
             driver = self.drivers.get(name)
@@ -176,12 +180,27 @@ class Values:
             return driver
         raise ValueError(f"{name}: no motor that counts from a zero of its own drives it")
 
+    def set_homed(self, name: str, homed: bool) -> None:
+        """The move `name` was homed; or it is being homed, or failed to be, so its motor's 0 is
+        nowhere."""
+        with self._lock:
+            (self.homed.add if homed else self.homed.discard)(name)
+            self._publish_not_homed()
+
+    def _lost(self, name: str) -> bool:
+        """Whether where the move `name` is, is not known: it counts from an endstop, and was not
+        there since the start."""
+        driver = self.drivers[name]
+        return isinstance(driver, CountsFrom) and bool(driver.zero_um) and name not in self.homed
+
+    def _publish_not_homed(self) -> None:
+        lost = [name for name in self.instrument.variables if self._lost(name)]
+        if self._show_not_homed and list(self.move_state.not_homed) != lost:
+            self.move_state.not_homed = lost
+
     def _warn_unless_homed(self, name: str) -> None:
         """Say once that a move is off before it was homed, where its limits take it to be."""
-        driver = self.drivers[name]
-        if not isinstance(driver, CountsFrom) or not driver.zero_um:
-            return
-        if name not in self.homed and name not in self._told_not_homed:
+        if self._lost(name) and name not in self._told_not_homed:
             self._told_not_homed.add(name)
             logger.warning(
                 "%s moves without having been homed since the start: where it is, and so how far it "
@@ -306,9 +325,9 @@ class Values:
             for index, (name, driver) in enumerate(drivers.items()):
                 if task is not None:
                     task.progress(int(100 * index / len(drivers)), f"homing {name}")
-                self.homed.discard(name)
+                self.set_homed(name, False)
                 driver.home(self.reporter(name), task)  # type: ignore[union-attr]
-                self.homed.add(name)
+                self.set_homed(name, True)
         finally:
             self.on_change()
 
@@ -436,6 +455,7 @@ class Values:
         self.move_state.names = [n for n, v in variables.items() if v.verb == "moves"]
         self.move_state.homes = self._cubes_whose_moves(Homes)
         self.move_state.stops = self._cubes_whose_moves(Stops)
+        self._publish_not_homed()
         self.swap_state.names = [n for n, v in variables.items() if v.verb == "swaps"]
         self.swap_state.homes = [
             n for n in self.swap_state.names if isinstance(self.drivers[n], Homes)

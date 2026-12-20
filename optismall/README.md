@@ -14,6 +14,9 @@ and traces nothing. optismall does two things for it:
   sample, drives a virtual UC2 board, and moves what nothing wires. It hands these to newswitch's
   composition root as its `Parts`, for development and for the tests.
 
+A setup from an optikit report (`setup.yaml`) is not traced: optikit has done that. Its twin renders
+from the report's predictions, and makes up what the report leaves open (`twin/assumed.py`).
+
 optismall imports newswitch: the description format (`newswitch.instrument.spec`), the protocols
 it implements and the composition root it hands its parts to. newswitch never imports optismall.
 
@@ -36,7 +39,8 @@ Change a description, then run `just predict` and commit both files.
 
 ## How a twin runs
 
-`optismall.twin.parts.twin_parts(instrument, mode)` gives the parts newswitch is built with:
+`optismall.twin.parts.twin_parts(instrument, mode, predictions)` gives the parts newswitch is built
+with; `predictions` are a report's, and without them the optics are traced:
 
 | mode | variables | UC2 board | detectors |
 |---|---|---|---|
@@ -56,6 +60,6 @@ calibration are named after its mode.
 | `roles` | what each variable does, found by nudging |
 | `naming`, `channel_names.yml` | channel names from what a light path does |
 | `predictions`, `comments` | writes and checks `predictions.yml`, and what it says in words |
-| `twin/` | simulator, simulated detectors, virtual UC2 bus, the twin's drivers, `truth.yml`, `parts` |
+| `twin/` | simulator, simulated detectors, virtual UC2 bus, the twin's drivers, `truth.yml`, `parts`; `assumed`: what a report leaves open |
 | `simulate` | newswitch's agent or FastAPI server on a twin |
 | `check` | the whole loop on one instrument, with images |

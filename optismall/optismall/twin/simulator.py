@@ -1,9 +1,12 @@
 """What is really there, and the images it really makes.
 
 It alone takes in ``truth.yml`` (`optismall.twin.truth`): how the real thing differs from its
-description. An instrument without one is exactly what it says. It renders from what the compiler finds: errors the
-optics can express go in there, and it adds what the description has no notion of. Everything else
-has to find those out from the images, as with a real instrument.
+description. An instrument without one is exactly what it says. It renders from what the compiler
+finds: errors the optics can express go in there, and it adds what the description has no notion of.
+Everything else has to find those out from the images, as with a real instrument.
+
+A setup from an optikit report has nothing to trace: it renders from the report's predictions, with
+what those leave open assumed (`optismall.twin.assumed`).
 """
 
 from __future__ import annotations
@@ -14,7 +17,8 @@ from typing import Any
 
 import numpy as np
 from newswitch.instrument.errors import SpecError
-from newswitch.instrument.predict import Answer
+from newswitch.instrument.predict import Answer, Compiled
+from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.space import holder_to_stage
 from newswitch.instrument.spec import (
     Instrument,
@@ -28,10 +32,11 @@ from newswitch.instrument.spec import (
 )
 from scipy import ndimage
 
-from optismall.compiler import compile_instrument
+from optismall.compiler import Traced, compile_instrument
 from optismall.tracing import gaussian
 from optismall.twin import light
-from optismall.twin.truth import load_truth, optical_errors
+from optismall.twin.assumed import assume
+from optismall.twin.truth import OBJECTIVE_ERROR, TRUTH, load_truth, optical_errors
 
 #: What the air beside the sample is, unless the truth says otherwise.
 AIR_TEMPERATURE_C = 22.0
@@ -141,19 +146,41 @@ def _dtype(bit_depth: int) -> np.dtype:
 class Simulator:
     """Renders what a detector sees under some state of the instrument."""
 
-    def __init__(self, instrument: Instrument) -> None:
+    def __init__(self, instrument: Instrument, predictions: Predictions | None = None) -> None:
         """A simulator of `instrument`, with its hidden errors if it has any.
 
+        Args:
+            instrument: What is rendered.
+            predictions: What its optics do, for one that cannot be traced (a setup from an optikit
+                report); None: they are traced here.
+
         Raises:
-            SpecError: A simulation lacks what the simulator needs to draw it (`problems`).
+            SpecError: A simulation lacks what the simulator needs to draw it (`problems`); or the
+                truth has an error that takes tracing, and `instrument` is not traced.
         """
         found = problems(instrument)
         if found:
             raise SpecError(f"{instrument.name}: {'; '.join(found)}")
-        self.instrument = instrument
         self.truth = load_truth(instrument)
-        self._grid = light.grid(instrument)
-        self._table = compile_instrument(instrument, optical_errors(instrument), self._grid)
+        self._table: Compiled
+        self._centres: Mapping[str, tuple[float, float]] = {}
+        """Where on its stage the middle of a sample mounted on nothing is, if not at its 0."""
+        if predictions is None:
+            self._grid = light.grid(instrument)
+            self._table = compile_instrument(instrument, optical_errors(instrument), self._grid)
+        else:
+            if OBJECTIVE_ERROR in self.truth:
+                raise SpecError(
+                    f"{instrument.name}: {TRUTH}: {OBJECTIVE_ERROR} takes tracing, and the optics "
+                    "of a setup from a report are not traced"
+                )
+            assumed = assume(instrument, predictions)
+            instrument, self._table, self._centres = (
+                assumed.instrument,
+                assumed.table,
+                assumed.centres,
+            )
+        self.instrument = instrument
         self.on: dict[str, str] = {
             sample: instrument.sample_holder(sample).simulation for sample in instrument.samples()
         }
@@ -250,7 +277,7 @@ class Simulator:
         sample micrometres.
 
         On a slide or a dish centred on it, on a plate in every well; with nothing mounted, centred
-        on its stage's 0.
+        on its stage's 0, or where a report has the point it was traced with.
         """
         holder_name = self.mounted(sample)
         key = (pattern, sample, holder_name)
@@ -272,6 +299,9 @@ class Simulator:
                         ],
                         axis=1,
                     )
+            else:
+                x, y = self._centres.get(sample, (0.0, 0.0))
+                beads = beads + np.array([y, x, 0.0])[:, np.newaxis]
             self._bead_positions[key] = beads
         return self._bead_positions[key]
 
@@ -365,11 +395,15 @@ class Simulator:
         """What the optics make of what is on the sample `detector` sees: its light, and how deep
         it is."""
         simulation = self.simulation_of(self.instrument.seen_sample(detector, state))
+        unbinned = {**state, f"{detector}.binning": 1}
+        depth_um = 0.0 if simulation.pattern is None else simulation.pattern.depth
+        if not isinstance(self._table, Traced):
+            return self._table.answer(detector, unbinned, depth_um=depth_um)
         return self._table.answer(
             detector,
-            {**state, f"{detector}.binning": 1},
+            unbinned,
             couple=lambda found: light.coupling(found, simulation, self._grid),
-            depth_um=0.0 if simulation.pattern is None else simulation.pattern.depth,
+            depth_um=depth_um,
         )
 
     def _view(
@@ -490,7 +524,9 @@ class Simulator:
         y, x, depth = self.beads_on_stage(pattern, sample)
 
         sample_um = sum(float(state[move.name]) for move in self.instrument.sample_moves(sample))
-        lens_um = self._table.focus_um(detector, state)
+        # How far the lens has gone towards it, and where the stage has it in focus to start with.
+        focus = self._table.configuration(detector, state).focus
+        lens_um = self._table.focus_um(detector, state) - focus.at_um
         lit = np.ones(depth.shape)
         for sheet in answer.sheet_by_source.values():
             plane = sum(float(state[move.name]) for move in self.instrument.sheet_moves(sample))

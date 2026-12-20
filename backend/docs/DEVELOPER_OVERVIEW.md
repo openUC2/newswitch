@@ -94,7 +94,8 @@ unknown keys are errors): one level for the terminal (`log_to_terminal`) and one
 (`log_to_file`), each `fatal`, `error`, `warn`, `info`, `debug` or `none`, and the file
 (`log_file_path`, relative to `backend/`). The file is appended to and rotated at 10 MB
 (`backend.log.1` … `.3`); if it cannot be opened, `backend/backend.log` is used with a warning.
-Besides logging it holds `camera_debug_window` (see the cameras below), the backend's own files
+Besides logging it holds `camera_debug_window` (see the cameras below), `not_homed_warning_in_frontend`
+(whether `MoveState.not_homed` is published, which `MoveControl` warns of), the backend's own files
 (`db_path`, `cache_dir`, `calibration_dir`) and the `default_user`.
 `setup_logging()` reads the file and configures logging; it runs in the entry points
 (`main_fastapi.create`, the uvicorn factory; `app.main`; the tools `tools/uc2.py` (`--verbose`:
@@ -133,8 +134,9 @@ The registries of `microscope/apps/` register the actions of `newswitch/actions/
 Managers are protocol implementations that mutate state and provide behavior:
 
 - **SimulatedDetectorManager** (optismall, `optismall/twin/detector.py`) is the detector of a
-  twin: its images come from what optismall's simulator traces, and it simulates the camera readout
-  too (region of interest, binning, frame rate, acquisition sessions). newswitch never builds it: a
+  twin: its images come from what optismall's simulator traces (of a setup from an optikit report: from
+  what the report says, with the light and the sample assumed, `optismall/twin/assumed.py`), and it
+  simulates the camera readout too (region of interest, binning, frame rate, acquisition sessions). newswitch never builds it: a
   twin hands it in (`Parts.detector`).
 - **UC2DetectorManager** (`managers/drivers/uc2/uc2_detector.py`) drives real cameras through the
   camera library uc2_cam_py (extra `camera`, see below); acquisition sessions are recorded to

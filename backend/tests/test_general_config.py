@@ -15,6 +15,7 @@ log_to_terminal: warn
 log_to_file: debug
 log_file_path: backend.log
 camera_debug_window: false
+not_homed_warning_in_frontend: true
 db_path: agent.db
 cache_dir: /tmp/cache
 calibration_dir: data/calibration

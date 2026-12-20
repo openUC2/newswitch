@@ -36,6 +36,7 @@ export const MoveStateSchema = z.object({
   names: z.array(z.string()),
   homes: z.array(z.string()),
   stops: z.array(z.string()),
+  not_homed: z.array(z.string()),
 });
 
 // --- Type ---

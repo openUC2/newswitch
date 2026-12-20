@@ -2,7 +2,10 @@ import {
   MoveDefinition,
   MoveHomeDefinition,
 } from "@/apps/default/hooks/actions";
-import type { MoveValue } from "@/apps/default/hooks/states/MoveState";
+import {
+  useMoveState,
+  type MoveValue,
+} from "@/apps/default/hooks/states/MoveState";
 import { useMotionLock } from "@/apps/default/hooks/locks";
 import { ActionButton } from "@/components/ActionButton";
 import { Button } from "@/components/ui/button";
@@ -17,6 +20,7 @@ import {
   ArrowUp,
   Home,
   Move,
+  TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -44,6 +48,32 @@ const Readout = ({ move }: { move: MoveValue }) => (
     <div className="text-xs text-muted-foreground">{move.unit}</div>
   </div>
 );
+
+/** What of `moves` counts from an endstop it was not at since the start, as the server says. */
+const NotHomed = ({ moves }: { moves: MoveValue[] }) => {
+  const { t } = useTranslation();
+  const { data } = useMoveState({ subscribe: true });
+  const lost = moves
+    .map((move) => move.name)
+    .filter((name) => data?.not_homed?.includes(name));
+  if (lost.length === 0) return null;
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs"
+    >
+      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      <div>
+        <div className="font-medium text-warning">
+          {t("microscope.notHomed")}
+        </div>
+        <div className="text-muted-foreground">
+          {t("microscope.notHomedHint", { moves: lost.join(", ") })}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /** A move's steps: its own finest step, and tenfold up. */
 const stepsOf = (move?: MoveValue) => {
@@ -87,6 +117,8 @@ export function MoveControl() {
         {/* With several samples, which one's stage: the same pick as the stage view's. */}
         <SampleSwitch />
       </div>
+
+      <NotHomed moves={everything} />
 
       <div className="grid grid-cols-3 gap-2">
         {everything.map((move) => (

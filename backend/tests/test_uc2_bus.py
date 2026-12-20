@@ -191,9 +191,9 @@ def test_an_axis_is_homed_once_the_board_says_so(status: int, homed: bool) -> No
         {"stage.z": Stepper(make_virtual_bus(), StepperConfig(axis="Z", steps_per_um=3.2), None)},
         unwired=unwired,
     )
-    values.homed.add("stage.x")
-    for before in (set(), {"stage.z"}):
-        values.homed |= before
+    values.set_homed("stage.x", True)
+    for before in (False, True):
+        values.set_homed("stage.z", before)
         apply_uc2_event(HomingChanged(axis="Z", status=status), values, UC2State())
         assert values.homed == ({"stage.x", "stage.z"} if homed else {"stage.x"})
 

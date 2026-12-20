@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any, Literal, get_args
 
 from newswitch.instrument import parts as instrument_parts
 from newswitch.instrument.errors import SpecError
+from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.spec import Instrument
 from newswitch.managers.protocols import DetectorManager
 from newswitch.managers.protocols.uc2 import UC2BusManager
@@ -45,6 +47,8 @@ def _rendered(
     detector_state: DetectorState,
     values: Callable[[], Mapping[str, Any]],
     step: Callable[[str, Any], None],
+    *,
+    predictions: Predictions | None = None,
 ) -> DetectorManager:
     return SimulatedDetectorManager(
         instrument=instrument,
@@ -52,6 +56,7 @@ def _rendered(
         detectors=instrument_parts.detectors(instrument),
         values=values,
         step=step,
+        predictions=predictions,
     )
 
 
@@ -92,8 +97,13 @@ def _follow_mounts(microscope: Microscope) -> None:
         detector.follow_mounts(lambda sample: samples[sample].holder if sample in samples else None)
 
 
-def twin_parts(instrument: Instrument, mode: Mode = "everything") -> Parts:
+def twin_parts(
+    instrument: Instrument, mode: Mode = "everything", predictions: Predictions | None = None
+) -> Parts:
     """What `instrument`'s twin hands newswitch, run as `mode` says.
+
+    `predictions` are what its optics do, where the files that describe it say so (an optikit
+    report): its images are rendered from them. Without, they are traced.
 
     Raises:
         ValueError: `mode` is no way to run a twin.
@@ -115,8 +125,8 @@ def twin_parts(instrument: Instrument, mode: Mode = "everything") -> Parts:
             )
     rendered = mode != "unwired" or not _cameras_open(instrument)
     return Parts(
-        predictions=predict(instrument),
-        detector=_rendered if rendered else None,
+        predictions=predict(instrument) if predictions is None else predictions,
+        detector=partial(_rendered, predictions=predictions) if rendered else None,
         bus={"everything": _bare_bus, "virtual": _board_bus, "unwired": None}[mode],
         wired=mode != "everything",
         unwired=drivers.unwired,
@@ -125,7 +135,10 @@ def twin_parts(instrument: Instrument, mode: Mode = "everything") -> Parts:
 
 
 def build_microscope(
-    settings: Settings, instrument: Instrument, mode: Mode = "everything"
+    settings: Settings,
+    instrument: Instrument,
+    mode: Mode = "everything",
+    predictions: Predictions | None = None,
 ) -> Microscope:
     """`instrument` built by newswitch, on its twin run as `mode` says (`twin_parts`)."""
-    return build_real(settings, instrument, twin_parts(instrument, mode))
+    return build_real(settings, instrument, twin_parts(instrument, mode, predictions))

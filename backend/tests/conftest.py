@@ -32,7 +32,7 @@ from main_fastapi import create_app, create_fastapi_registry
 from newswitch import general_config, logging_setup
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
 from newswitch.infra.streaming import FrameBroadcaster
-from newswitch.instrument import spec
+from newswitch.instrument import devices, spec
 from newswitch.instrument.setup import SETUP_FILE
 from newswitch.microscope.parts import Microscope, Parts
 from newswitch.models.acquisition import (
@@ -176,6 +176,24 @@ def edited(folder: Path, setup: Change = lambda _: None, report: Change | None =
     return folder
 
 
+#: A camera's pixels, fewer than the HIK's of `REPORT_SETUP`: the same field in the middle of it.
+SMALL_CAMERA = (768, 512)
+
+
+def small_camera(report: dict[str, Any]) -> None:
+    """`REPORT_SETUP`'s report with a camera of `SMALL_CAMERA`: its images take a sixteenth of the
+    time."""
+    for device in report["devices"].values():
+        if "pixelcount" in device:
+            device["pixelcount"] = list(SMALL_CAMERA)
+    for path in report["sequences"].values():
+        if path.get("coordinates"):
+            path["coordinates"]["at_rest_px"] = [size / 2 for size in SMALL_CAMERA]
+            path["coordinates"]["image"]["pixelcount"] = list(SMALL_CAMERA)
+    for detector in report["detectors"].values():
+        detector["pixelcount"] = list(SMALL_CAMERA)
+
+
 def wired_only(data: dict[str, Any], actuators: dict[str, Any], **hardware: Any) -> None:  # noqa: ANN401
     """Wire a description with `actuators` alone: what names another then names none, and is unwired."""
     data["hardware"] = {"actuators": actuators, **hardware}
@@ -246,7 +264,8 @@ def twin_app(
 ) -> FastAPI:
     """The FastAPI app of `settings`' instrument, on its twin run as `mode` says; anyone is let
     in, unless `authenticator` says otherwise."""
-    parts = twin_parts(spec.load(settings.instrument), mode)  # type: ignore[arg-type]
+    found = devices.load(settings.instrument)
+    parts = twin_parts(found.instrument, mode, found.predictions)  # type: ignore[arg-type]
     return create_app(settings, authenticator or AllowAllAuthenticator(), parts=parts)
 
 

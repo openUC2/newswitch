@@ -21,6 +21,9 @@ export const microscope = {
   binning: "Binning",
   noObjectives: "No objectives mounted",
   stageControl: "Stage control",
+  notHomed: "Not homed",
+  notHomedHint:
+    "{{moves}}: where they are, and so how far they may go, is not known. Home the stage first.",
   xyMovement: "XY movement",
   focus: "Z (focus)",
   up: "Up",
