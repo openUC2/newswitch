@@ -327,6 +327,12 @@ def build_microscope(
         lambda name, value: values.stepped(name, value),
         parts,
     )
+    calibration_state = CalibrationState()
+    calibration = CalibrationManager(
+        calibration_state=calibration_state,
+        instrument=instrument,
+        store=CalibrationStore(settings.calibration_dir, instrument.name),
+    )
     values = Values(
         instrument,
         move_state,
@@ -336,17 +342,20 @@ def build_microscope(
         build_drivers(instrument, next(iter(uc2), None), detector, parts),
         unwired=(parts.unwired if parts is not None and parts.unwired is not None else held),
         roles=Roles(instrument, predictions.roles, predictions.table(instrument)),
+        zeros=calibration.zeros(),
     )
+    unmeasured = sorted(set(predictions.reference) - set(calibration.zeros()))
+    if unmeasured:
+        logger.warning(
+            "%s: where the motors of %s count from is not measured (calibrate_axes): it is taken "
+            "to be the end of the travel they home to",
+            instrument.name,
+            ", ".join(unmeasured),
+        )
 
     io_state = IOState()
     io = LocalFileIOManager(
         state=io_state, config=LocalFileConfig(base_path=str(settings.image_dir))
-    )
-    calibration_state = CalibrationState()
-    calibration = CalibrationManager(
-        calibration_state=calibration_state,
-        instrument=instrument,
-        store=CalibrationStore(settings.calibration_dir, instrument.name),
     )
 
     optics_state = OpticsState()

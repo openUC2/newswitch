@@ -1,13 +1,34 @@
-"""Building blocks the routines share: z sweeps, fields of view, acquisition steps."""
+"""Building blocks the routines share: which camera, z sweeps, fields of view, acquisition steps."""
 
 from arkitekt import Task
 
 from newswitch.managers import protocols
+from newswitch.managers.services.values import Values
 from newswitch.models.devices import Detector
 from newswitch.models.frames import Frame
 
 #: How finely a sweep for focus samples what a lens sees sharply.
 PLANES_PER_DEPTH_OF_FIELD = 2
+
+
+def first_camera(detector: protocols.DetectorManager, values: Values) -> str:
+    """The first camera that is on, when those that are on see one sample.
+
+    Raises:
+        ValueError: None is on; or they see several samples, and which to focus is not said.
+    """
+    now = values.snapshot()
+    cameras = [
+        d.name
+        for d in detector.list_active_detectors()
+        if d.delivers_images() and values.instrument.sample_of(d.name, now) is not None
+    ]
+    if not cameras:
+        raise ValueError("No camera is on, and gets light")
+    seen = sorted({values.instrument.seen_sample(name, now) for name in cameras})
+    if len(seen) > 1:
+        raise ValueError(f"The cameras on see the samples {seen}: name the one that is meant")
+    return cameras[0]
 
 
 def z_sweep(center: float, z_range: float, steps: int) -> list[float]:

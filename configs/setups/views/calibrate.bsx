@@ -1,0 +1,56 @@
+<Blok kind="agent" context="panel" catalog="newswitch">
+<Resizable direction="row" className="h-full w-full">
+    <ResizablePanel defaultSize={65}>
+        <div className="flex h-full flex-col gap-3 p-4">
+            <div className="flex gap-2 past:hidden">
+                <Button icon="play" onClick={self.start_live_view()}>Start live view</Button>
+                <Button icon="square" variant="outline" onClick={self.stop_live_view()}>Stop</Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden rounded-lg past:opacity-40">
+                <LiveView className="h-full" />
+            </div>
+        </div>
+    </ResizablePanel>
+    <ResizableHandle withHandle={true} />
+    <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
+        <ScrollArea className="h-full">
+            <div className="flex flex-col gap-4 p-4 past:opacity-70 past:grayscale">
+                <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card/70 p-4">
+                    <span className="text-sm font-medium">1. Home the stage</span>
+                    <span className="text-xs text-muted-foreground">Its motors count from their endstops only once they were there.</span>
+                    <Button icon="home" size="sm" variant="outline" className="past:hidden" onClick={self.home_stage(stage: "stage")}>Home</Button>
+                </div>
+                <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card/70 p-4">
+                    <span className="text-sm font-medium">2. Bring the reference point into the middle of the image, and focus it</span>
+                    <span className="text-xs text-muted-foreground">The point of the sample the design was traced with: just check-setup names it.</span>
+                    <MoveControl className="locked:opacity-60" />
+                    <Button icon="eye" size="sm" variant="outline" className="past:hidden" onClick={self.run_autofocus()}>Autofocus</Button>
+                </div>
+                <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card/70 p-4">
+                    <span className="text-sm font-medium">3. Where the axes count from</span>
+                    <foreach items={self.calibration.axes} let="axis" key={axis.move}>
+                        <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
+                            <span>{axis.move}</span>
+                            <span className="text-muted-foreground">{fmt.number(value: axis.shift_um, digits: 1)} µm from where the design takes it to</span>
+                        </div>
+                    </foreach>
+                    <Button icon="move" size="sm" variant="outline" className="past:hidden" onClick={self.calibrate_axes()}>Calibrate the axes</Button>
+                </div>
+                <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-card/70 p-4">
+                    <span className="text-sm font-medium">4. How large a pixel is</span>
+                    <foreach items={obj.values(value: self.optics.detectors)} let="found" key={found.name}>
+                        <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
+                            <span>{found.name}: {fmt.number(value: found.pixel_um, digits: 4)} µm</span>
+                            <span className={found.calibrated ? "text-success" : "text-warning"}>{found.calibrated ? "Measured" : "Predicted"}</span>
+                        </div>
+                        <foreach items={found.off_design} let="how" key={how}>
+                            <span className="text-xs text-destructive">Not as designed: {how}</span>
+                        </foreach>
+                    </foreach>
+                    <Button icon="wand" size="sm" variant="outline" className="past:hidden" onClick={self.calibrate_light_path()}>Calibrate the light path</Button>
+                </div>
+            </div>
+        </ScrollArea>
+    </ResizablePanel>
+</Resizable>
+</Blok>

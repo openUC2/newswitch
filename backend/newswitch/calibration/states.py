@@ -2,18 +2,26 @@
 
 from dataclasses import dataclass, field
 
-from newswitch.calibration.models import CalibratedMount, MeasuredMount
+from newswitch.calibration.models import (
+    CalibratedAxis,
+    CalibratedFocus,
+    CalibratedMount,
+    MeasuredMount,
+)
 from newswitch.models.light_path import CalibratedLightPath, LightPathSnapshot
 
 
 @dataclass
 class CalibrationState:
     """What is calibrated of this copy of the microscope, as its calibration store keeps it: the
-    light paths measured (how large a detector's pixels are on the sample, per setup) and how far
-    each holder sits from its design's place."""
+    light paths measured (how large a detector's pixels are on the sample, per setup), how far each
+    holder sits from its design's place, where each motor counts from, and where each light path was
+    last in focus."""
 
     calibrated_light_paths: list[CalibratedLightPath] = field(default_factory=list)
     mounts: list[CalibratedMount] = field(default_factory=list)
+    axes: list[CalibratedAxis] = field(default_factory=list)
+    focus: list[CalibratedFocus] = field(default_factory=list)
     design: str = ""
     """The design it is of (`Instrument.design_hash`)."""
     stale: bool = False

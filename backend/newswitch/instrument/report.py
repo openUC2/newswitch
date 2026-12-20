@@ -135,9 +135,18 @@ class Motor(Reply):
     direction_world: Vector
 
 
+class Followed(Reply):
+    """The point of the sample a trace follows into the image."""
+
+    part: StrictStr
+    point_local_mm: tuple[Real, Real, Real]
+    """In the part's own coordinates."""
+
+
 class Coordinates(Reply):
     """What was traced of a path that ends on a camera."""
 
+    follows: Followed | None = None
     image: ImageGrid
     at_rest_px: tuple[Real, Real]
     spot_rms_px: tuple[Amount, Amount]

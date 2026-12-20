@@ -1,5 +1,7 @@
 """Routine for calibrating the affine transformation between stage coordinates and image coordinates."""
 
+import logging
+
 import numpy as np
 
 from newswitch import states
@@ -9,6 +11,8 @@ from newswitch.managers.services.stage import Stage, stage_of
 from newswitch.managers.services.values import Values
 from newswitch.models.devices import Detector
 from newswitch.models.light_path import AffineMatrix, CalibratedLightPath
+
+logger = logging.getLogger(__name__)
 
 #: How much of the frame the measuring move should shift the image by: long enough for a
 #: fraction of a pixel to be a small error, short enough to keep most of the image in common.
@@ -97,6 +101,8 @@ def calibrate_light_path(
     The stage moves in x only, then in y only, at a fixed focus, by as much as shifts the image
     by `SHIFT_OF_FRAME`; the image shifts give the pixel scale (rotation and flip included),
     stored per light path for the frames acquired through it. The stage ends where it started.
+    Where that is not what the optics were designed to do, what to look for is said (a warning,
+    and each detector's ``off_design`` in the optics state).
 
     Returns:
         The calibrated light paths.
@@ -132,6 +138,8 @@ def calibrate_light_path(
         )
         calibration_manager.set_calibrated_state(calibrated_light_path)
         calibrated_light_paths.append(calibrated_light_path)
+        for how in optics_manager.off_design(detector.name):
+            logger.warning("%s is not as designed: %s", detector.name, how)
 
     if problems:
         raise ValueError(

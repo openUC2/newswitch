@@ -4,7 +4,8 @@
 
 It lists the devices and the light paths, what the setup adds because the report lacks it, what it
 overrides because the report has it wrong (both belong back into the design, or optikit's library),
-how each camera sees the sample, what newswitch calls each device, and what is missing or
+how each camera sees the sample, where the stage's motors are taken to count from and what to
+calibrate that with (`calibrate_axes`), what newswitch calls each device, and what is missing or
 contradicts itself. Nothing is opened and nothing moves. It fails if the setup could not be run.
 """
 
@@ -18,8 +19,11 @@ from pathlib import Path
 
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.from_report import microscope_of, names_in
+from newswitch.instrument.options import StepperConfig
+from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.report import DirectConnection, LightPath
 from newswitch.instrument.setup import Setup, read_setup
+from newswitch.instrument.spec import Instrument
 from newswitch.logging_setup import console, setup_logging
 from newswitch.settings import description_path
 
@@ -98,13 +102,8 @@ def _unknown_vendors(setup: Setup) -> Iterator[str]:
             )
 
 
-def _seen(setup: Setup) -> Iterator[str]:
-    """How each camera sees the sample, in each light that makes it see something.
-
-    Raises:
-        SpecError: newswitch cannot run what the setup describes.
-    """
-    instrument, predictions = microscope_of(setup)
+def _seen(instrument: Instrument, predictions: Predictions) -> Iterator[str]:
+    """How each camera sees the sample, in each light that makes it see something."""
     table, start = predictions.table(instrument), instrument.initial_state()
     for one in predictions.configurations:
         answer = table.answer(one.detector, start, light=one.light)
@@ -116,6 +115,27 @@ def _seen(setup: Setup) -> Iterator[str]:
             f"({xy:+.4f}, {yy:+.4f}) um of the stage; sharp over "
             f"{one.focus.depth_of_field_um:.1f} um around z = {one.focus.at_um:.1f} um"
         )
+
+
+def _stage(setup: Setup, instrument: Instrument, predictions: Predictions) -> Iterator[str]:
+    """Where the stage's motors are taken to count from, and where it is with the sample's reference
+    point in the middle of the image: what `calibrate_axes` measures the first with."""
+    for name, actuator in instrument.hardware.actuators.items():
+        if not isinstance(actuator.options, StepperConfig):
+            continue
+        move = next(v for v in instrument.variables.values() if v.actuator == name)
+        said = f"{move.name}: its motor counts from {actuator.options.zero_um:g} um"
+        if move.name in predictions.reference:
+            said += f", the reference point is in view at {predictions.reference[move.name]:g} um"
+        yield said
+    followed = {
+        path.coordinates.follows
+        for path in setup.report.sequences.values()
+        if path.coordinates is not None and path.coordinates.follows is not None
+    }
+    for one in followed:
+        x, y, z = one.point_local_mm
+        yield f"The reference point is ({x:g}, {y:g}, {z:g}) mm on {one.part}, as that counts"
 
 
 def _section(title: str, lines: list[str]) -> None:
@@ -158,7 +178,9 @@ def check(path: Path) -> int:
     problems = setup.problems()
     if not problems:
         try:
-            _section("Seen, as the design has it:", list(_seen(setup)))
+            made = microscope_of(setup)
+            _section("Seen, as the design has it:", list(_seen(*made)))
+            _section("The stage, until calibrate_axes:", list(_stage(setup, *made)))
             named = names_in(setup).items()
             _section("Called in newswitch:", [f"{device}: {name}" for device, name in named])
         except SpecError as exc:

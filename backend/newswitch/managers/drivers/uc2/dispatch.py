@@ -17,6 +17,7 @@ from newswitch.models.uc2 import (
     BusError,
     ButtonPressed,
     EStopChanged,
+    HomingChanged,
     MotionDone,
     NodeSeen,
     PositionUpdate,
@@ -27,12 +28,28 @@ from newswitch.states.uc2 import UC2State
 logger = logging.getLogger(__name__)
 
 
+#: `HomingChanged.status` of an axis that is homed.
+_HOMED = 2
+
+
+def _steppers(values: Values, axis: str) -> list[tuple[str, Stepper]]:
+    """The moves the motor of `axis` drives, and their drivers."""
+    return [
+        (name, driver)
+        for name, driver in values.drivers.items()
+        if isinstance(driver, Stepper) and driver.config.axis == axis.upper()
+    ]
+
+
 def apply_uc2_event(event: UC2Event, values: Values, uc2_state: UC2State) -> None:
     """Apply one hardware event to the shared states."""
     if isinstance(event, (PositionUpdate, MotionDone)):
-        for name, driver in values.drivers.items():
-            if isinstance(driver, Stepper) and driver.config.axis == event.axis.upper():
-                values.stepped(name, event.position)
+        for name, driver in _steppers(values, event.axis):
+            values.stepped(name, driver.on_axis(event.position))
+    elif isinstance(event, HomingChanged):
+        # Whoever homed it: while it homes, and once that failed, its 0 is nowhere.
+        for name, _ in _steppers(values, event.axis):
+            (values.homed.add if event.status == _HOMED else values.homed.discard)(name)
     elif isinstance(event, EStopChanged):
         uc2_state.estop_active = event.active
     elif isinstance(event, NodeSeen):

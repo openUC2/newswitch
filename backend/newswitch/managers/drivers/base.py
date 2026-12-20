@@ -70,6 +70,17 @@ class Stops(Protocol):
         ...
 
 
+@runtime_checkable
+class CountsFrom(Protocol):
+    """A driver whose motor counts from a zero of its own (its endstop, once homed), somewhere on
+    the axis its variable is on."""
+
+    stated_zero_um: float
+    """Where its description takes that to be."""
+    zero_um: float
+    """Where it is: measured (`newswitch.calibration.axes`), or else as stated."""
+
+
 #: Builds the driver of a variable no hardware reaches: from the variable, and where it is now.
 Unwired = Callable[[Variable, Callable[[], Any]], Driver]
 

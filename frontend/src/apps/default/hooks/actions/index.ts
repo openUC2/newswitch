@@ -2,6 +2,7 @@ import type { ActionDefinition } from '@/lib/arkitekt/task';
 import { AcquireDefinition } from './acquire';
 import { AcquireMdaDefinition } from './acquireMda';
 import { ActivateDetectorDefinition } from './activateDetector';
+import { CalibrateAxesDefinition } from './calibrateAxes';
 import { CalibrateLightPathDefinition } from './calibrateLightPath';
 import { CalibrateMountDefinition } from './calibrateMount';
 import { CaptureImageDefinition } from './captureImage';
@@ -81,6 +82,19 @@ export type {
   ActivateDetectorArgs,
   ActivateDetectorReturn,
 } from './activateDetector';
+export {
+  CalibratedAxisSchema,
+  CalibrateAxesArgsSchema,
+  CalibrateAxesReturnSchema,
+  CalibrateAxesDefinition,
+  useCalibrateAxes,
+} from './calibrateAxes';
+export type {
+  CalibratedAxis,
+  CalibratedAxisOutput,
+  CalibrateAxesArgs,
+  CalibrateAxesReturn,
+} from './calibrateAxes';
 export {
   CalibratedLightPathSchema,
   CalibrateLightPathArgsSchema,
@@ -321,6 +335,7 @@ export const globalActionDefinition = {
   Acquire: AcquireDefinition,
   AcquireMda: AcquireMdaDefinition,
   ActivateDetector: ActivateDetectorDefinition,
+  CalibrateAxes: CalibrateAxesDefinition,
   CalibrateLightPath: CalibrateLightPathDefinition,
   CalibrateMount: CalibrateMountDefinition,
   CaptureImage: CaptureImageDefinition,

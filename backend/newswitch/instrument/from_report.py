@@ -17,6 +17,10 @@ report has no sequence for what a dye emits, so the way it takes is that one.
 axis. What is seen moves against the stage, so a pixel is ``-J^-1`` micrometres on it, which is what
 `newswitch.calibration.affine.calibrate_pixel_to_stage` measures.
 
+**Where the stage is.** The report counts each axis from the design's zero, somewhere in the middle
+of its travel; a motor counts from where it was homed. Until `calibrate_axes` measures how far that
+is, the end of the travel the axis homes to is taken to be there (`_Build._counts_from`).
+
 What the report does not say stays open, and no number is made up for it: how much light arrives
 (`Configuration.signal`), how a camera counts it, how wide a light lands. Where something has to be
 assumed, it says so here: an objective looks through air, and a dye emits within `EMITS_WITHIN_NM`
@@ -621,10 +625,21 @@ class _Build:
                 "board": output[0],
                 "axis": STEPPER_ID_TO_AXIS[output[1]],
                 "steps_per_um": axes[name].steps_per_um,
+                "zero_um": self._counts_from(name),
             }
             for direction, name in self.stage_axes.items()
             if (output := self._output(name)) is not None
         }
+
+    def _counts_from(self, name: str) -> float:
+        """Where on the axis `name` its motor's 0 is taken to be: the end of its travel it homes to.
+        One that is not homed counts from wherever it stood, which is taken to be the design's 0."""
+        direction = self.setup.axes[name].homing.direction
+        if direction is None:
+            return 0.0
+        axis = self.report.axes()[name]
+        # `direction` is in steps: where the stage goes then is by the sign of steps_per_um.
+        return axis.pos.max if direction * axis.steps_per_um > 0.0 else axis.pos.min
 
     def _light_outputs(self) -> dict[str, Any]:
         return {
@@ -746,6 +761,11 @@ class _Build:
             configurations=configurations,
             influences=influences,
             roles=roles,
+            reference={
+                f"{STAGE}.{direction}": sees.stood[direction]
+                for sees in self.sees.values()
+                for direction in "xy"
+            },
         )
 
 

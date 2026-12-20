@@ -595,6 +595,12 @@ class SpaceManager:
         self.state.samples[self.one_sample(sample)].mount = found.tolist()
         self.refresh()
 
+    def counted_anew(self, sample: str, further_um: tuple[float, float, float]) -> None:
+        """Every place of `sample`'s stage is `further_um` (x, y, z) further than it was taken to
+        be. Nothing moved: what is on the sample, and the images taken of it, stay where they are."""
+        x, y, z = further_um
+        self.register_mount((self.mount(sample) @ translation(-x, -y, -z)).tolist(), sample)
+
     def origin_here(self, detector: str) -> None:
         """Make the x and y 0 of the sample `detector` sees the middle of its image now."""
         assert self.values is not None

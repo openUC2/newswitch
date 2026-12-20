@@ -30,9 +30,13 @@ class Stage:
         """Where it is, and how far it can go."""
         return self
 
-    def _limit(self, move: Move | None, limit: str, away: float) -> float:
-        found = None if move is None else getattr(move, limit)
-        return away if found is None else found
+    def _lowest(self, move: Move | None) -> float:
+        found = None if move is None else self.values.range_of(move)[0]
+        return -float("inf") if found is None else found
+
+    def _highest(self, move: Move | None) -> float:
+        found = None if move is None else self.values.range_of(move)[1]
+        return float("inf") if found is None else found
 
     def _at(self, move: Move | None) -> float:
         return 0.0 if move is None else float(self.values[move.name])
@@ -55,32 +59,32 @@ class Stage:
     @property
     def min_x(self) -> float:
         """How far it goes along -x."""
-        return self._limit(self.x_move, "min", -float("inf"))
+        return self._lowest(self.x_move)
 
     @property
     def max_x(self) -> float:
         """How far it goes along +x."""
-        return self._limit(self.x_move, "max", float("inf"))
+        return self._highest(self.x_move)
 
     @property
     def min_y(self) -> float:
         """How far it goes along -y."""
-        return self._limit(self.y_move, "min", -float("inf"))
+        return self._lowest(self.y_move)
 
     @property
     def max_y(self) -> float:
         """How far it goes along +y."""
-        return self._limit(self.y_move, "max", float("inf"))
+        return self._highest(self.y_move)
 
     @property
     def min_z(self) -> float:
         """How far it focuses down."""
-        return self._limit(self.z_move, "min", -float("inf"))
+        return self._lowest(self.z_move)
 
     @property
     def max_z(self) -> float:
         """How far it focuses up."""
-        return self._limit(self.z_move, "max", float("inf"))
+        return self._highest(self.z_move)
 
     def move(
         self,

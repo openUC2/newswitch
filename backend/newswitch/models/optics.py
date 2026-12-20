@@ -33,6 +33,8 @@ class DetectorOptics:
     band_nm: float | None = None
     """The mean wavelength arriving, if any arrives."""
     path: LightPath = field(default_factory=lambda: LightPath(detector=""))
+    off_design: list[str] = field(default_factory=list)
+    """How what was measured of it differs from its design, if it does: what to look for."""
 
 
 @dataclass

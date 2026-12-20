@@ -33,8 +33,22 @@ class OpticsManager(Manager, Protocol):
         """Where `detector`'s pixels would be under `values`, and whether that was measured."""
         ...
 
-    def found_focus(self, detector: str) -> None:
-        """What focuses `detector` is in focus where it is now: defocus counts from there."""
+    def found_focus(self, detector: str, keep: bool = False) -> None:
+        """What focuses `detector` is in focus where it is now: defocus counts from there; and after
+        the next start too, if told to `keep` it."""
+        ...
+
+    def off_design(self, detector: str) -> list[str]:
+        """How what was measured of `detector`'s light path differs from its design, in words."""
+        ...
+
+    def reference(self, detector: str) -> dict[str, float]:
+        """Where its design has each move with the sample's reference point in the middle of what
+        `detector` sees, and in focus; nothing, where the design does not say."""
+        ...
+
+    def zero_moved(self, name: str, by_um: float) -> None:
+        """Where the move `name` is, is `by_um` further than thought, so where it was in focus too."""
         ...
 
     def depth_of_field_um(self, detector: str) -> float:

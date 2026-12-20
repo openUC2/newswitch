@@ -10,6 +10,7 @@ takes over the class of what is published, so the plain values are kept here and
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections import defaultdict
 from collections.abc import Callable, Mapping
@@ -21,18 +22,12 @@ from arkitekt import Task
 from newswitch.instrument import spec
 from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import Instrument, Variable
-from newswitch.managers.drivers.base import Driver, Homes, Report, Stops, Unwired
+from newswitch.managers.drivers.base import CountsFrom, Driver, Homes, Report, Stops, Unwired
 from newswitch.managers.services.element_facts import facts_of, spectrum_color
 from newswitch.models.values import LightSource, MoveValue, SwapOption, SwapValue, TuneValue
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
 
-
-def _in_range(variable: Variable, value: float) -> float:
-    """`value`, as far as the range `variable` states allows it."""
-    low = -float("inf") if variable.min is None else variable.min
-    high = float("inf") if variable.max is None else variable.max
-    return max(low, min(high, value))
-
+logger = logging.getLogger(__name__)
 
 #: How a unit reads, where its name in the description is what a keyboard has.
 _READS_AS = {"um": "µm", "deg": "°"}
@@ -67,12 +62,14 @@ class Values:
         *,
         unwired: Unwired,
         roles: Roles | None = None,
+        zeros: Mapping[str, float] | None = None,
     ) -> None:
         """The values of `instrument`, at what its `drivers` say they start at.
 
         A variable with no driver here gets the one `unwired` builds: what the composition root
         chose for what no hardware reaches (`newswitch.managers.drivers.held`, or a twin's). What each
-        variable is for is `roles`' (the predictions'); without them, nothing was found.
+        variable is for is `roles`' (the predictions'); without them, nothing was found. `zeros` are
+        those that were measured, of the moves whose motors count from one (`set_zero`).
         """
         self.instrument = instrument
         self.roles = roles if roles is not None else Roles(instrument, {})
@@ -87,6 +84,13 @@ class Values:
             or unwired(variable, lambda name=name: self._values[name])
             for name, variable in instrument.variables.items()
         }
+        self.homed: set[str] = set()
+        """The moves homed since the start: only then is a motor's 0 known to be at its endstop."""
+        self._told_not_homed: set[str] = set()
+        for name, zero_um in (zeros or {}).items():
+            driver = self.drivers.get(name)
+            if isinstance(driver, CountsFrom):
+                driver.zero_um = zero_um
         self._values: dict[str, Any] = instrument.initial_state()
         for name, driver in self.drivers.items():
             self._values[name] = driver.start(self._values[name])
@@ -121,6 +125,7 @@ class Values:
         wanted = {name: self._target(name, value, relative) for name, value in targets.items()}
         groups: dict[type, list[tuple[Driver, Any, Report]]] = defaultdict(list)
         for name, value in wanted.items():
+            self._warn_unless_homed(name)
             driver = self.drivers[name]
             groups[type(driver)].append((driver, value, self.reporter(name)))
         try:
@@ -134,9 +139,77 @@ class Values:
         variable = self._known(name)
         if variable.verb == "swaps":
             return self._slot(variable, value)
-        wanted = _in_range(variable, value + (self._values[name] if relative else 0.0))
+        wanted = self._in_range(variable, value + (self._values[name] if relative else 0.0))
         limit = self._power_limit(variable)
         return wanted if limit is None else min(wanted, limit)
+
+    def range_of(self, variable: Variable) -> tuple[float | None, float | None]:
+        """How far `variable` goes, down and up: as it states, and no further than its motor can.
+
+        An axis is as long as designed; where its motor's 0 was measured to be beside where it was
+        taken to be, all of it is. So it ends early at one end, and what is past the other is
+        nobody's to promise.
+        """
+        driver = self.drivers[variable.name]
+        beside = driver.zero_um - driver.stated_zero_um if isinstance(driver, CountsFrom) else 0.0
+        return (
+            None if variable.min is None else variable.min + max(beside, 0.0),
+            None if variable.max is None else variable.max + min(beside, 0.0),
+        )
+
+    def _in_range(self, variable: Variable, value: float) -> float:
+        """`value`, as far as `variable` goes."""
+        low, high = self.range_of(variable)
+        return max(
+            -float("inf") if low is None else low,
+            min(float("inf") if high is None else high, value),
+        )
+
+    def counter(self, name: str) -> CountsFrom:
+        """What drives the move `name`, when that counts from a zero of its own.
+
+        Raises:
+            ValueError: It is no variable, or nothing like that drives it.
+        """
+        driver = self.drivers[self._known(name).name]
+        if isinstance(driver, CountsFrom):
+            return driver
+        raise ValueError(f"{name}: no motor that counts from a zero of its own drives it")
+
+    def _warn_unless_homed(self, name: str) -> None:
+        """Say once that a move is off before it was homed, where its limits take it to be."""
+        driver = self.drivers[name]
+        if not isinstance(driver, CountsFrom) or not driver.zero_um:
+            return
+        if name not in self.homed and name not in self._told_not_homed:
+            self._told_not_homed.add(name)
+            logger.warning(
+                "%s moves without having been homed since the start: where it is, and so how far it "
+                "can go, is not known",
+                name,
+            )
+
+    def set_zero(self, name: str, zero_um: float) -> float:
+        """The motor of the move `name` was measured to count from `zero_um`. Nothing moves: where it
+        is is another number from now on. By how much.
+
+        Raises:
+            ValueError: As `counter`.
+        """
+        driver = self.counter(name)
+        beside = zero_um - driver.zero_um
+        variable = self.instrument.variables[name]
+        cube, short = variable.cube, name.split(".", 1)[1]
+        with self._lock:
+            driver.zero_um = zero_um
+            self._values[name] += beside
+            minimum, maximum = self.range_of(variable)
+            self._moves[cube][short] = replace(
+                self._moves[cube][short], minimum=minimum, maximum=maximum
+            )
+            self._publish(name)
+        self.on_change()
+        return beside
 
     def _known(self, name: str) -> Variable:
         variable = self.instrument.variables.get(name)
@@ -181,12 +254,11 @@ class Values:
                 self._slot(variable, value)
                 continue
             limit = self._power_limit(variable)
-            highest = variable.max if limit is None else limit
-            if (variable.min is not None and value < variable.min) or (
-                highest is not None and value > highest
-            ):
+            lowest, highest = self.range_of(variable)
+            highest = highest if limit is None else limit
+            if (lowest is not None and value < lowest) or (highest is not None and value > highest):
                 raise ValueError(
-                    f"{name} goes from {variable.min} to {highest} {variable.unit}, not to {value}"
+                    f"{name} goes from {lowest} to {highest} {variable.unit}, not to {value}"
                 )
 
     def _cubes_whose_moves(self, can: type) -> list[str]:
@@ -234,7 +306,9 @@ class Values:
             for index, (name, driver) in enumerate(drivers.items()):
                 if task is not None:
                     task.progress(int(100 * index / len(drivers)), f"homing {name}")
+                self.homed.discard(name)
                 driver.home(self.reporter(name), task)  # type: ignore[union-attr]
+                self.homed.add(name)
         finally:
             self.on_change()
 
@@ -316,13 +390,14 @@ class Values:
             value = self._values[name]
             does = self.roles.does(name)
             if variable.verb == "moves":
+                minimum, maximum = self.range_of(variable)
                 moves[variable.cube][short] = MoveValue(
                     name=name,
                     current=value,
                     unit=_READS_AS.get(variable.unit, variable.unit),
                     along=variable.along,
-                    minimum=variable.min,
-                    maximum=variable.max,
+                    minimum=minimum,
+                    maximum=maximum,
                     step=variable.step,
                     does=does,
                     speed=variable.speed,

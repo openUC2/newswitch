@@ -14,7 +14,14 @@ from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfi
 from newswitch.managers.drivers.uc2.dispatch import apply_uc2_event
 from newswitch.managers.protocols.uc2 import UC2BusManager
 from newswitch.managers.services.values import Values
-from newswitch.models.uc2 import BusError, EStopChanged, MotionDone, NodeSeen, PositionUpdate
+from newswitch.models.uc2 import (
+    BusError,
+    EStopChanged,
+    HomingChanged,
+    MotionDone,
+    NodeSeen,
+    PositionUpdate,
+)
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.states.uc2 import UC2State
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
@@ -145,6 +152,50 @@ def test_what_moved_by_itself_reaches_the_optics() -> None:
     values.on_change = lambda: told.append(values["stage.z"])
     apply_uc2_event(MotionDone(axis="Z", position=-7.5), values, UC2State())
     assert told == [-7.5]
+
+
+def test_a_motor_that_counts_from_its_endstop_is_where_the_axis_has_it() -> None:
+    """The board knows its own count only, newswitch the axis' only: the driver is between them, on
+    the way there and on the way back."""
+    bus = make_virtual_bus()
+    config = StepperConfig(axis="X", steps_per_um=3.2, zero_um=-10000.0)
+    values = Values(
+        spec.load(REFERENCE_INSTRUMENT),
+        MoveState(),
+        SwapState(),
+        TuneState(),
+        SourceState(),
+        {"stage.x": Stepper(bus, config, None)},
+        unwired=unwired,
+        zeros={"stage.x": -9000.0, "nothing.like_it": 3.0},
+    )
+    with Koil():
+        values.set({"stage.x": -2000.0})
+        assert bus._positions["X"] == pytest.approx(7000.0)
+        assert values["stage.x"] == pytest.approx(-2000.0)
+        apply_uc2_event(PositionUpdate(axis="X", position=7010.0), values, UC2State())
+        assert values["stage.x"] == pytest.approx(-1990.0)
+        values.home(["stage.x"])
+    assert values["stage.x"] == pytest.approx(-9000.0)
+
+
+@pytest.mark.parametrize(("status", "homed"), [(1, False), (2, True), (3, False)])
+def test_an_axis_is_homed_once_the_board_says_so(status: int, homed: bool) -> None:
+    """Whoever homed it; while it homes, and once that failed, it is not."""
+    values = Values(
+        spec.load(REFERENCE_INSTRUMENT),
+        MoveState(),
+        SwapState(),
+        TuneState(),
+        SourceState(),
+        {"stage.z": Stepper(make_virtual_bus(), StepperConfig(axis="Z", steps_per_um=3.2), None)},
+        unwired=unwired,
+    )
+    values.homed.add("stage.x")
+    for before in (set(), {"stage.z"}):
+        values.homed |= before
+        apply_uc2_event(HomingChanged(axis="Z", status=status), values, UC2State())
+        assert values.homed == ({"stage.x", "stage.z"} if homed else {"stage.x"})
 
 
 def test_homing_the_objective_changer_says_where_it_is_now() -> None:

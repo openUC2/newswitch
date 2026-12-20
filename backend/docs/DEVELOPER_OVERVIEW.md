@@ -175,7 +175,19 @@ records; the managers keep it up to date, so the frontend sees all of it.
   `calibrate_pixel_to_stage`) give pixel→sample (scale, rotation and flip included), stored per
   light path in `CalibrationState`, as the optics predict it where nothing was measured
   (`OpticsManager.scale_under`). A window is not part of what a calibration is of. The stage ends
-  where it started.
+  where it started. What is more than 5 % off the design is said in words
+  (`instrument/deviation.off_design`): logged, and published as `DetectorOptics.off_design`.
+- **`calibrate_axes`** (`calibration/axes.py`) measures where on its axis each motor counts from, for
+  a setup from an optikit report: homed, and with the sample's reference point in the middle of the
+  image and in focus, the design says where the stage is (`Predictions.reference`,
+  `OpticsManager.reference`). Only the driver knows of a motor's own count (`CountsFrom`: `Stepper`
+  adds its `zero_um` on the way back and takes it off on the way there); everything else is in the
+  design's micrometres. `Values.range_of` is how far a move goes then: as its design states, and no
+  further than its motor can. Until measured, `StepperConfig.zero_um` is the end of the travel the
+  axis homes to (`from_report`).
+- **Focus.** `run_autofocus` has `OpticsManager.found_focus` keep where a light path (detector, light,
+  slots) is in focus, if the stage was homed. `defocus_um` counts from where focus was found since the
+  start, else from what was kept, else from where the optics predict it.
 - **SpaceManager** (`managers/services/space.py`) is the one place a pixel is placed: the coordinate graph
   of `newswitch/instrument/space.py`, modelled on mikro's, with each **sample** a hub of its own
   (`sample:<cube>`, on its stage `stage:<cube>`: an instrument may have several,

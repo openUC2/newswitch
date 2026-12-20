@@ -80,6 +80,7 @@ export const DetectorOpticsSchema = z
     path: LightPathSchema.describe(
       "Every way light can take to one detector, as the description's edges say.",
     ),
+    off_design: z.array(z.string()),
   })
   .brand('@newswitch/detector_optics')
   .describe(

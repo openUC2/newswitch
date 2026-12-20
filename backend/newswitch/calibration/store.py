@@ -13,6 +13,10 @@ light_paths:                     # the pixel-to-stage matrix measured, by what i
   - {key: 1a2b..., affine_matrix: [[...], ...]}
 mounts:                          # how far each holder sits from its design's mount
   - {sample: stage, holder: slides, offset_um: [-11.0, 7.0], rotation_deg: 0.0, measured: ...}
+axes:                            # where on its axis each motor counts from, once homed
+  - {move: stage.x, zero_um: -9870.0, shift_um: 130.0, measured: ...}
+focus:                           # where each light path was last in focus
+  - {detector: camera, light: led_488, swaps: {}, at_um: {stage.z: 4310.5}, measured: ...}
 ```
 """
 
@@ -25,9 +29,9 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import yaml
-from pydantic import BeforeValidator, ValidationError
+from pydantic import BeforeValidator, Field, StrictInt, ValidationError
 
-from newswitch.calibration.models import CalibratedMount
+from newswitch.calibration.models import CalibratedAxis, CalibratedFocus, CalibratedMount
 from newswitch.instrument.errors import problems_of
 from newswitch.instrument.records import Real, Record
 from newswitch.models.light_path import CalibratedLightPath
@@ -55,6 +59,21 @@ class _Mount(Record):
     measured: When = ""
 
 
+class _Axis(Record):
+    move: str
+    zero_um: Real
+    shift_um: Real = 0.0
+    measured: When = ""
+
+
+class _Focus(Record):
+    detector: str
+    light: str | None = None
+    swaps: dict[str, StrictInt] = Field(default_factory=dict)
+    at_um: dict[str, Real]
+    measured: When = ""
+
+
 class _File(Record):
     """A store's file, as it is written."""
 
@@ -63,6 +82,8 @@ class _File(Record):
     saved: When = ""
     light_paths: tuple[_LightPath, ...] = ()
     mounts: tuple[_Mount, ...] = ()
+    axes: tuple[_Axis, ...] = ()
+    focus: tuple[_Focus, ...] = ()
 
 
 @dataclass
@@ -74,6 +95,8 @@ class Stored:
     saved: str
     light_paths: list[CalibratedLightPath] = field(default_factory=list)
     mounts: list[CalibratedMount] = field(default_factory=list)
+    axes: list[CalibratedAxis] = field(default_factory=list)
+    focus: list[CalibratedFocus] = field(default_factory=list)
 
 
 class CalibrationStore:
@@ -117,6 +140,8 @@ class CalibrationStore:
                 )
                 for one in file.mounts
             ],
+            axes=[CalibratedAxis(**one.model_dump()) for one in file.axes],
+            focus=[CalibratedFocus(**one.model_dump()) for one in file.focus],
         )
 
     def save(self, stored: Stored) -> None:
@@ -141,6 +166,25 @@ class CalibrationStore:
                     measured=one.measured,
                 )
                 for one in stored.mounts
+            ),
+            axes=tuple(
+                _Axis(
+                    move=one.move,
+                    zero_um=float(one.zero_um),
+                    shift_um=float(one.shift_um),
+                    measured=one.measured,
+                )
+                for one in stored.axes
+            ),
+            focus=tuple(
+                _Focus(
+                    detector=one.detector,
+                    light=one.light,
+                    swaps=dict(one.swaps),
+                    at_um={move: float(at) for move, at in one.at_um.items()},
+                    measured=one.measured,
+                )
+                for one in stored.focus
             ),
         )
         self.path.parent.mkdir(parents=True, exist_ok=True)

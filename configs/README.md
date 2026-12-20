@@ -345,9 +345,10 @@ default_user: default              # when NEWSWITCH_USER names none
 **What is calibrated** is kept apart from the description, which stays the design (the same for
 every copy of a microscope): in `calibration_dir/<name>.yml`, the calibration store
 (`newswitch/calibration/store.py`). It holds the light paths measured (`calibrate_light_path`: a
-detector's pixels on the sample, per setup) and how far each holder was measured from its design's
-`mount` (`calibrate_mount`), and the design they are of (`Instrument.design_hash`: everything but
-`ui` and where the file lies). Each start applies it while the design is that one;
+detector's pixels on the sample, per setup), how far each holder was measured from its design's
+`mount` (`calibrate_mount`), where each motor of an optikit setup counts from (`calibrate_axes`),
+where each light path was last in focus (`run_autofocus`), and the design they are of
+(`Instrument.design_hash`: everything but `ui` and where the file lies). Each start applies it while the design is that one;
 once the design changes, none of it is (`CalibrationState.stale`) until it is measured again. A twin
 (optismall) keeps its own, in `calibration_dir/<mode>`, so a twin's calibration is never taken for
 the rig's.
@@ -752,8 +753,11 @@ What runs is made of both files when newswitch starts (`newswitch/instrument/fro
   `led_488`. `check-setup` lists them.
 - **Pixels.** What a camera sees is the report's Jacobian, so there is no `predictions.yml`. A stored
   calibration of the same design goes first, as with any microscope.
-- **Where the stage is.** An axis counts from the design's zero, which is taken to be the motor's: that
-  is not measured yet. Until the board says where it is, the stage is shown where the design has it.
+- **Where the stage is.** An axis counts from the design's zero, in the middle of its travel, and a motor
+  from its endstop, once homed. The end of the travel an axis homes to is taken to be there until
+  `calibrate_axes` measures it ([Calibrating it](#calibrating-it)). Until the board says where it is,
+  the stage is shown where the design has it. Before it was homed its limits mean nothing: the first
+  move logs a warning.
 - **Channels.** A light whose own wavelength reaches the camera is `Brightfield` (through the sample) or
   `Reflection`. One the coatings keep from it is `Fluorescence`, in the first band they let through
   within 100 nm above it.
@@ -764,6 +768,32 @@ What runs is made of both files when newswitch starts (`newswitch/instrument/fro
   read and not set up.
 
 It runs a report with one board on CANopen, one sample, and one stage that moves the sample.
+
+## Calibrating it
+
+In this order, with `allow_motion: true`; in the newswitch frontend it is the view *Calibrate*
+(`views/calibrate.bsx`), in agent mode call the actions:
+
+1. **`home_stage`.** Only then does a motor count from its endstop.
+2. **Find the reference point**, bring it into the middle of the image and focus it (`run_autofocus`).
+   It is the point of the sample the design was traced with: `check-setup` names it, and where the
+   stage is with it in view.
+3. **`calibrate_axes`.** The design says where the stage is now, so where each motor counts from is
+   known. Nothing moves. An axis goes as far as both its design and its motor do from then on. It is
+   refused when the stage was not homed, when the design has the point beyond an axis's travel, and
+   when an axis would be shifted by more than half its travel. `moves: [stage.x, stage.y]` leaves z out.
+4. **`calibrate_light_path`.** Moves the stage a little and measures how large a pixel is, how the
+   camera is turned and whether the image is mirrored.
+
+What is measured goes before the design from then on, and holds after the next start, once homed. An
+autofocus is kept too, for the light path it was made through, if the stage was homed: `defocus_um`
+counts from there.
+
+The fourth step compares what it measures with the design. More than 5 % off, in scale or to the side,
+is a warning in the log and is in the state (`optics.detectors.<camera>.off_design`), with what to look
+for: the steps per micrometre an axis really takes, an inverted axis (the sign of its `steps_per_um`),
+a camera that is turned. Correct it in `setup.yaml` (later in the design), and calibrate again: that is
+another design, so nothing of the old calibration is used.
 
 | Setup | What it is |
 | --- | --- |

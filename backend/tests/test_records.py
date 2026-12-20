@@ -11,7 +11,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from newswitch.calibration.models import CalibratedMount
+from newswitch.calibration.models import CalibratedAxis, CalibratedFocus, CalibratedMount
 from newswitch.calibration.store import CalibrationStore, Stored
 from newswitch.instrument import hardware, spec
 from newswitch.instrument.errors import SpecError
@@ -97,6 +97,11 @@ def test_a_calibration_comes_back_as_it_was_kept(tmp_path: Path) -> None:
         saved="2026-12-17T10:00:00Z",
         light_paths=[CalibratedLightPath(key="k")],
         mounts=[CalibratedMount(sample="stage", holder="slides", offset_x_um=-11.0)],
+        axes=[CalibratedAxis(move="stage.x", zero_um=-9870.0, shift_um=130.0)],
+        focus=[
+            CalibratedFocus(detector="c", light="led", swaps={"w.slot": 2}, at_um={"stage.z": 4.5}),
+            CalibratedFocus(detector="c", light=None, at_um={"stage.z": 1.0}),
+        ],
     )
     store = CalibrationStore(tmp_path, "m")
     store.save(kept)
@@ -123,6 +128,8 @@ def test_a_time_that_is_not_quoted_is_one_all_the_same(tmp_path: Path) -> None:
         ),
         ("{microscope: m, design: d, light_paths: [{key: k, affine_matrix: [[1]]}]}", "affine"),
         ("{microscope: m, design: d, lightpaths: []}", "lightpaths"),
+        ("{microscope: m, design: d, axes: [{move: stage.x}]}", "zero_um"),
+        ("{microscope: m, design: d, focus: [{detector: c, at_um: {stage.z: far}}]}", "at_um"),
     ],
 )
 def test_what_is_no_calibration_is_said(tmp_path: Path, text: str, finding: str) -> None:

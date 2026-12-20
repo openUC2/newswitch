@@ -28,7 +28,7 @@ from pydantic import Field, field_validator, model_validator
 
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.predict import Compiled, Configuration
-from newswitch.instrument.records import Record, read
+from newswitch.instrument.records import Real, Record, read
 from newswitch.instrument.spec import Instrument
 
 #: The predictions' name in an instrument's folder.
@@ -104,6 +104,10 @@ class Predictions(Record):
     roles: dict[tuple[str, str], dict[str, frozenset[Change]]] = Field(default_factory=dict)
     """By detector and a sample it can see, then by variable: what changing it changes
     (`newswitch.instrument.roles`). A variable that changes nothing there may be left out."""
+    reference: dict[str, Real] = Field(default_factory=dict)
+    """Where the design has the point of the sample it was traced with, by the move that takes it
+    there sideways: what an axis' zero is measured against (`newswitch.calibration.axes`). Nothing:
+    the moves count as their motors do, as those of a description written by hand. Not in the file."""
 
     def table(self, instrument: Instrument) -> Compiled:
         """The table a run answers from."""
@@ -183,7 +187,7 @@ class Predictions(Record):
             if name not in instrument.cubes
         ]
         named = {name for row in self.roles.values() for name in row}.union(
-            *self.influences.values()
+            *self.influences.values(), self.reference
         )
         for index, one in enumerate(self.configurations):
             where = f"{one.detector}.configurations.{index}"

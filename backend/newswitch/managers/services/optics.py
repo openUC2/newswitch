@@ -18,8 +18,10 @@ from typing import Any
 import numpy as np
 
 from newswitch.instrument import spec
+from newswitch.instrument.deviation import MovedBy, off_design
 from newswitch.instrument.naming import apart
-from newswitch.instrument.predict import Answer, Channel, Landing, Sheet
+from newswitch.instrument.options import StepperConfig
+from newswitch.instrument.predict import Answer, Channel, Configuration, Landing, Sheet
 from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.roles import Roles
 from newswitch.instrument.spec import Instrument
@@ -79,7 +81,8 @@ class OpticsManager:
             None if instrument is None or predictions is None else predictions.table(instrument)
         )
         self.roles = roles
-        self._in_focus: dict[str, float] = {}
+        self._in_focus: dict[str, tuple[float, float]] = {}
+        """By move: where it last had something in focus, and where that was predicted to be."""
         self._published: dict[str, str] = {}
         self._refreshing = threading.Lock()
 
@@ -188,27 +191,105 @@ class OpticsManager:
         assert self.table is not None
         return self.table.depth_of_field_um(detector, self.values())
 
-    def found_focus(self, detector: str) -> None:
-        """What focuses `detector` is in focus where it is now: defocus counts from there."""
-        assert self.roles is not None
+    def found_focus(self, detector: str, keep: bool = False) -> None:
+        """What focuses `detector` is in focus where it is now: defocus counts from there; and after
+        the next start, too, through the light path it is seen through now, if told to `keep` it."""
+        assert self.roles is not None and self.table is not None and self.instrument is not None
         values = self.values()
-        sample = self.instrument.seen_sample(detector, values)
-        for move in self.roles.focuses(detector, sample):
-            self._in_focus[move.name] = float(values[move.name])
+        found = self.table.configuration(detector, values)
+        moves = self.roles.focuses(detector, self.instrument.seen_sample(detector, values))
+        at = {move.name: float(values[move.name]) for move in moves}
+        self._in_focus |= {move: (where, found.focus.at_um) for move, where in at.items()}
+        if keep and self.calibration is not None:
+            self.calibration.set_focus(detector, found.light, found.slots, at)
         self.refresh()
 
     def _defocus(self, name: str, values: Mapping[str, Any]) -> float:
-        """How far what focuses `name` is from where it is in focus: where that was found, else
-        where the optics predict it, else where it starts."""
+        """How far what focuses `name` is from where it is in focus."""
         if self.roles is None or self.table is None:
             return 0.0
-        sample = self.instrument.seen_sample(name, values)
-        predicted = self.table.configuration(name, values).focus.at_um
-        return sum(
-            float(values[move.name])
-            - self._in_focus.get(move.name, predicted or float(move.initial))
-            for move in self.roles.focuses(name, sample)
+        found = self.table.configuration(name, values)
+        kept = (
+            None
+            if self.calibration is None
+            else self.calibration.focus(name, found.light, found.slots)
         )
+        return sum(
+            float(values[move.name]) - self._focused_at(move, found, kept or {})
+            for move in self.roles.focuses(name, self.instrument.seen_sample(name, values))
+        )
+
+    def _focused_at(
+        self, move: spec.Move, found: Configuration, kept: Mapping[str, float]
+    ) -> float:
+        """Where `move` has a detector in focus through the light path `found`: where that was found
+        since the start (by as much elsewhere as predicted, if through another light path), else
+        where it was `kept` from before, else where the optics predict it, else where it starts."""
+        if move.name in self._in_focus:
+            where, predicted = self._in_focus[move.name]
+            return where + found.focus.at_um - predicted
+        if move.name in kept:
+            return float(kept[move.name])
+        return found.focus.at_um or float(move.initial)
+
+    # ------------------------------------------------------------- against the design
+
+    def _sideways(self, detector: str, values: Mapping[str, Any]) -> list[spec.Move | None]:
+        """What moves what `detector` sees along x, and along y; None, where nothing or several do."""
+        assert self.roles is not None and self.instrument is not None
+        sample = self.instrument.seen_sample(detector, values)
+        found = [self.roles.sideways(detector, way, sample) for way in "xy"]
+        return [moves[0] if len(moves) == 1 else None for moves in found]
+
+    def off_design(self, detector: str) -> list[str]:
+        """How what was measured of `detector`'s light path differs from its design, in words
+        (`newswitch.instrument.deviation`); nothing, where it does not, or was not measured."""
+        return self._off_design(detector, self.values())
+
+    def _off_design(self, detector: str, values: Mapping[str, Any]) -> list[str]:
+        found, measured = self.scale_under(detector, values)
+        if not measured or self.roles is None or self.instrument is None:
+            return []
+        actuators = self.instrument.hardware.actuators
+        moved_by = []
+        for way, move in zip("xy", self._sideways(detector, values), strict=True):
+            actuator = None if move is None else actuators.get(move.actuator or "")
+            options = None if actuator is None else actuator.options
+            moved_by.append(
+                MovedBy(
+                    way if move is None else move.name,
+                    options.steps_per_um if isinstance(options, StepperConfig) else None,
+                )
+            )
+        designed = self.predicted(detector, values)
+        return off_design(found.affine_matrix, designed.affine_matrix, *moved_by)
+
+    def reference(self, detector: str) -> dict[str, float]:
+        """Where its design has each move with the sample's reference point in the middle of what
+        `detector` sees, and in focus; nothing, where the design does not say."""
+        assert self.predictions is not None and self.roles is not None
+        assert self.instrument is not None and self.table is not None
+        stated = self.predictions.reference
+        if not stated:
+            return {}
+        values = self.values()
+        looks_at = self.roles.looks_at(detector, values)
+        found = {
+            move.name: float(values[move.name])
+            + (stated[move.name] - centre) / self.roles.per_um(detector, move, values)
+            for move, centre in zip(self._sideways(detector, values), looks_at)
+            if move is not None and move.name in stated
+        }
+        focuses = self.roles.focuses(detector, self.instrument.seen_sample(detector, values))
+        at_um = self.table.configuration(detector, values).focus.at_um
+        return found | {move.name: at_um for move in focuses if len(focuses) == 1}
+
+    def zero_moved(self, name: str, by_um: float) -> None:
+        """Where the move `name` is, is `by_um` further than thought, so where it was in focus too."""
+        if name in self._in_focus:
+            where, predicted = self._in_focus[name]
+            self._in_focus[name] = (where + by_um, predicted)
+        self.refresh()
 
     def _detector(self, name: str, values: Mapping[str, Any]) -> DetectorOptics:
         assert self.table is not None and self.instrument is not None
@@ -233,6 +314,7 @@ class OpticsManager:
             defocus_um=self._defocus(name, values),
             plane_um=0.0 if self.roles is None else self.roles.plane_um(name, values),
             path=path,
+            off_design=self._off_design(name, values),
         )
 
     def _source(self, name: str, values: Mapping[str, Any]) -> SourceOptics:

@@ -125,7 +125,8 @@ A calibration is looked up by a `LightPathSnapshot.key`, a hash of the detector,
 variables `influences` (`optismall/optismall/compiler.py`) found to change its pixels
 (`matrix_depends_on` in `predictions.yml`), each to within its step: a calibration holds for as long
 as those do, whichever light is on. Where there is none,
-`predicted` says what the optics expect, and `DetectorOptics.calibrated` says which it is.
+`predicted` says what the optics expect, and `DetectorOptics.calibrated` says which it is. Where
+both are known and differ by more than 5 %, `DetectorOptics.off_design` says how.
 
 `build_microscope` wires them together, so a change anywhere ends in `OpticsState`:
 
@@ -350,7 +351,7 @@ same actions, definitions, locks and states). The parts, in `app.py` as in the p
    own actions (`newswitch/actions/uc2.py`: its nodes, firmware, galvo) and its background tasks;
 5. what needs several things: `focus` (something moves + a detector, the state
    `AutofocusState` from `provide_focus`, and `run_autofocus`, `calibrate_light_path`,
-   `scan_region`); `acquisition` (`acquire`, `acquire_mda`).
+   `calibrate_axes`, `scan_region`); `acquisition` (`acquire`, `acquire_mda`).
 
 A part merges the parts it names things of, so what reaches an app through two parts counts once.
 The part registries hold no per-run state and nothing is declared on them after import.
@@ -415,7 +416,7 @@ app.registry.merge(values.app.registry).merge(detector.app.registry)
 app.register_state(AutofocusState)
 app.register_startup(provide_focus)
 app.register_action(scan_region, locks=[locks.MOTION, locks.DETECTOR, locks.EXPANSE, locks.IO])
-# run_autofocus, calibrate_light_path
+# run_autofocus, calibrate_light_path, calibrate_axes
 
 # newswitch/microscope/registry.py: FastAPI's microscope, global, every part merged
 app = App(IDENTIFIER, app_context=Run)
@@ -614,7 +615,7 @@ sequenceDiagram
   not block changing a laser. The `Values` context and the states of the variables
   carry no lock: `move`, `move_one`, `move_home`, `swap` and `tune` name their verb's,
   `acquire` names `MOTION`, `SWAP` and `TUNE`, and `run_autofocus`,
-  `calibrate_light_path` and `scan_region` name `MOTION`. `DetectorState` and the
+  `calibrate_light_path`, `calibrate_axes` and `scan_region` name `MOTION`. `DetectorState` and the
   `DetectorManager` carry `DETECTOR`, the `AcquisitionManager` carries `EXPANSE` and
   `IO`, and the UC2 actions name theirs explicitly (`stop_stage` and `galvo_stop`
   none, so they work during what they stop).
@@ -772,7 +773,7 @@ microscope/     the composition root: builds the real parts, or takes what a twi
 | `newswitch/instrument/` | The description and what follows from it (see "Instruments" below): `spec.py` (`Instrument`, the file validated, pydantic dataclasses all the way down; `load`, which refuses an `agent_ui` section), `hardware.py` (its `hardware` section), `options.py` (what each driver and a board's bus take), `records.py` (`Record`, `Reply`: what comes in from outside as pydantic models, checked where it comes in), `parts.py` (the `Detector`s from the instrument, `cameras`), `ui.py` (`BlokEntry`, `UiConfig`: its `ui` section), `errors.py` (`SpecError`), `devices.py` (`load`: a microscope, whichever way it is described), `report.py`, `setup.py` and `from_report.py` (an optikit report, what `setup.yaml` adds to it, and what newswitch makes of both), `predictions.py` (`predictions.yml`: `Predictions`, `load_predictions`), `predict.py` (`Compiled`: answers from them), `roles.py`, `naming.py` (`apart`), `space.py` (the coordinate graph, as mikro's: systems of named, typed axes as nodes, mikro's transformation kinds as edges (BY_DIMENSION included), composed axis by axis, by name; a route walks an edge backwards only when it can; the sample its hub); the libraries `components/`, `curves/`, `fluorophores/`, `readouts/`, `holders/` (what a sample is mounted on). |
 | `newswitch/infra/ui/` | Declaring the bloks: the frontend's catalog (`catalog.py`, `newswitch-catalog.json`); the agent's bloks (`agent/`: `microscope.bsx`, `mda.bsx`); `__init__.py`: `declare_ui` (the description's `ui`), `AGENT_BLOKS`, `agent_bloks`, `declare_agent_ui`. |
 | `newswitch/managers/drivers/` | What reaches the world: `base.py` (`Driver`, `register_driver`, `build_driver`), `readout.py` (what part of each axis a detector reads, and how: windows and binning, for every manager). |
-| `newswitch/calibration/` | What measures how this copy differs from its design: `light_path.py` (`calibrate_light_path`), `mount.py` (`calibrate_mount`), `affine.py` (pixel shifts, the pixel→sample scale), `models.py` (`MeasuredMount`, `CalibratedMount`: how far a holder sits from its design's mount), `states.py` (`CalibrationState`: what is calibrated, of which design, stale or not; `MountCalibrationState`), `store.py` (`CalibrationStore`: `settings.calibration_dir/<name>.yml`, of one `Instrument.design_hash`, written atomically), `manager.py` (`CalibrationManager`: loads the store at start, applies it while the design is the same, keeps what is measured). The runtime reads it only through `newswitch/managers/protocols/calibration.py` (a light path's measured matrix, a holder's measured mount: `OpticsManager.scale_under`, `SpaceManager`); `CalibratedLightPath` is a shared model (`newswitch/models/light_path.py`). |
+| `newswitch/calibration/` | What measures how this copy differs from its design: `light_path.py` (`calibrate_light_path`), `mount.py` (`calibrate_mount`), `axes.py` (`calibrate_axes`: where a motor counts from), `affine.py` (pixel shifts, the pixel→sample scale), `models.py` (`MeasuredMount`, `CalibratedMount`: how far a holder sits from its design's mount, `CalibratedAxis`, `CalibratedFocus`), `states.py` (`CalibrationState`: what is calibrated, of which design, stale or not; `MountCalibrationState`), `store.py` (`CalibrationStore`: `settings.calibration_dir/<name>.yml`, of one `Instrument.design_hash`, written atomically), `manager.py` (`CalibrationManager`: loads the store at start, applies it while the design is the same, keeps what is measured). The runtime reads it only through `newswitch/managers/protocols/calibration.py` (a light path's measured matrix, a holder's measured mount, where motors count from, where a light path is in focus: `OpticsManager.scale_under`, `SpaceManager`, `Values`); `CalibratedLightPath` is a shared model (`newswitch/models/light_path.py`). |
 | `newswitch/managers/drivers/uc2/` | Real hardware: `canopen_bus.py` / `rest_bus.py` (transports behind `UC2BusManager`; the virtual one is optismall's, `optismall/twin/uc2_bus.py`), `event_broker.py` (fan-out), `dispatch.py` (events → states), `replies.py` (what a board answers, as models: what makes no sense is said and dropped), `actuators.py` (the drivers `uc2.stepper`, `uc2.laser`, `uc2.wheel`, `uc2.turret`), `uc2_detector.py` (real cameras through uc2_cam_py), `firmware.py` (what each board runs, as a `UC2Node`, against what the description's `Firmware` pins (`FirmwarePin`: env, version, release), on every start too, through the background task `keep_firmware`: `plan`, `fetch` of a release's image, `esptool_flash`, and `update`: the board on the port over USB first, then each CAN node, then a rescan until each reports its new image) and `canopen_sdo.py` (what uc2canopen cannot: segmented SDO reads of a node's identity strings, and its OTA over SDO, through python-canopen on uc2canopen's bus). |
 | `newswitch/managers/services/` | The managers every microscope shares: `values.py` (`Values`), `stage.py` (`Stage`, `stage_of`, `where`), `optics.py` (`OpticsManager`), `acquisition.py`, `cache/`, `expanse.py`, `io/`, `metadata.py`, `space.py` (`SpaceManager`: where every pixel, image, well and the stage are on the sample, `move_to`, the mount), `element_facts.py` (what an element is made of, as it should read), `hooks/` (`manager.py`: `PythonHookManager`; `software_autofocus.py`). |
 | `newswitch/infra/streaming/` | The `FrameSink`s of the two ways of serving (the protocol, runtime-checkable, is the microscope's: `newswitch/managers/protocols/frame_sink.py`): `FrameBroadcaster` (`frame.py`, the newest frame per detector) and the live view's message format (`wire.py`) for `main_fastapi.py`; `lovekit.py` for `app.py` (`LovekitSink`, `CameraStream`, `CameraStreams`, `publish_camera_streams`, `MAX_FPS`; not imported by the package). |

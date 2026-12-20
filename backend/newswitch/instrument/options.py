@@ -151,6 +151,9 @@ class StepperConfig(DriverOptions):
     axis: AxisName
     steps_per_um: Number
     """Nothing can be said about this one: a wrong guess moves the sample somewhere else."""
+    zero_um: Number = 0.0
+    """Where on the axis its motor's 0 is (its endstop, once homed), until that is measured
+    (`newswitch.calibration.axes`). 0: the axis counts as its motor does."""
 
 
 class LaserConfig(DriverOptions):

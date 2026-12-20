@@ -3,7 +3,12 @@
 
 from newswitch import models
 from newswitch.actions import uc2
-from newswitch.calibration.models import CalibratedMount, MeasuredMount
+from newswitch.calibration.models import (
+    CalibratedAxis,
+    CalibratedFocus,
+    CalibratedMount,
+    MeasuredMount,
+)
 from newswitch.models.devices import AxisWindow, Detector, DetectorAxis
 from newswitch.models.hooks import RegisteredHook, SoftwareAutofocusHook, ZCalibrationHook
 from newswitch.models.light_path import CalibratedLightPath
@@ -64,6 +69,8 @@ MODELS: tuple[type, ...] = (
     CalibratedLightPath,
     MeasuredMount,
     CalibratedMount,
+    CalibratedAxis,
+    CalibratedFocus,
     models.AcquiredDataset,
     uc2.GalvoStatus,
     UC2Node,

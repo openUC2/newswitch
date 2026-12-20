@@ -24,6 +24,8 @@ export type { AutofocusState } from './AutofocusState';
 export {
   CalibratedLightPathSchema,
   CalibratedMountSchema,
+  CalibratedAxisSchema,
+  CalibratedFocusSchema,
   CalibrationStateSchema,
   CalibrationStateDefinition,
   useCalibrationState,
@@ -33,6 +35,10 @@ export type {
   CalibratedLightPathOutput,
   CalibratedMount,
   CalibratedMountOutput,
+  CalibratedAxis,
+  CalibratedAxisOutput,
+  CalibratedFocus,
+  CalibratedFocusOutput,
   CalibrationState,
 } from './CalibrationState';
 export {

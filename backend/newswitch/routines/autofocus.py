@@ -23,7 +23,7 @@ from newswitch.managers.protocols.detector import DetectorManager
 from newswitch.managers.protocols.optics import OpticsManager
 from newswitch.managers.services.stage import Stage, stage_of
 from newswitch.managers.services.values import Values
-from newswitch.routines.common import focus_range, z_sweep
+from newswitch.routines.common import first_camera, focus_range, z_sweep
 from newswitch.states.autofocus import AutofocusState
 
 #: The Gaussian (px) the Laplacian focus metric is taken over, against pixel noise.
@@ -138,26 +138,6 @@ def autofocus_sweep(
     return peak_of(z_positions[: len(metrics)], metrics), metrics
 
 
-def _first_camera(detector: DetectorManager, values: Values) -> str:
-    """The first camera that is on, when those that are on see one sample.
-
-    Raises:
-        ValueError: None is on; or they see several samples, and which to focus is not said.
-    """
-    now = values.snapshot()
-    cameras = [
-        d.name
-        for d in detector.list_active_detectors()
-        if d.delivers_images() and values.instrument.sample_of(d.name, now) is not None
-    ]
-    if not cameras:
-        raise ValueError("No camera is on, and gets light, to focus with")
-    seen = sorted({values.instrument.seen_sample(name, now) for name in cameras})
-    if len(seen) > 1:
-        raise ValueError(f"The cameras on see the samples {seen}: name the detector to focus with")
-    return cameras[0]
-
-
 def run_autofocus(
     values: Values,
     detector: DetectorManager,
@@ -184,7 +164,7 @@ def run_autofocus(
     Returns:
         The Z position (micrometers) of best focus; the stage is left there.
     """
-    name = detector_name or _first_camera(detector, values)
+    name = detector_name or first_camera(detector, values)
     stage = stage_of(values, name, focus)
     if stage.z_move is None:
         raise ValueError(f"Nothing here focuses {name}")
@@ -213,7 +193,8 @@ def run_autofocus(
             on_step=on_step,
         )
         stage.move(z=best_z, is_absolute=True, task=task)
-        optics.found_focus(name)
+        # Homed, where it is means the same after the next start.
+        optics.found_focus(name, keep=stage.z_move.name in values.homed)
         autofocus_state.best_z = best_z
         autofocus_state.best_metric = max(metrics)
         task.progress(100, f"focused at z={best_z:.2f}")

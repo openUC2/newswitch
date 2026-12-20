@@ -1,18 +1,19 @@
 """What is calibrated of this copy of the microscope: kept in its store, read by the runtime.
 
 The runtime asks it through `newswitch.managers.protocols.calibration.CalibrationManager` (a light path's
-measured matrix, a holder's measured mount); the calibration routines tell it what they measured,
-and it keeps that in the store, as the deviation of this copy from its design where there is a
-design value to deviate from (a holder's mount).
+measured matrix, a holder's measured mount, where a motor counts from, where a light path is in
+focus); the calibration routines tell it what they measured, and it keeps that in the store, as the
+deviation of this copy from its design where there is a design value to deviate from (a holder's
+mount).
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 
-from newswitch.calibration.models import CalibratedMount
+from newswitch.calibration.models import CalibratedAxis, CalibratedFocus, CalibratedMount
 from newswitch.calibration.states import CalibrationState
 from newswitch.calibration.store import CalibrationStore, Stored
 from newswitch.instrument.spec import Instrument, Mount
@@ -66,11 +67,15 @@ class CalibrationManager:
             return
         self.state.calibrated_light_paths = list(stored.light_paths)
         self.state.mounts = list(stored.mounts)
+        self.state.axes = list(stored.axes)
+        self.state.focus = list(stored.focus)
         logger.info(
-            "%s: %d light path(s) and %d mount(s) calibrated, saved %s",
+            "%s: %d light path(s), %d mount(s), %d axis zero(s) and %d focus(es) calibrated, saved %s",
             self.store.path,
             len(stored.light_paths),
             len(stored.mounts),
+            len(stored.axes),
+            len(stored.focus),
             stored.saved,
         )
 
@@ -86,6 +91,8 @@ class CalibrationManager:
                 saved=saved,
                 light_paths=list(self.state.calibrated_light_paths),
                 mounts=list(self.state.mounts),
+                axes=list(self.state.axes),
+                focus=list(self.state.focus),
             )
         )
         self.state.saved = saved
@@ -148,3 +155,75 @@ class CalibrationManager:
         ] + [kept]
         self._persist()
         return None if self.store is None else str(self.store.path)
+
+    # --- axes
+
+    def zeros(self) -> dict[str, float]:
+        """Where on its axis the motor of each move was measured to count from."""
+        return {one.move: one.zero_um for one in self.state.axes}
+
+    def set_axes(self, measured: Mapping[str, tuple[float, float]]) -> None:
+        """The motor of each move was measured to count from the first, and its design takes it to
+        be the second. Where a move was in focus has another number from now on, as every place."""
+        now, before = _now(), self.zeros()
+        further = {
+            move: zero - before.get(move, stated) for move, (zero, stated) in measured.items()
+        }
+        self.state.axes = [one for one in self.state.axes if one.move not in measured] + [
+            CalibratedAxis(
+                move=move,
+                zero_um=round(zero, 3),
+                shift_um=round(zero - stated, 3),
+                measured=now,
+            )
+            for move, (zero, stated) in measured.items()
+        ]
+        self.state.focus = [
+            CalibratedFocus(
+                detector=one.detector,
+                light=one.light,
+                swaps=dict(one.swaps),
+                at_um={
+                    move: round(at + further.get(move, 0.0), 3) for move, at in one.at_um.items()
+                },
+                measured=one.measured,
+            )
+            for one in self.state.focus
+        ]
+        self._persist()
+
+    # --- focus
+
+    def focus(
+        self, detector: str, light: str | None, swaps: Mapping[str, int]
+    ) -> Mapping[str, float] | None:
+        """Where what focuses `detector` was when it was last in focus in `light`, the swaps as
+        `swaps`; None: it was not."""
+        path = (detector, light, dict(swaps))
+        return next(
+            (
+                dict(one.at_um)
+                for one in self.state.focus
+                if (one.detector, one.light, dict(one.swaps)) == path
+            ),
+            None,
+        )
+
+    def set_focus(
+        self, detector: str, light: str | None, swaps: Mapping[str, int], at_um: Mapping[str, float]
+    ) -> None:
+        """`detector` was found in focus in `light`, the swaps as `swaps`, with what focuses it
+        there: keep it, replacing what was found of that light path."""
+        path = (detector, light, dict(swaps))
+        self.state.focus = [
+            one for one in self.state.focus if (one.detector, one.light, dict(one.swaps)) != path
+        ] + [
+            CalibratedFocus(
+                detector=detector,
+                light=light,
+                swaps=dict(swaps),
+                at_um={move: round(at, 3) for move, at in at_um.items()},
+                measured=_now(),
+            )
+        ]
+        self._persist()

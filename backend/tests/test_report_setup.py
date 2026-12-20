@@ -99,6 +99,45 @@ def test_fastapi_runs_it(folder: Path, parts: Parts, tmp_path: Path) -> None:
     asyncio.run(run())
 
 
+def test_fastapi_calibrates_its_axes(folder: Path, parts: Parts, tmp_path: Path) -> None:
+    """Homed over the board, whose events come in meanwhile; the reference point is then taken to
+    be in view where the stage stands, and stays there for whoever looks at the state."""
+
+    def free(data: dict[str, Any]) -> None:
+        data["allow_motion"] = True
+        data["overrides"]["frame-xyz/z"]["pos"] = {"max": 6000.0}
+
+    settings = run_settings(tmp_path, instrument=edited(folder, free))
+    app = create_app(settings, AllowAllAuthenticator(), parts=parts)
+
+    async def run() -> None:
+        async with AsyncAgentTestClient(app) as client:
+            await state_of(client, "move")
+            for action, arguments, ends in (
+                ("calibrate_axes", {}, "home the stage first"),
+                ("home_stage", {"stage": "stage"}, None),
+                ("calibrate_axes", {"moves": ["stage.x", "stage.y"]}, None),
+            ):
+                task = await client.assign(action, arguments)
+                events = await collect_until_completed(client, task.task_id, timeout=20.0)
+                if ends is None:
+                    assert events and events[-1].event_type == "COMPLETED", events[-1:]
+                else:
+                    assert events and ends in str(events[-1]), events[-1:]
+
+            axes = (await state_of(client, "calibration"))["axes"]
+            assert {one["move"]: one["shift_um"] for one in axes} == {
+                "stage.x": 2000.0,
+                "stage.y": 10000.0,
+            }
+            await asyncio.sleep(0.2)  # what the board still says
+            moves = (await state_of(client, "move"))["moves"]["stage"]
+            assert (moves["x"]["current"], moves["y"]["current"]) == (-8000.0, 0.0)
+            assert (moves["x"]["minimum"], moves["x"]["maximum"]) == (-8000.0, 10000.0)
+
+    asyncio.run(run())
+
+
 def test_fastapi_publishes_every_state_of_it(folder: Path, parts: Parts, tmp_path: Path) -> None:
     """As of any other microscope."""
     from tests.test_registry import EVERY_STATE

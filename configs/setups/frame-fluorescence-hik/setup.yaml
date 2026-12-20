@@ -69,6 +69,9 @@ ui:
     view-fluorescence:
       description: 'Fluorescence: excitation, emission and detection, built from blok primitives.'
       file: ../views/fluorescence.bsx
+    view-calibrate:
+      description: 'Calibrate: homing, the axes, focus and the light path, one after the other.'
+      file: ../views/calibrate.bsx
     view-acquire:
       description: 'Acquire: time, positions, z planes and detectors, stored in mikro.'
       file: ../views/acquire.bsx

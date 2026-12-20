@@ -1,4 +1,5 @@
-"""What a calibration found: where a holder sits, and how far that is from its design."""
+"""What a calibration found: where a holder sits, where a motor counts from, where a light path is
+in focus."""
 
 from dataclasses import dataclass
 
@@ -35,3 +36,30 @@ class CalibratedMount:
         default=0.0, description="Turned further than its design says"
     )
     measured: str = model_field(default="", description="When it was measured, ISO 8601")
+
+
+@dataclass
+class CalibratedAxis:
+    """Where on its axis the motor of a move counts from, once homed (`calibrate_axes`)."""
+
+    move: str = model_field(description="The move, as stage.x")
+    zero_um: float = model_field(description="Where on the axis, as designed, the motor's 0 is")
+    shift_um: float = model_field(
+        default=0.0, description="How far that is from where the design takes it to be"
+    )
+    measured: str = model_field(default="", description="When it was measured, ISO 8601")
+
+
+@dataclass
+class CalibratedFocus:
+    """Where a detector is in focus through one light path, as an autofocus last found it."""
+
+    detector: str = model_field(description="The detector")
+    light: str | None = model_field(description="The source whose light it was focused in")
+    swaps: dict[str, int] = model_field(
+        default_factory=dict, description="Which slot each swap was in"
+    )
+    at_um: dict[str, float] = model_field(
+        default_factory=dict, description="Where each move that focuses it was then"
+    )
+    measured: str = model_field(default="", description="When it was found, ISO 8601")

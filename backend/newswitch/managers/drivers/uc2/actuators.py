@@ -22,13 +22,23 @@ from newswitch.managers.protocols.uc2 import UC2BusManager
 
 
 class Stepper:
-    """A move along one axis of the board, at the speed its variable states."""
+    """A move along one axis of the board, at the speed its variable states.
+
+    The board counts from its own 0, the axis from the design's: `zero_um` is where the first is on
+    the second, and nothing but this class knows of the board's count.
+    """
 
     def __init__(self, bus: UC2BusManager, config: StepperConfig, speed: float | None) -> None:
         """A stepper on `bus`, moving at `speed` micrometres per second, or the board's own."""
         self.bus = bus
         self.config = config
         self.speed = speed
+        self.stated_zero_um = config.zero_um
+        self.zero_um = config.zero_um
+
+    def on_axis(self, counted: float) -> float:
+        """Where on the axis the board's `counted` micrometres are."""
+        return self.zero_um + counted
 
     def start(self, initial: Any) -> Any:  # noqa: ANN401 - whatever the variable holds
         """Where the board says it is, once its first event comes; until then, what is described."""
@@ -48,7 +58,10 @@ class Stepper:
             await asyncio.gather(
                 *(
                     driver.bus.amove_axis(
-                        driver.config.axis, value, is_absolute=True, speed=driver.speed
+                        driver.config.axis,
+                        value - driver.zero_um,
+                        is_absolute=True,
+                        speed=driver.speed,
                     )
                     for driver, value, _ in targets
                 )
@@ -62,7 +75,7 @@ class Stepper:
     def home(self, report: Report, task: Task | None = None) -> None:
         """Home the axis on the board, and report where the board then says it is."""
         unkoil(self.bus.ahome_axis, self.config.axis)
-        report(unkoil(self.bus.aget_position, self.config.axis))
+        report(self.on_axis(unkoil(self.bus.aget_position, self.config.axis)))
 
     def stop(self) -> None:
         """Stop the axis on the board at once."""
