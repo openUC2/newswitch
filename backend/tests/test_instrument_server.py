@@ -77,7 +77,7 @@ def test_any_other_file_is_refused(tmp_path: Path) -> None:
 
 def test_it_loads_as_the_devices_of_a_server(settings: Settings) -> None:
     """Step 2 of starting up gives the instrument."""
-    assert isinstance(load_devices(settings), spec.Instrument)
+    assert isinstance(load_devices(settings).instrument, spec.Instrument)
 
 
 def test_on_real_hardware_what_nothing_wires_is_held() -> None:

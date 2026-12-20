@@ -2,8 +2,9 @@
 
 Three things say so, each read once when it starts, and only ever read:
 
-- ``NEWSWITCH_CONFIG`` names the microscope: ``configs/setups/<name>/microscope.yml`` from the
-  repository's root, its folder, or just ``<name>`` (`description_path`);
+- ``NEWSWITCH_CONFIG`` names the microscope: its folder in ``configs/setups``, just ``<name>``, or
+  its file there, ``setup.yaml`` or ``microscope.yml`` (`description_path`,
+  `newswitch.instrument.devices`);
 - ``NEWSWITCH_USER`` names the user, whose images and recordings go where
   ``configs/users/<name>.yaml`` says (`newswitch.user_config`);
 - ``configs/general/config.yaml`` holds for all of them (`newswitch.general_config`).
@@ -21,7 +22,8 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from newswitch.config_file import FromBackend
 from newswitch.general_config import load_general_config
-from newswitch.instrument import spec
+from newswitch.instrument import devices
+from newswitch.instrument.devices import Devices
 from newswitch.instrument.errors import SpecError
 from newswitch.paths import BACKEND_DIR, SETUPS_DIR
 from newswitch.user_config import load_user_config
@@ -88,9 +90,7 @@ def load_settings(named: str | None = None) -> Settings:
     """
     named = named if named is not None else os.environ.get(CONFIG_ENV_VAR)
     if not named:
-        raise SpecError(
-            f"{CONFIG_ENV_VAR} names no instrument: set it to configs/setups/<name>/microscope.yml"
-        )
+        raise SpecError(f"{CONFIG_ENV_VAR} names no instrument: set it to configs/setups/<name>")
     general = load_general_config()
     user = load_user_config(general.default_user)
     return Settings(
@@ -119,15 +119,15 @@ def apart(settings: Settings, name: str) -> Settings:
     )
 
 
-def load_devices(config: Settings) -> spec.Instrument:
-    """The instrument `config` names: every run is of one.
+def load_devices(config: Settings) -> Devices:
+    """The instrument `config` names, and what its optics do where its files say: every run is of
+    one.
 
     Raises:
         SpecError: `config` names none, or what it names is no valid description.
     """
     if config.instrument is None:
         raise SpecError(
-            f"the settings name no instrument: set {CONFIG_ENV_VAR} to "
-            "configs/setups/<name>/microscope.yml"
+            f"the settings name no instrument: set {CONFIG_ENV_VAR} to configs/setups/<name>"
         )
-    return spec.load(config.instrument)
+    return devices.load(config.instrument)

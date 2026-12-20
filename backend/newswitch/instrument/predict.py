@@ -61,6 +61,13 @@ class Focus(Record):
     """rms blur of what is in focus, without diffraction."""
     blur_um_per_um: tuple[Amount, Amount]
     """What each um out of focus adds: away from the lens, nearer."""
+    at_um: Real = 0.0
+    """Where along the optical axis what moves the sample has it in focus, everything else where it
+    starts."""
+
+    @model_serializer(mode="wrap")
+    def _where_unless_at_zero(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return {k: value for k, value in handler(self).items() if k != "at_um" or value}
 
 
 class Corner(Record):
@@ -116,7 +123,8 @@ class Signal(Landing):
 class Coupling(Landing):
     """What a source makes arrive at a detector, on some sample."""
 
-    electrons_per_mw_ms: Amount = 0.0
+    electrons_per_mw_ms: Amount | None = 0.0
+    """None: some, and nobody said how much."""
     band_mean_nm: Positive | None = None
     """The mean wavelength arriving, if any arrives."""
     direct_share: Amount = 0.0
@@ -162,12 +170,13 @@ class Configuration(Record):
     focus: Focus
     corner: Corner = Corner()
     signal: Signal | None = None
-    """What it makes of the reference sample; None, of no light."""
+    """What it makes of the reference sample; None, of no light, or where nobody said."""
 
     @model_validator(mode="after")
     def _of_a_light_or_of_none(self) -> Self:
-        said = {"kind": self.kind, "band_nm": self.band_nm, "signal": self.signal}
+        said = {"kind": self.kind, "band_nm": self.band_nm}
         if self.light is None:
+            said["signal"] = self.signal
             if extra := [name for name, value in said.items() if value]:
                 raise ValueError(f"no light makes a channel here, so it has no {', '.join(extra)}")
         elif missing := [name for name, value in said.items() if not value]:
@@ -189,8 +198,14 @@ class Configuration(Record):
     @cached_property
     def coupling(self) -> Coupling:
         """What its light makes arrive, as `assemble` takes it."""
-        if self.signal is None:
+        if self.light is None:
             return NO_COUPLING
+        if self.signal is None:
+            return Coupling(
+                electrons_per_mw_ms=None,
+                band_mean_nm=self.band_nm,
+                direct_share=1.0 if self.kind == "direct" else 0.0,
+            )
         return Coupling(
             field_um=self.signal.field_um,
             spot=self.signal.spot,
@@ -229,8 +244,8 @@ class Answer:
     relative_illumination: float  # at the corner, against the middle
     distortion_percent: float
     band_nm: float | None  # the mean wavelength arriving, if any arrives
-    light: float  # expected counts above the offset, where a bead is
-    read_noise_counts: float = 0.0  # what is lost in below this
+    light: float | None  # expected counts above the offset, where a bead is; None: not known
+    read_noise_counts: float | None = 0.0  # what is lost in below this; None: not known
     light_by_source: Mapping[str, float] = field(default_factory=dict)  # the same, per source
     electrons_by_source: Mapping[str, float] = field(default_factory=dict)  # before the readout
     electrons_by_color: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
@@ -245,8 +260,8 @@ class Answer:
 
     @property
     def black(self) -> bool:
-        """Whether what the detector would see is lost in its noise."""
-        return self.light < max(self.read_noise_counts, 1.0)
+        """Whether what the detector would see is known to be lost in its noise."""
+        return self.light is not None and self.light < max(self.read_noise_counts or 0.0, 1.0)
 
 
 @dataclass(frozen=True)
@@ -256,7 +271,8 @@ class Channel:
 
     source: str
     detector: str
-    electrons: float  # at the source's full power and the detector's exposure, on the reference
+    # At the source's full power and the detector's exposure, on the reference; None: not known.
+    electrons: float | None
     band_nm: float | None  # the mean wavelength arriving
     sample: str  # what it is of
     swaps: Mapping[str, Any]  # the slots that make it: set elsewhere, it is another, or none
@@ -314,6 +330,22 @@ def _share(arriving: Coupling, area: float, across_x: float, across_y: float, pi
     return area / (math.pi * (arriving.field_um / 2.0) ** 2)
 
 
+def _all_known(coupling: Mapping[str, Coupling]) -> bool:
+    """Whether it is known how much each light makes."""
+    return all(one.electrons_per_mw_ms is not None for one in coupling.values())
+
+
+def _power(instrument: Instrument, source: str, state: Mapping[str, Any]) -> float:
+    """What `source` gives under `state`, in mW; all it can, where nothing sets it."""
+    return float(state.get(f"{source}.power", instrument.cubes[source].element.max_power))
+
+
+def _share_of_full(instrument: Instrument, source: str, state: Mapping[str, Any]) -> float:
+    """What `source` gives under `state`, of all it can."""
+    full = instrument.cubes[source].element.max_power
+    return _power(instrument, source, state) / full if full else 0.0
+
+
 def live_light(
     instrument: Instrument,
     detector: str,
@@ -322,13 +354,17 @@ def live_light(
     linear: Linear,
 ) -> str | None:
     """Which of the lights in `coupling` `detector`'s image is of under `state`: the one that is on;
-    of several, the one that makes the most of it; with none on, the first."""
+    of several, the one that makes the most of it (where nobody said how much one makes: the one
+    nearest its full power); with none on, the first."""
+    if not _all_known(coupling):
+        shares = {light: _share_of_full(instrument, light, state) for light in coupling}
+        return max(shares, key=lambda light: shares[light], default=None)
     *_, axis_y, axis_x = instrument.detector_axes(detector)
     (xx, xy), (yx, yy) = linear
     across = math.hypot(xx, yx), math.hypot(xy, yy)
     made = {
-        light: float(state.get(f"{light}.power", instrument.cubes[light].element.max_power))
-        * arriving.electrons_per_mw_ms
+        light: _power(instrument, light, state)
+        * (arriving.electrons_per_mw_ms or 0.0)
         * _share(arriving, across[0] * across[1], *across, axis_x.size * axis_y.size)
         for light, arriving in coupling.items()
     }
@@ -344,7 +380,8 @@ def assemble(
     depth_um: float | None = None,
 ) -> Answer:
     """An `Answer` from what the optics do and the current values: the light from `coupling`, for a
-    sample `depth_um` deep (default: as its holder states)."""
+    sample `depth_um` deep (default: as its holder states). Where nobody said how much light one
+    makes, or how the detector counts it, the answer has no brightness, and the band of what is on."""
     *_, axis_y, axis_x = instrument.detector_axes(detector)
     binning = state.get(f"{detector}.binning", 1)
     (xx, xy), (yx, yy) = image.linear
@@ -354,17 +391,18 @@ def assemble(
     sample = instrument.seen_sample(detector, state)
 
     readout = instrument.cubes[detector].element.readout
+    known = readout is not None and _all_known(coupling)
     pixel_area = across_x * across_y
     pixels = axis_x.size * axis_y.size
-    binned = binning**2 if readout.binning == "sum" else 1.0
+    binned = binning**2 if known and readout.binning == "sum" else 1.0
     gain = 10.0 ** (float(state.get(f"{detector}.gain", 0.0)) / 20.0)
-    counts_per_electron = gain / readout.electrons_per_count
+    counts_per_electron = gain / readout.electrons_per_count if known else 0.0
     exposure = float(state[f"{detector}.exposure"])
 
     def electrons(source: str, arriving: Coupling, per_mw_ms: float) -> float:
         """What a source makes in a pixel, where a bead is."""
         return (
-            float(state.get(f"{source}.power", instrument.cubes[source].element.max_power))
+            _power(instrument, source, state)
             * per_mw_ms
             * exposure
             * _share(arriving, pixel_area, across_x, across_y, pixels)
@@ -372,21 +410,28 @@ def assemble(
             * binned
         )
 
-    electrons_by_source = {}
-    weighted = 0.0
-    for source, arriving in coupling.items():
-        amount = electrons(source, arriving, arriving.electrons_per_mw_ms)
-        electrons_by_source[source] = amount
-        if arriving.band_mean_nm is not None:
-            weighted += amount * arriving.band_mean_nm
+    electrons_by_source: dict[str, float] = {}
     electrons_by_color: dict[str, dict[str, float]] = {}
-    for source, arriving in coupling.items():
-        for color, per_mw_ms in arriving.colors.items():
-            electrons_by_color.setdefault(color, {})[source] = electrons(
-                source, arriving, per_mw_ms
+    if known:
+        for source, arriving in coupling.items():
+            electrons_by_source[source] = electrons(
+                source, arriving, arriving.electrons_per_mw_ms or 0.0
             )
+            for color, per_mw_ms in arriving.colors.items():
+                electrons_by_color.setdefault(color, {})[source] = electrons(
+                    source, arriving, per_mw_ms
+                )
     total = sum(electrons_by_source.values())
-    band = weighted / total if total > 1e-9 else None
+    weights = electrons_by_source or {
+        source: _share_of_full(instrument, source, state)
+        for source, arriving in coupling.items()
+        if arriving.band_mean_nm is not None
+    }
+    weighted = sum(
+        amount * (coupling[source].band_mean_nm or 0.0) for source, amount in weights.items()
+    )
+    arriving_at_all = sum(weights.values())
+    band = weighted / arriving_at_all if arriving_at_all > 1e-9 else None
 
     airy_um = 0.61 * (band or 550.0) / 1000.0 / image.na_on_sensor
     # An Airy disc's rms is about a third of its radius; the geometric spot adds to it.
@@ -406,8 +451,8 @@ def assemble(
         relative_illumination=image.corner_light,
         distortion_percent=image.distortion_percent,
         band_nm=band,
-        light=total * counts_per_electron,
-        read_noise_counts=readout.read_noise * counts_per_electron,
+        light=total * counts_per_electron if known else None,
+        read_noise_counts=readout.read_noise * counts_per_electron if known else None,
         light_by_source={s: e * counts_per_electron for s, e in electrons_by_source.items()},
         electrons_by_source=electrons_by_source,
         electrons_by_color=electrons_by_color,
@@ -570,7 +615,9 @@ class Compiled:
                 Channel(
                     row.source,
                     row.detector,
-                    answer.electrons_by_source.get(row.source, 0.0),
+                    None
+                    if answer.light is None
+                    else answer.electrons_by_source.get(row.source, 0.0),
                     self.configuration(row.detector, under, row.source).band_nm,
                     row.sample,
                     way,
@@ -674,6 +721,7 @@ class Compiled:
         defocus_um = (
             self.instrument.lit_um(state, focus_um, sample=found.sample, depth_um=depth_um)
             + focus_um
+            - found.focus.at_um
         )
         away, nearer = found.focus.blur_um_per_um
         blur_um = (away if defocus_um >= 0.0 else nearer) * defocus_um

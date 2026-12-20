@@ -21,10 +21,10 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import yaml
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from newswitch.instrument.errors import SpecError
 from newswitch.instrument.predict import Compiled, Configuration
@@ -51,6 +51,14 @@ class _Detector(Record):
     changes: dict[str, dict[str, tuple[Change, ...]]]
     """By the sample it sees, then by variable."""
     configurations: tuple[Configuration, ...]
+
+    @model_validator(mode="after")
+    def _traced_to_the_end(self) -> Self:
+        """A trace says how much light arrives, too."""
+        dark = [one.light for one in self.configurations if one.light and one.signal is None]
+        if dark:
+            raise ValueError(f"the light {dark[0]!r} needs signal")
+        return self
 
 
 class _File(Record):

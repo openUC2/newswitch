@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -297,6 +298,81 @@ def test_a_camera_that_cannot_be_opened_is_left_out(
     assert "opened by another process" in caplog.text
     assert manager.state.detectors == [] and manager.state.names == []
     manager.close()
+
+
+# ---------------------------------------------------------------------------
+# Picked by the name a user gave it
+# ---------------------------------------------------------------------------
+
+
+def listed(serial: str, user_name: str, vendor: str = "Simulated") -> uc2_cam_py.CameraInfo:
+    """A camera as uc2_cam_py lists it."""
+    return uc2_cam_py.CameraInfo(vendor, "UC2-SIM", serial, "USB3", user_name=user_name)
+
+
+@pytest.fixture
+def connected(monkeypatch: pytest.MonkeyPatch) -> list[uc2_cam_py.CameraInfo]:
+    """What is connected, to fill."""
+    found: list[uc2_cam_py.CameraInfo] = []
+    monkeypatch.setattr(uc2_cam_py, "list_cameras", lambda *_, **__: list(found))
+    return found
+
+
+def by_name(recording_dir: Path, user_name: str) -> UC2DetectorManager:
+    """A manager whose camera is the one named `user_name`."""
+    return UC2DetectorManager(
+        detector_state=DetectorState(),
+        cameras=[camera()],
+        vendor_options={NAME: VENDOR_OPTIONS},
+        recording_dir=recording_dir,
+        user_names={NAME: user_name},
+    )
+
+
+def test_a_camera_is_found_by_the_name_it_was_given(
+    recording_dir: Path, connected: list[uc2_cam_py.CameraInfo]
+) -> None:
+    """Among others, and where a backend lists it twice; opened by the serial number it has."""
+    connected += [listed("SIM-0002", "other"), *[listed("SIM-0001", "frame")] * 2]
+    manager = by_name(recording_dir, "frame")
+    try:
+        assert manager.state.names == [NAME]
+        assert manager.state.get(NAME).serial_number == "SIM-0001"
+    finally:
+        manager.close()
+
+
+@pytest.mark.parametrize(
+    ("there", "said"),
+    [
+        ([], "no cameras of Simulated are named 'frame'; connected: none"),
+        ([("SIM-0001", "")], "no cameras .* connected: UC2-SIM SIM-0001 ''"),
+        ([("A", "frame"), ("B", "frame")], "2 cameras of Simulated are named 'frame'"),
+        ([("A", "frame", "Another")], "no cameras of Simulated are named 'frame'; connected: none"),
+    ],
+)
+def test_a_name_that_is_not_one_camera_leaves_it_out(
+    recording_dir: Path,
+    connected: list[uc2_cam_py.CameraInfo],
+    caplog: pytest.LogCaptureFixture,
+    there: list[tuple[str, ...]],
+    said: str,
+) -> None:
+    """None of them is opened in its place, and the warning says what is connected."""
+    connected += [listed(*one) for one in there]
+    with caplog.at_level(logging.WARNING):
+        manager = by_name(recording_dir, "frame")
+    assert manager.state.detectors == []
+    assert re.search(f"camera {NAME} left out: {said}", caplog.text)
+    manager.close()
+
+
+def test_nothing_is_looked_up_where_no_camera_is_named(
+    make_manager: ManagerFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Looking takes a while."""
+    monkeypatch.setattr(uc2_cam_py, "list_cameras", lambda *_, **__: pytest.fail("looked up"))
+    assert make_manager().state.names == [NAME]
 
 
 def test_a_camera_stated_wrongly_still_stops_the_start(make_manager: ManagerFactory) -> None:

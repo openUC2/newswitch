@@ -6,6 +6,7 @@ microscope needs beyond it is here, apart by why it is needed::
     spec: newswitch/setup/v0
     report: my-frame.report.yml
     additions:                  # what the report does not say, by its devices
+      frame-hat: {nodes: {a: 10, laser: 20, led: 30, galvo: 40}}
       camera: {serial_number: "00F1"}
       frame-xyz/x: {node: 11, homing: {direction: 1}}
       led-488: {node: 20, channel: 0, pwm_max: 1023, max_power: 50 mW}
@@ -23,6 +24,8 @@ logged at every start, and one the report has caught up with is said to be needl
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -95,9 +98,22 @@ class LightSourceAdditions(Record):
     """What it gives at `pwm_max`."""
 
 
-class BoardAdditions(Record):
-    """What a board and the nodes behind it run."""
+class BoardNodes(Record):
+    """The nodes of a board's CAN bus that no device of the report is on, or that an action
+    addresses by what they are. One left out is uc2canopen's default, which may be another's here."""
 
+    a: NodeId | None = None
+    """The motor of axis A."""
+    laser: NodeId | None = None
+    led: NodeId | None = None
+    """The LED array's."""
+    galvo: NodeId | None = None
+
+
+class BoardAdditions(Record):
+    """What is behind a board, and what it and the nodes behind it run."""
+
+    nodes: BoardNodes = BoardNodes()
     firmware: Firmware | None = None
 
 
@@ -143,6 +159,23 @@ class Setup:
     allow_motion: bool
     ui: UiConfig | None
     overrides: tuple[Override, ...]
+
+    def design_hash(self) -> str:
+        """What a calibration of this microscope is of: a digest of its light paths, sensors, parts
+        and devices as corrected, and of what is added to them. Not of what optikit notes beside
+        them, of the views, or of whether it may move: those change nothing that is measured."""
+        design = {
+            "report": self.report.model_dump(
+                mode="json", include={"sequences", "detectors", "optics", "devices"}
+            ),
+            "additions": {
+                name: added.model_dump(mode="json", exclude_unset=True)
+                for of in (self.cameras, self.axes, self.light_sources, self.boards)
+                for name, added in of.items()
+            },
+        }
+        text = json.dumps(design, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode()).hexdigest()
 
     def problems(self) -> list[str]:
         """What keeps it from being run: where the report contradicts itself, and what neither

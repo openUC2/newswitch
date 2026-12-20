@@ -77,7 +77,10 @@ def _light_detectors(instrument: Instrument) -> list[Detector]:
             Detector(
                 name=name,
                 is_active=True,
-                data_type=_data_type(element.readout.bit_depth),
+                # What a camera's is, it says itself once it is open; until then, the larger one.
+                data_type="uint16"
+                if element.readout is None
+                else _data_type(element.readout.bit_depth),
                 colors=list(element.colors) if isinstance(element, Sensor) else [],
                 axes=_axes(instrument, name, initial_binning),
                 current_exposure_ms=None if exposure is None else exposure.initial,

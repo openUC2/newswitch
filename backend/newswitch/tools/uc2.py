@@ -55,8 +55,8 @@ def _bus_of(args: argparse.Namespace) -> UC2BusManager:
         from newswitch.settings import load_devices, load_settings
 
         settings = load_settings()
-        instrument = load_devices(settings)
-        if instrument is not None and instrument.hardware.board is not None:
+        instrument = load_devices(settings).instrument
+        if instrument.hardware.board is not None:
             board = instrument.hardware.board
             if args.transport in (None, board.transport):
                 bus = build_uc2_bus(instrument, state)

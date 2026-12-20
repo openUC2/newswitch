@@ -2,7 +2,7 @@
 
 Data and functions, no object with behaviour. `build_microscope` builds the states and managers of an
 instrument (a `Microscope` record), from what its ``hardware`` section wires and what its
-predictions say the optics do (``predictions.yml``). What a variable is reached through is what its
+predictions say the optics do (an optikit report's, or ``predictions.yml``). What a variable is reached through is what its
 actuator's driver is; what has none is held where it is set, as a part turned by hand.
 
 newswitch simulates nothing. A digital twin (optismall, ``just simulate``) hands in what it
@@ -216,6 +216,11 @@ def build_detector_manager(
         detector_state=detector_state,
         cameras=cameras,
         vendor_options=vendor_options,
+        user_names={
+            name: camera.user_name
+            for name, camera in instrument.hardware.cameras.items()
+            if camera.user_name is not None
+        },
         recording_dir=settings.camera_recording_dir,
         debug_window=load_general_config().camera_debug_window,
     )
@@ -277,7 +282,10 @@ class Microscope:
 
 
 def build_microscope(
-    settings: Settings, instrument: Instrument, parts: Parts | None = None
+    settings: Settings,
+    instrument: Instrument,
+    parts: Parts | None = None,
+    predictions: Predictions | None = None,
 ) -> Microscope:  # TODO: shis should be actually inside the startup hook and not called by a method of the run, lets class based patterns
     """Build everything `instrument` has.
 
@@ -285,17 +293,18 @@ def build_microscope(
         settings: The app context: folders.
         instrument: What to run.
         parts: What a twin hands in instead of what the description wires; None: all of it real.
+        predictions: What the optics do, as an optikit report says; a twin's go first. None: the
+            ``predictions.yml`` beside the description.
 
     Raises:
         SpecError: The description does not say how to reach something it has to, or its
             predictions are missing or of another design.
     """
     check_wired(instrument, parts)
-    predictions = (
-        parts.predictions
-        if parts is not None and parts.predictions is not None
-        else load_predictions(instrument)
-    )
+    if parts is not None and parts.predictions is not None:
+        predictions = parts.predictions
+    elif predictions is None:
+        predictions = load_predictions(instrument)
     logger.info(
         "Initializing a microscope%s: %s",
         "" if parts is None else " with parts handed in",

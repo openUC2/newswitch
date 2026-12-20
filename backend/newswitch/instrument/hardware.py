@@ -262,6 +262,8 @@ class Camera:
     vendor: str | None = None
     serial_number: Annotated[str, Field(min_length=1)] | None = None
     index: Annotated[StrictInt, Field(ge=0)] | None = None
+    user_name: Annotated[str, Field(min_length=1)] | None = None
+    """The name a user gave it, which the camera keeps."""
     buffer_size: Annotated[StrictInt, Field(ge=2)] | None = None
     store_image_data: StrictBool | None = None
     vendor_options: dict[str, JsonValue] = field(default_factory=dict)
@@ -269,8 +271,17 @@ class Camera:
 
     @model_validator(mode="after")
     def _one_selector(self) -> Self:
-        if self.serial_number is not None and self.index is not None:
-            raise ValueError("serial_number and index both select the camera, give only one")
+        given = {
+            "serial_number": self.serial_number,
+            "index": self.index,
+            "user_name": self.user_name,
+        }
+        stated = [name for name, value in given.items() if value is not None]
+        if len(stated) > 1:
+            raise ValueError(
+                f"{' and '.join(stated)} {'both' if len(stated) == 2 else 'all'} select the "
+                "camera, give only one"
+            )
         return self
 
 

@@ -22,9 +22,10 @@ register the same, and both start the same way:
              folders of the user ``NEWSWITCH_USER`` names (``configs/users``) and the general
              configuration (``configs/general``), read when it starts;
 4. devices   `newswitch.settings.load_devices`: the instrument the settings point at, its
-             ``microscope.yml`` (``configs/README.md``), which is only ever read. Together
-             they are the app context, a `newswitch.microscope.run.Run`; a part the instrument
-             lacks is there all the same, empty.
+             ``microscope.yml``, or its ``setup.yaml`` with an optikit report
+             (``configs/README.md``), which are only ever read. Together they are the app
+             context, a `newswitch.microscope.run.Run`; a part the instrument lacks is there
+             all the same, empty.
 
 Tools beside them (compiling an instrument, exporting the frontend's schemas) are in
 `newswitch.tools`; recovering accounts in `newswitch.infra.accounts.cli`. What serves the

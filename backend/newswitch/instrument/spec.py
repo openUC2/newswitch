@@ -104,7 +104,7 @@ class Line:
     """A band of light a source emits."""
 
     center: Nanometres
-    width: Nanometres
+    width: Nanometres | None = None  # None: not known, and then it cannot be traced
 
 
 def _as_lines(value: Any) -> Any:  # noqa: ANN401 - raw input of any shape
@@ -158,8 +158,6 @@ class Lens:
 
     @model_validator(mode="after")
     def _has_optics(self) -> Self:
-        if self.f is None and self.prescription is None:
-            raise ValueError("a lens needs a focal length (f) or a prescription")
         if self.prescription is not None and self.clear_radius is None:
             raise ValueError("a lens from a prescription needs its clear_radius")
         if self.na is not None:
@@ -543,11 +541,12 @@ class SampleHolder:
     An instrument may have several, each a sample of its own, on a stage of its own, seen through
     light paths of its own (`Instrument.samples`). `holders` are what it can be mounted on, by name;
     `mounted` is the one it starts with. Without any, the sample's frame is its stage's.
+    Only a twin needs `simulations`.
     """
 
     kind: Literal["sample"]
-    simulation: str
-    simulations: Annotated[dict[str, Simulation], Field(min_length=1)]
+    simulation: str | None = None
+    simulations: dict[str, Simulation] = field(default_factory=dict)
     depth: Annotated[Micrometres, Field(gt=0.0)] | None = None
     """How deep a sample it takes: a section is thin (none: thin), a volume is not. Where in it a
     light sheet or a focus lands (`Instrument.lit_um`). What a simulation draws is the
@@ -571,6 +570,8 @@ class SampleHolder:
 
     @model_validator(mode="after")
     def _simulation_is_one_of_them(self) -> Self:
+        if self.simulation is None and not self.simulations:
+            return self
         if self.simulation not in self.simulations:
             raise ValueError(
                 f"simulation: {self.simulation!r} is none of the simulations "
@@ -674,7 +675,7 @@ class Sensor:
 
     kind: Literal["sensor"]
     axes: dict[Literal["x", "y"], SensorAxis]
-    readout: _Readout
+    readout: _Readout | None = None  # None: not known, and neither is how many counts to expect
     colors: dict[str, ColorFilter] = field(default_factory=dict)
     rotation: Degrees | None = None  # how it is mounted, against the sample's axes
     flip: Literal["x", "y"] | None = None  # along which of its axes it is mirrored
@@ -1217,6 +1218,9 @@ class Instrument:
     footprint: Box | None = None
     """The box the instrument takes in a room, its origin the middle of its bottom: where its
     samples' slots are (`HolderSlot.at`) is from there. arkitekt places an agent with slots by it."""
+    design: str | None = None
+    """The digest of the design it was made from, when that says more than is here
+    (`newswitch.instrument.from_report`). None: this is the design (`design_hash`)."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1345,7 +1349,6 @@ class Instrument:
         problems += _hardware_problems(self)
         problems += _drive_problems(self)
         problems += _sheet_problems(self)
-        problems += _lit_problems(self)
         problems += _objective_problems(self)
         if problems:
             raise ValueError("; ".join(problems))
@@ -1366,9 +1369,15 @@ class Instrument:
         not of its views (``ui``), where its file lies or how it is placed in a room
         (``footprint``, its samples' ``slot``). A calibration stored under
         another digest is of another design."""
+        if self.design is not None:
+            return self.design
         data = _INSTRUMENT.dump_python(self, mode="json")
-        for key in ("ui", "folder", "footprint"):
+        for key in ("ui", "folder", "footprint", "design"):
             data.pop(key, None)
+        # Younger than the digests calibrations are stored under: only where it is stated.
+        for camera in data["hardware"]["cameras"].values():
+            if camera["user_name"] is None:
+                del camera["user_name"]
         # Where it stands and where its holders are put on it are not what is calibrated.
         for cube in data["cubes"].values():
             if isinstance(cube.get("element"), dict):
@@ -1882,6 +1891,28 @@ def _objective_problems(instrument: Instrument) -> list[str]:
     return sorted(problems)
 
 
+def _untraceable(instrument: Instrument) -> list[str]:
+    """What tracing `instrument`, or pretending to be it, takes and it does not state."""
+    problems = []
+    for cube in instrument.cubes.values():
+        elements = [
+            (f"{swap.name}: slot {slot}", element)
+            for swap in cube.swaps.values()
+            for slot, element in swap.slots.items()
+        ] or [(f"cubes.{cube.name}.element", cube.element)]
+        for where, element in elements:
+            match element:
+                case Lens(f=None, prescription=None):
+                    problems.append(f"{where}: a lens needs a focal length (f) or a prescription")
+                case Sensor(readout=None):
+                    problems.append(f"{where}: a sensor needs its readout")
+                case SampleHolder(simulation=None):
+                    problems.append(f"{where}: a sample needs its simulations, and which is on it")
+                case Source() if any(line.width is None for line in element.spectrum):
+                    problems.append(f"{where}: each line of a spectrum needs its width")
+    return problems + _lit_problems(instrument)
+
+
 def _lit_problems(instrument: Instrument) -> list[str]:
     """How much of the sample each source lights: it decides how bright a pixel is."""
     problems = []
@@ -2032,11 +2063,24 @@ def with_view_files(data: dict[str, Any], folder: Path) -> dict[str, Any]:
     return found
 
 
+def instrument_of(data: Mapping[str, Any], where: str) -> Instrument:
+    """`data`, as a description states it, as an instrument.
+
+    Raises:
+        SpecError: It does not validate. Every problem is listed, after `where` it is from.
+    """
+    try:
+        return _INSTRUMENT.validate_python(data)
+    except ValidationError as exc:
+        raise SpecError(f"{where}: " + "; ".join(problems_of(exc))) from exc
+
+
 def load(path: str | Path) -> Instrument:
     """The instrument described at `path`: a description, or a folder holding one.
 
     Raises:
-        SpecError: It is not one, or it does not validate. Every problem is listed.
+        SpecError: It is not one, it does not validate, or it lacks what tracing it takes. Every
+            problem is listed.
     """
     path = Path(path)
     if path.is_dir():
@@ -2051,13 +2095,15 @@ def load(path: str | Path) -> Instrument:
             f"{path}: agent_ui: the agent's bloks ship with newswitch (newswitch/infra/ui/agent/) "
             "and are the same on every microscope; remove the section"
         )
+    if "design" in data:
+        raise SpecError(f"{path}: design: a description is its own design; remove the key")
     if "settings" in data:
         raise SpecError(
             f"{path}: settings: where files go is the user's (configs/users/<name>.yaml) and the "
             "general configuration's (configs/general/config.yaml); remove the section"
         )
     data = with_view_files(_with_components(data), path.parent)
-    try:
-        return _INSTRUMENT.validate_python({**data, "folder": path.parent.resolve()})
-    except ValidationError as exc:
-        raise SpecError(f"{path}: " + "; ".join(problems_of(exc))) from exc
+    found = instrument_of({**data, "folder": path.parent.resolve()}, str(path))
+    if problems := _untraceable(found):  # what its optics do is traced from it
+        raise SpecError(f"{path}: " + "; ".join(problems))
+    return found

@@ -51,7 +51,8 @@ def facts_of(element: spec.Element) -> dict[str, str]:
         case spec.Sensor():
             facts["pixels"] = f"{element.axes['x'].size} x {element.axes['y'].size}"
             facts["pitch"] = f"{element.axes['x'].pitch:g} µm"
-            facts["bit_depth"] = str(element.readout.bit_depth)
+            if element.readout is not None:
+                facts["bit_depth"] = str(element.readout.bit_depth)
         case spec.PointDetector():
             facts["bit_depth"] = str(element.readout.bit_depth)
             for name, axis in element.axes.items():

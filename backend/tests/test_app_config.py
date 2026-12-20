@@ -74,7 +74,7 @@ def test_the_environment_names_the_instrument(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.chdir("/")
     settings = load_settings()
     assert settings.instrument == SETUPS_DIR / "cam-test" / "microscope.yml"
-    assert load_devices(settings).name == "cam-test"
+    assert load_devices(settings).instrument.name == "cam-test"
 
 
 @pytest.mark.parametrize(
@@ -86,7 +86,7 @@ def test_an_instrument_is_found_by_name_or_path_from_anywhere(
     """Whatever folder newswitch is started in."""
     monkeypatch.chdir(tmp_path)
     assert description_path(named).resolve() == SETUPS_DIR / "cam-test"
-    assert load_devices(load_settings(named)).name == "cam-test"
+    assert load_devices(load_settings(named)).instrument.name == "cam-test"
 
 
 def test_without_a_name_it_does_not_start(monkeypatch: pytest.MonkeyPatch) -> None:

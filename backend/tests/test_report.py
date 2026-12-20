@@ -123,6 +123,10 @@ def _device(name: str, **values: Any) -> Callable[[dict[str, Any]], None]:  # no
             lambda d: d["sequences"][TRANSMITTED]["coordinates"]["J"]["reference"]["input"].pop(),
             "reference.input has 2 entries, not 3",
         ),
+        (
+            lambda d: d["sequences"][TRANSMITTED]["coordinates"]["J"]["column_status"].pop(),
+            "column_status has 2 entries, not 3",
+        ),
     ],
 )
 def test_a_value_that_is_none_is_refused(
@@ -173,6 +177,10 @@ def _jacobian(data: dict[str, Any]) -> dict[str, Any]:
             "'led' is no camera",
         ),
         (lambda d: _jacobian(d).update(status="partial"), "it is 'partial', not valid"),
+        (
+            lambda d: _jacobian(d).update(column_status=["valid", "below-noise", "valid"]),
+            "what frame-xyz/y does is 'below-noise', not valid",
+        ),
         (lambda d: _jacobian(d).update(row_units=["um", "um", "um"]), "its rows are"),
         (lambda d: _jacobian(d).update(column_units=["mm", "mm", "mm"]), "not um"),
         (

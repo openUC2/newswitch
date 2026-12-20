@@ -51,7 +51,8 @@ files (in each, unknown keys are errors, and every key must be there): `configs/
 and where acquired frames are cached (`cache_dir`, cleared when the microscope starts).
 `load_settings` takes the instrument from `NEWSWITCH_CONFIG` (a file or folder; the root `.env` and the
 Dockerfile default it to `configs/setups/fake-microscope/microscope.yml`); unset, or anything but a valid description, is
-a `SpecError`; a missing or wrong general or user file is a `ConfigError`. `load_devices(config)` reads the instrument, `Instrument | None`:
+a `SpecError`; a missing or wrong general or user file is a `ConfigError`. `load_devices(config)` reads the instrument
+(`instrument/devices.py`: `Devices(instrument, predictions)`), from an optikit report (next section) or from
 a read-only description, `configs/setups/<name>/microscope.yml` (`instrument/spec.py`), whose `parts` section
 states what the server has a control for, in which role and by which slot. newswitch never writes it: runtime values live only in the
 arkitekt states and restart from each variable's `initial`. `instrument/parts.py` turns it into the managers' dataclasses
@@ -62,15 +63,27 @@ says what the cubes' actuators are wired to. A simulated run ignores it, apart f
 on a `VirtualUC2Bus`; a real one reaches the board over its `transport` (`rest`, `canopen`) and refuses to start until
 everything with a control is wired (`check_wired`). Details: `configs/README.md`.
 
-### From an optikit report (`instrument/report.py`, `instrument/setup.py`)
+### From an optikit report (`instrument/report.py`, `setup.py`, `from_report.py`)
 
-The coming way to describe a microscope; so far it is read and checked, not run. `report.py` holds the
+The coming way to describe a microscope, side by side with `microscope.yml` until every microscope has a
+report. `report.py` holds the
 models of optikit's generated `<name>.report.yml` (version 0.2; `Reply`s: what newswitch has no use for
 is passed over) and `Report.problems()`, where it contradicts itself. `setup.py` reads `setup.yaml`
 beside it: `additions` (what the report lacks, typed per kind of device), `overrides` (what it has wrong,
 applied to the raw report before it is validated), `allow_motion` and `ui`. `read_setup` puts both into a
 `Setup`; `load_setup` also refuses one with `Setup.problems()` and logs its overrides and warnings.
 `tools/check_setup.py` (`just check-setup <name>`) shows all of it.
+
+`from_report.microscope_of(setup)` makes the same two objects of it that a description and its trace give:
+an `Instrument` and its `Predictions`. Everything behind them (managers, states, actions, both modes) does
+not know which way they came; `Run.predictions` carries the second to `build_microscope`. Where the report
+says less than a description has to, the `Instrument` leaves it open (`Sensor.readout`, `Line.width`,
+`SampleHolder.simulations`, `Lens.f`; `spec.load` still asks a `microscope.yml` for them, `_untraceable`),
+and a prediction without `signal` has no brightness (`Answer.light`, `DetectorOptics.expected_counts`:
+None). The pixel matrix is `-J^-1` of the report's Jacobian, the convention of
+`calibration/affine.calibrate_pixel_to_stage`; optikit counts pixels from the corner of pixel 0, newswitch
+from its middle. `Setup.design_hash()` is what a calibration belongs to: not the report's notes, the views
+or `allow_motion`.
 
 ### Logging (`newswitch/logging_setup.py`, `configs/general/config.yaml`)
 

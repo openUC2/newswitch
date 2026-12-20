@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+from newswitch.instrument.predictions import Predictions
 from newswitch.instrument.spec import Instrument
 from newswitch.microscope.parts import Microscope, Parts, build_microscope
 from newswitch.settings import Settings, load_devices
@@ -34,6 +35,9 @@ class Run:
     """Where a mikro is, in FastAPI mode (`newswitch.infra.mikro.app`)."""
     parts: Parts | None = None
     """What a digital twin hands in instead of what the description wires (``just simulate``)."""
+    predictions: Predictions | None = None
+    """What the optics do, as the files that describe the instrument say (an optikit report); None:
+    the ``predictions.yml`` beside its description."""
 
     @classmethod
     def of(
@@ -47,9 +51,11 @@ class Run:
         Raises:
             SpecError: They came from none.
         """
-        return cls(settings, load_devices(settings), mikro, parts)  # TODO: same here no of method
+        devices = load_devices(settings)
+        # TODO: same here no of method
+        return cls(settings, devices.instrument, mikro, parts, devices.predictions)
 
     @cached_property
     def microscope(self) -> Microscope:
         """The managers and states of this run, built on the first startup hook."""
-        return build_microscope(self.settings, self.instrument, self.parts)
+        return build_microscope(self.settings, self.instrument, self.parts, self.predictions)

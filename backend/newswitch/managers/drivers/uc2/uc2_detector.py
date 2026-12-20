@@ -42,7 +42,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -264,6 +264,7 @@ class UC2DetectorManager:
         vendor_options: dict[str, dict[str, Any]] | None = None,
         recording_dir: Path | None = None,
         debug_window: bool = False,
+        user_names: Mapping[str, str] | None = None,
     ) -> None:
         """Open the cameras, apply their configured settings and publish their detectors.
 
@@ -278,6 +279,8 @@ class UC2DetectorManager:
             debug_window: Show every camera's newest image in a uc2_cam_py window and keep
                 the cameras acquiring until `close`. Without an X11 display uc2_cam_py
                 only logs an error.
+            user_names: For a detector whose camera is picked by the name a user gave it (which
+                the camera keeps): that name.
 
         Raises:
             TypeError, ValueError: Invalid camera settings.
@@ -292,9 +295,16 @@ class UC2DetectorManager:
         self._cameras: dict[str, _OpenCamera] = {}
         # held for a round of the live loop, so stopping cannot interleave with it
         self._live_lock = threading.Lock()
-        options = vendor_options or {}
+        options, named = vendor_options or {}, user_names or {}
         try:
+            # Looked up before any is opened, as an open one need not be listed any more; only
+            # where one is named, as looking takes a while.
+            connected = uc2_cam_py.list_cameras() if named else []
             for detector in cameras:
+                if detector.name in named and not self._find_by_name(
+                    detector, named[detector.name], connected
+                ):
+                    continue
                 camera = self._open_if_there(
                     detector, options.get(detector.name, {}), recording_dir, debug_window
                 )
@@ -313,6 +323,32 @@ class UC2DetectorManager:
         self.state.names = [camera.name for camera in self.state.detectors]
 
     # ------------------------------------------------------------------ setup
+
+    @staticmethod
+    def _find_by_name(
+        detector: Detector, user_name: str, connected: Iterable[uc2_cam_py.CameraInfo]
+    ) -> bool:
+        """Give `detector` the serial number of the camera a user named `user_name`; whether there
+        is exactly one. If not, a warning says what there is."""
+        there = [
+            info
+            for info in connected
+            if detector.manufacturer is None or info.vendor.lower() == detector.manufacturer.lower()
+        ]
+        # A set: some backends list a camera once per way to it.
+        serials = list({info.serial for info in there if info.user_name == user_name})
+        if len(serials) == 1:
+            detector.serial_number = serials[0]
+            return True
+        logger.warning(
+            "camera %s left out: %s cameras of %s are named %r; connected: %s",
+            detector.name,
+            len(serials) or "no",
+            detector.manufacturer or "any vendor",
+            user_name,
+            ", ".join(f"{info.model} {info.serial} {info.user_name!r}" for info in there) or "none",
+        )
+        return False
 
     @classmethod
     def _open_if_there(

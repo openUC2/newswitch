@@ -11,7 +11,7 @@ alike, and never writes them. Of all this only the views (`.bsx`) reach the fron
 
 A microscope is described in one of two ways: by hand (`microscope.yml`, [Instruments](#instruments)),
 or by an optikit report with a `setup.yaml` beside it ([From an optikit report](#from-an-optikit-report)),
-which is to replace the first. A report is read and checked so far, **not run yet**.
+which is to replace the first. Both run in both modes; only the first has a twin so far.
 
 # Instruments
 
@@ -33,7 +33,8 @@ just dev-fake                                       # FastAPI and the frontend, 
 ```
 
 `NEWSWITCH_CONFIG` is a path from the repository's root, or just the folder's name (`johannes-frame`).
-It is the only thing that picks a microscope (the root `.env` and the Dockerfile
+A folder has a `microscope.yml` or a `setup.yaml`; where it has both, name the file. It is the only
+thing that picks a microscope (the root `.env` and the Dockerfile
 default it to the fake one). Everything about it is in its description; where files go is not
 ([How it runs](#how-it-runs)).
 
@@ -723,7 +724,7 @@ setups/<name>/
 
 | Key | What it says |
 | --- | --- |
-| `additions` | What the report does not say. A camera: `serial_number` or `index` (unless the design names it), `buffer_size`, `store_image_data`, `vendor_options`. An axis: `node`, `sub`, `homing`. A light source: `node`, `channel`, `pwm_max`, `max_power`. A board: `firmware`. |
+| `additions` | What the report does not say. A camera: `serial_number` or `index` (unless the design names it), `buffer_size`, `store_image_data`, `vendor_options`. An axis: `node`, `sub`, `homing`. A light source: `node`, `channel`, `pwm_max`, `max_power`. A board: `firmware`, and `nodes` (`a`, `laser`, `led`, `galvo`): what else is on its CAN bus. One left out is uc2canopen's default, which may be another device's here. |
 | `overrides` | What the report says wrong: only keys it has, value by value. Each is logged at every start. |
 | `allow_motion` | `false` refuses every motion command before it reaches the board. It has to be stated; `true` once steps, directions and limits are checked on the rig. |
 | `ui` | The views, as in a `microscope.yml` ([What it shows](#what-it-shows)). |
@@ -739,6 +740,30 @@ It fails, as a start will, on a device nothing leads to, a camera nothing select
 without a channel or a maximum, an axis without its CAN node or (if it has to be homed) its homing
 direction, and a design that stands outside an axis's travel. The last is a warning while
 `allow_motion` is `false`. Every problem is listed at once.
+
+```bash
+NEWSWITCH_CONFIG=frame-fluorescence-hik just agent --url <server>    # or: just dev
+```
+
+What runs is made of both files when newswitch starts (`newswitch/instrument/from_report.py`):
+
+- **Names.** The cube with the sample and its axes is `stage` (`stage.x`, `stage.y`, `stage.z`), as the
+  views expect. Every other device keeps its name with `_` for what is no letter or digit: `led-488` is
+  `led_488`. `check-setup` lists them.
+- **Pixels.** What a camera sees is the report's Jacobian, so there is no `predictions.yml`. A stored
+  calibration of the same design goes first, as with any microscope.
+- **Where the stage is.** An axis counts from the design's zero, which is taken to be the motor's: that
+  is not measured yet. Until the board says where it is, the stage is shown where the design has it.
+- **Channels.** A light whose own wavelength reaches the camera is `Brightfield` (through the sample) or
+  `Reflection`. One the coatings keep from it is `Fluorescence`, in the first band they let through
+  within 100 nm above it.
+- **The camera.** The one `additions` picks. Where they pick none, the one that has the design's
+  `user_defined_name` as its user-defined name; none or several with it, and the camera is left out.
+- **Not known from a report:** how bright an image gets (`expected_counts` is empty), so there is no
+  twin (`just simulate` says so), and the immersion, which is taken to be air. A hardware trigger is
+  read and not set up.
+
+It runs a report with one board on CANopen, one sample, and one stage that moves the sample.
 
 | Setup | What it is |
 | --- | --- |

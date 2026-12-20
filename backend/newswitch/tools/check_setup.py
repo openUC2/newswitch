@@ -4,18 +4,20 @@
 
 It lists the devices and the light paths, what the setup adds because the report lacks it, what it
 overrides because the report has it wrong (both belong back into the design, or optikit's library),
-and what is missing or contradicts itself. Nothing is opened and nothing moves. It fails if the
-setup could not be run.
+how each camera sees the sample, what newswitch calls each device, and what is missing or
+contradicts itself. Nothing is opened and nothing moves. It fails if the setup could not be run.
 """
 
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 from newswitch.instrument.errors import SpecError
+from newswitch.instrument.from_report import microscope_of, names_in
 from newswitch.instrument.report import DirectConnection, LightPath
 from newswitch.instrument.setup import Setup, read_setup
 from newswitch.logging_setup import console, setup_logging
@@ -96,6 +98,26 @@ def _unknown_vendors(setup: Setup) -> Iterator[str]:
             )
 
 
+def _seen(setup: Setup) -> Iterator[str]:
+    """How each camera sees the sample, in each light that makes it see something.
+
+    Raises:
+        SpecError: newswitch cannot run what the setup describes.
+    """
+    instrument, predictions = microscope_of(setup)
+    table, start = predictions.table(instrument), instrument.initial_state()
+    for one in predictions.configurations:
+        answer = table.answer(one.detector, start, light=one.light)
+        (xx, xy), (yx, yy) = answer.pixel_to_stage
+        wide, high = answer.field_of_view_um
+        yield (
+            f"{one.detector}, {one.channel}: {math.hypot(xx, yx):.4f} um per pixel, "
+            f"{wide:.1f} x {high:.1f} um in view, a step of one pixel is ({xx:+.4f}, {yx:+.4f}) and "
+            f"({xy:+.4f}, {yy:+.4f}) um of the stage; sharp over "
+            f"{one.focus.depth_of_field_um:.1f} um around z = {one.focus.at_um:.1f} um"
+        )
+
+
 def _section(title: str, lines: list[str]) -> None:
     report.info("%s", title)
     for line in lines or ["(none)"]:
@@ -134,6 +156,13 @@ def check(path: Path) -> int:
     for warning in (*setup.warnings(), *_unknown_vendors(setup)):
         report.warning("warning: %s", warning)
     problems = setup.problems()
+    if not problems:
+        try:
+            _section("Seen, as the design has it:", list(_seen(setup)))
+            named = names_in(setup).items()
+            _section("Called in newswitch:", [f"{device}: {name}" for device, name in named])
+        except SpecError as exc:
+            problems = [str(exc)]
     for problem in problems:
         report.error("error: %s", problem)
     report.info("%s", "It cannot be run." if problems else "It is complete.")

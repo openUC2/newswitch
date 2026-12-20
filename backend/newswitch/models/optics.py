@@ -21,13 +21,13 @@ class DetectorOptics:
     field_height_um: float
     spot_px: float
     """How blurred a point is, on the detector."""
-    expected_counts: float
-    """Above the offset, where a bead is, at the current power and exposure."""
-    read_noise_counts: float
+    expected_counts: float | None
+    """Above the offset, where a bead is, at the current power and exposure; None: not known."""
+    read_noise_counts: float | None
     depth_of_field_um: float
     """From its objective's NA."""
     defocus_um: float = 0.0
-    """How far what focuses it is from where it was last found in focus, or else where it starts."""
+    """How far what focuses it is from where it was last found in focus, or else predicted to be."""
     plane_um: float = 0.0
     """Where along the axis what it sees is, in the sample."""
     band_nm: float | None = None
@@ -77,8 +77,9 @@ class OpticalChannel:
 
     source: str
     detector: str
-    electrons: float
-    """At the source's full power and the detector's current exposure, its swaps set."""
+    electrons: float | None
+    """At the source's full power and the detector's current exposure, its swaps set; None: not
+    known."""
     name: str
     """What it is called: inferred from its light path by `channel_names.yml`, apart from the others."""
     description: str

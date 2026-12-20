@@ -403,6 +403,12 @@ def _simulation(data: dict[str, Any]) -> dict[str, Any]:
         ),
         (lambda d: d["cubes"]["dichroic"].pop("element"), "exactly one"),
         (lambda d: d["cubes"]["tube"]["element"].pop("f"), "focal length"),
+        (lambda d: d["cubes"]["camera"]["element"].pop("readout"), "a sensor needs its readout"),
+        (
+            lambda d: d["cubes"]["laser_488"]["element"]["spectrum"].pop("width"),
+            "cubes.laser_488.element: each line of a spectrum needs its width",
+        ),
+        (lambda d: d.update(design="0" * 64), "a description is its own design"),
         (lambda d: d["cubes"]["camera"]["element"]["axes"].pop("y"), "axes x and y"),
         (lambda d: d["cubes"]["camera"]["element"]["axes"]["x"].update(size="512"), "size"),
         (lambda d: d["cubes"]["stage"]["moves"]["x"].update(initial="99999 um"), "above max"),

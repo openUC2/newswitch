@@ -103,6 +103,8 @@ class Jacobian(Reply):
     values: tuple[tuple[Real, ...], ...]
     stderr: tuple[tuple[Real, ...], ...] | None = None
     status: StrictStr
+    column_status: tuple[StrictStr, ...] | None = None
+    """Whether what each axis does was found; None: as `status` says."""
 
     @model_validator(mode="after")
     def _one_shape(self) -> Self:
@@ -116,6 +118,8 @@ class Jacobian(Reply):
             "reference.output": (len(self.reference.output), down),
             "reference.input": (len(self.reference.input), across),
         }
+        if self.column_status is not None:
+            lengths["column_status"] = (len(self.column_status), across)
         for name, (found, wanted) in lengths.items():
             if found != wanted:
                 raise ValueError(f"{name} has {found} entries, not {wanted}")
@@ -183,9 +187,17 @@ class Response(Reply):
     )
 
 
+class Geometry(Reply):
+    """The shape of a surface."""
+
+    radius: float | None = None
+    """Infinite: flat."""
+
+
 class Surface(Reply):
     """One surface of a part."""
 
+    geometry: Geometry = Geometry()
     semi_aperture: Positive | None = None
     interaction_model: Interaction | None = None
     response: Response | None = None
@@ -516,6 +528,9 @@ class Report(Reply):
             jacobian = path.coordinates.jacobian
             if jacobian.status != "valid":
                 yield f"{where}.J: optikit says it is {jacobian.status!r}, not valid"
+            for axis, status in zip(jacobian.columns, jacobian.column_status or (), strict=False):
+                if status != "valid":
+                    yield f"{where}.J: optikit says what {axis} does is {status!r}, not valid"
             units = dict(zip(jacobian.rows, jacobian.row_units, strict=True))
             if units != {"col": "px", "row": "px", "defocus": "um"}:
                 yield f"{where}.J: its rows are {units}, not col and row in px, defocus in um"

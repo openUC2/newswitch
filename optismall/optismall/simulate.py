@@ -16,7 +16,9 @@ import os
 import sys
 from dataclasses import dataclass
 
-from newswitch.instrument import spec
+from newswitch.instrument import devices
+from newswitch.instrument.errors import SpecError
+from newswitch.instrument.spec import Instrument
 from newswitch.settings import CONFIG_ENV_VAR, Settings, apart, load_settings
 
 from optismall.twin.parts import Mode, twin_parts
@@ -41,6 +43,23 @@ class Twin:
         return found.model_copy(update={"test_pattern": self.test_pattern})
 
 
+def described(settings: Settings) -> Instrument:
+    """The instrument `settings` name, whose optics are traced for its twin.
+
+    Raises:
+        SpecError: It is no valid description; or it is an optikit report, which says where a
+            camera's pixels look, and not how much light gets there: no image can be rendered yet.
+    """
+    assert settings.instrument is not None  # load_settings names one
+    found = devices.load(settings.instrument)
+    if found.predictions is not None:
+        raise SpecError(
+            f"{found.instrument.name}: there is no twin of a setup from an optikit report yet; "
+            "run the microscope itself (just agent, just dev)"
+        )
+    return found.instrument
+
+
 def run_agent(twin: Twin, argv: list[str]) -> None:
     """newswitch's agent (``app.py``) on `twin`, with the rest of the command line `argv` (its
     ``--url``, ``--force``), until stopped."""
@@ -48,7 +67,7 @@ def run_agent(twin: Twin, argv: list[str]) -> None:
     from newswitch.microscope.run import Run
 
     settings = twin.settings()
-    instrument = spec.load(settings.instrument)
+    instrument = described(settings)
     sys.argv = [sys.argv[0], *argv]
     app.main(Run(settings, instrument, parts=twin_parts(instrument, twin.mode)))
 
@@ -66,4 +85,4 @@ def create() -> object:
         os.environ.get(PATTERN_ENV_VAR, "") not in ("", "0", "false"),
     )
     settings = twin.settings()
-    return create_app(settings, parts=twin_parts(spec.load(settings.instrument), twin.mode))
+    return create_app(settings, parts=twin_parts(described(settings), twin.mode))

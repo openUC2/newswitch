@@ -14,6 +14,7 @@ under the test's ``tmp_path``:
 
 import asyncio
 import logging
+import shutil
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -32,6 +33,7 @@ from newswitch import general_config, logging_setup
 from newswitch.infra.accounts.auth import AllowAllAuthenticator
 from newswitch.infra.streaming import FrameBroadcaster
 from newswitch.instrument import spec
+from newswitch.instrument.setup import SETUP_FILE
 from newswitch.microscope.parts import Microscope, Parts
 from newswitch.models.acquisition import (
     AcquisitionChannel,
@@ -46,6 +48,11 @@ from newswitch.user_config import USER_ENV_VAR
 #: The smallest microscope: one simulated camera, nothing else. For tests that need a run of some
 #: instrument, and nothing of it in particular (auth, accounts, routes).
 CAM_TEST = Path(__file__).parents[2] / "configs" / "setups" / "cam-test"
+#: A microscope that is an optikit report and a ``setup.yaml``: board, stage, two lights, a camera.
+REPORT_SETUP = Path(__file__).parents[2] / "configs" / "setups" / "frame-fluorescence-hik"
+
+#: What is done to the content of a YAML file, for a test.
+Change = Callable[[dict[str, Any]], Any]
 
 
 async def _listen_losing_nothing(self: AsyncAgentTestClient) -> None:
@@ -146,6 +153,27 @@ def log_dir(
         library_logger.handlers[:] = handlers
         library_logger.setLevel(level)
         library_logger.propagate = propagate
+
+
+@pytest.fixture
+def setup_folder(tmp_path: Path) -> Path:
+    """A copy of `REPORT_SETUP`, to change (`edited`)."""
+    return Path(shutil.copytree(REPORT_SETUP, tmp_path / REPORT_SETUP.name))
+
+
+def _edit(path: Path, change: Change) -> None:
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data.pop("assemblies", None)  # large, and not read
+    change(data)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def edited(folder: Path, setup: Change = lambda _: None, report: Change | None = None) -> Path:
+    """`folder`, a copy of `REPORT_SETUP`, with its ``setup.yaml`` and its report changed."""
+    _edit(folder / SETUP_FILE, setup)
+    if report is not None:
+        _edit(folder / f"{REPORT_SETUP.name}.report.yml", report)
+    return folder
 
 
 def wired_only(data: dict[str, Any], actuators: dict[str, Any], **hardware: Any) -> None:  # noqa: ANN401

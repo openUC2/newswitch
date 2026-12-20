@@ -426,9 +426,9 @@ def _description(path: str | None) -> tuple[UC2CanBusConfig, str | None]:
     path = path or os.environ.get(CONFIG_ENV_VAR)
     if not path:
         return UC2CanBusConfig(), None
-    from newswitch.instrument import spec
+    from newswitch.instrument import devices
 
-    instrument = spec.load(description_path(path))
+    instrument = devices.load(description_path(path)).instrument
     board = instrument.hardware.board
     if board is None or not isinstance(board.options, UC2CanBusConfig):  # no node map of its own
         return UC2CanBusConfig(), instrument.name

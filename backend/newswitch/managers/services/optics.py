@@ -198,12 +198,15 @@ class OpticsManager:
         self.refresh()
 
     def _defocus(self, name: str, values: Mapping[str, Any]) -> float:
-        """How far what focuses `name` is from where it is in focus."""
-        if self.roles is None:
+        """How far what focuses `name` is from where it is in focus: where that was found, else
+        where the optics predict it, else where it starts."""
+        if self.roles is None or self.table is None:
             return 0.0
         sample = self.instrument.seen_sample(name, values)
+        predicted = self.table.configuration(name, values).focus.at_um
         return sum(
-            float(values[move.name]) - self._in_focus.get(move.name, float(move.initial))
+            float(values[move.name])
+            - self._in_focus.get(move.name, predicted or float(move.initial))
             for move in self.roles.focuses(name, sample)
         )
 

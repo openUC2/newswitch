@@ -19,6 +19,12 @@ additions:
     index: 0
     store_image_data: false   # true records every image to the user's camera_recording_dir
 
+  # What else is on can0, which no device of the report says: the turret's motor, the satellites
+  # with the laser channels and the LEDs, and the galvo. Without these, an action for the LED array
+  # or the galvo would go to uc2canopen's default nodes, 20 and 30, which are the two LEDs' here.
+  frame-hat:
+    nodes: {a: 10, laser: 20, led: 30, galvo: 40}
+
   # The motor satellites on can0. Each homes towards +, to a normally-high switch; Z backs off
   # 3.125 mm afterwards.
   frame-xyz/x:
