@@ -106,7 +106,9 @@ frontend/.auth/
 /blok.zip
 
 # ---------- Container image ----------
-# A uc2_cam_py that is not released, to try it in the image (docker/wheels/README.md)
+# A uc2_cam_py that is not released, to try it in the image (docker/wheels/README.md). The folder
+# itself is kept (the Dockerfile mounts it), against the Python rule wheels/ above; its wheels not.
+!docker/wheels/
 docker/wheels/*.whl
 # Personal settings of docker/docker-compose.yml (template: docker/.env.example)
 docker/.env
