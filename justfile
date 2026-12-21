@@ -289,6 +289,39 @@ down-hard:
 logs:
     docker compose logs -f
 
+# ---------- production image (Dockerfile, docker/docker-compose.yml) ----------
+
+PROD_COMPOSE := "docker compose -f docker/docker-compose.yml"
+
+# Build the production image for this machine's platform as newswitch:local
+# (with a wheel in docker/wheels: that uc2_cam_py instead of the released one)
+prod-build tag="newswitch:local":
+    docker buildx build --load -t {{tag}} .
+
+# Run the production image (settings: docker/.env, see docker/.env.example)
+prod-up:
+    {{PROD_COMPOSE}} up -d
+
+prod-down:
+    {{PROD_COMPOSE}} down
+
+prod-logs:
+    {{PROD_COMPOSE}} logs -f
+
+# Take uc2_cam_py's newest release, or the one named (just update-camera 4.1.0): pyproject.toml and uv.lock
+update-camera version="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version="{{version}}"
+    if [[ -z "$version" ]]; then
+        version="$(curl -fsSL https://api.github.com/repos/openUC2/UC2_cam_py/releases/latest \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"].removeprefix("v"))')"
+    fi
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $version" >&2; exit 1; }
+    sed -i -E "s#(UC2_cam_py/releases/download/)v[0-9.]+/uc2_cam_py-[0-9.]+-#\1v$version/uc2_cam_py-$version-#" backend/pyproject.toml
+    cd backend && uv lock
+    echo "uc2_cam_py $version"
+
 # ---------- release ----------
 
 # Dry-run the unified release locally (no push, no tag)

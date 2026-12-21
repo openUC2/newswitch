@@ -5,14 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch: # update-camera.yml starts it for its pull request
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The backend syncs leave out the extra "camera" (uc2_cam_py, a C++ extension built from
-# source); its tests skip without it. Since uc2_cam_py 1.0.1 it also builds without the MVS
-# SDK (simulated camera only), so it could be enabled - not tried on the runners yet.
+# The extra "camera" (uc2_cam_py) is a wheel for Linux and Python 3.12: elsewhere its tests skip.
+# On Linux it needs libX11, which the runners have.
 
 jobs:
   changes:
@@ -55,7 +55,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       # UC2-REST's setup.py reads its README in the system's encoding: cp1252 on Windows, which
       # cannot read it. Only the install is run in UTF-8 mode; the tests run as a user's would.
-      - run: uv sync --all-extras --no-extra camera --dev
+      - run: uv sync --all-extras --dev
         env:
           PYTHONUTF8: "1"
       - run: uv run pytest -k "not integration"
@@ -74,7 +74,7 @@ jobs:
         with:
           version: "latest"
           python-version: "3.12"
-      - run: uv sync --all-extras --no-extra camera --dev
+      - run: uv sync --all-extras --dev
 
       # Lint/format only need one platform, so they live here rather than in the OS matrix.
       - run: uv run ruff check .
@@ -139,7 +139,7 @@ jobs:
           cache-dependency-path: frontend/yarn.lock
       - uses: extractions/setup-just@v3
 
-      - run: uv sync --all-extras --no-extra camera --dev
+      - run: uv sync --all-extras --dev
         working-directory: backend
       - run: yarn install --frozen-lockfile
       - run: yarn playwright install --with-deps chromium
@@ -177,7 +177,7 @@ jobs:
           cache: yarn
           cache-dependency-path: frontend/yarn.lock
 
-      - run: uv sync --all-extras --no-extra camera --dev
+      - run: uv sync --all-extras --dev
         working-directory: backend
       - run: yarn install --frozen-lockfile
         working-directory: frontend

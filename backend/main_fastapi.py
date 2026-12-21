@@ -16,6 +16,7 @@ module-level app: uvicorn calls `create` (``--factory``), on every reload again.
 
 import logging
 import os
+from pathlib import Path
 
 import uvicorn
 from arkitekt import App
@@ -33,6 +34,7 @@ from newswitch.infra.accounts.auth import router as auth_router
 from newswitch.infra.accounts.routes import router as users_router
 from newswitch.infra.http.cache import router as cache_router
 from newswitch.infra.http.files import router as files_router
+from newswitch.infra.http.frontend import frontend_dir_from_env, mount_frontend
 from newswitch.infra.http.liveview import router as liveview_router
 from newswitch.infra.mikro.connection import MikroConnection
 from newswitch.infra.mikro.none import NoDatasetStore
@@ -86,6 +88,7 @@ def create_app(
     config: Settings,
     authenticator: Authenticator | None = None,
     parts: Parts | None = None,
+    frontend_dir: Path | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -97,6 +100,12 @@ def create_app(
             `AllowAllAuthenticator()`; production leaves this unset. Injected as an
             argument rather than read from the environment so that authentication
             cannot be switched off by a stray variable on a deployed machine.
+        frontend_dir: The built frontend to serve under ``/newswitch/`` (`infra.http.frontend`).
+            None: the folder ``NEWSWITCH_FRONTEND_DIR`` names, as in the container image; unset,
+            no frontend is served.
+
+    Raises:
+        FileNotFoundError: The frontend's folder holds no ``index.html``.
     """
 
     fastapi = FastAPI(
@@ -151,6 +160,12 @@ def create_app(
     fastapi.include_router(liveview_router, prefix="/stream")
     fastapi.include_router(files_router)
     fastapi.include_router(cache_router)
+
+    # The built frontend, from the same origin as the API (container image only). Last: its
+    # middleware must be the outermost.
+    frontend_dir = frontend_dir or frontend_dir_from_env()
+    if frontend_dir is not None:
+        mount_frontend(fastapi, frontend_dir)
 
     return fastapi
 
