@@ -238,11 +238,11 @@ def test_a_power_with_no_max_has_no_full_scale(tmp_path: Path, wired: Settings) 
         build_microscope(wired, spec.load(edited(tmp_path, change)), "unwired")
 
 
-def test_a_rest_board_keeps_its_own_objective_positions(tmp_path: Path, wired: Settings) -> None:
-    """Saying them would be ignored, so it is refused."""
+def test_a_rest_board_is_told_the_objective_positions_too(tmp_path: Path) -> None:
+    """It has no positions of its own: newswitch drives axis A to them."""
     instrument = rewired(tmp_path, boards={"uc2": {"transport": "rest"}})
-    with pytest.raises(spec.SpecError, match="only a canopen board takes positions"):
-        build_microscope(wired, instrument, "unwired")
+    assert instrument.hardware is not None
+    assert bus_config(instrument.hardware).objective_slot_positions_steps == (0, 20000)
 
 
 def test_an_option_the_driver_does_not_have_is_refused(tmp_path: Path) -> None:

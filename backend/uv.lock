@@ -1541,7 +1541,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.17.0" },
     { name = "tifffile", specifier = ">=2026.1.28" },
     { name = "uc2-cam-py", marker = "python_full_version >= '3.12' and sys_platform == 'linux' and extra == 'camera'", git = "https://github.com/openUC2/UC2_cam_py.git?rev=ff8d1e1e868f9333bfd85a6f42c0cedec622ed90" },
-    { name = "uc2-rest", marker = "extra == 'uc2'", git = "https://github.com/openUC2/UC2-REST.git?rev=60f15bfc543baf41e46996cd149b298419de5eac" },
+    { name = "uc2-rest", marker = "extra == 'uc2'", git = "https://github.com/openUC2/UC2-REST.git?rev=e60049137c3867cf35c0b294c1093d79815d3559" },
     { name = "uc2canopen", marker = "extra == 'uc2'", specifier = ">=0.2.0" },
     { name = "uvicorn", specifier = ">=0.40.0" },
     { name = "websockets", specifier = ">=15" },
@@ -2822,7 +2822,7 @@ dependencies = [
 [[package]]
 name = "uc2-rest"
 version = "0.0.0"
-source = { git = "https://github.com/openUC2/UC2-REST.git?rev=60f15bfc543baf41e46996cd149b298419de5eac#60f15bfc543baf41e46996cd149b298419de5eac" }
+source = { git = "https://github.com/openUC2/UC2-REST.git?rev=e60049137c3867cf35c0b294c1093d79815d3559#e60049137c3867cf35c0b294c1093d79815d3559" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },

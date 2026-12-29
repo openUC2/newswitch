@@ -92,14 +92,13 @@ class VirtualUC2BusConfig:
             )
             if name in stated
         }
-        canopen = isinstance(config, UC2CanBusConfig)
         return cls(
             fake_nodes=sorted(kinds) if kinds else None,
             node_kinds=kinds or None,
-            homing={axis.upper(): how for axis, how in config.homing.items()} if canopen else {},
+            homing={axis.upper(): how for axis, how in config.homing.items()},
             steps_per_um=steps,
             allow_motion=config.allow_motion,
-            port_board=not canopen,
+            port_board=not isinstance(config, UC2CanBusConfig),
         )
 
 

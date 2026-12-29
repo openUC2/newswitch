@@ -98,11 +98,10 @@ def board_from_state(
         return None
     return UC2Node(
         can_id=can_id,
-        kind=_kind_of_image(board.image) or _kind_of_image(board.pindef) or board.name,
+        kind=_kind_of_image(board.image) or _kind_of_image(board.board),
         status="connected",
-        firmware=board.version or board.id,
+        firmware=board.firmware,
         image=board.image,
-        build=board.date,
         mac=board.mac,
         wanted=wanted,
     )

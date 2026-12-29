@@ -24,8 +24,6 @@ from newswitch.managers.drivers.uc2.replies import (
     ScannedNode,
     StepperPosition,
     accept,
-    homings_of,
-    positions_of,
     scan_of,
 )
 from newswitch.models.light_path import CalibratedLightPath
@@ -145,43 +143,9 @@ def test_an_answer_that_makes_no_sense_ends_no_link() -> None:
     """It is dropped, with a warning."""
     assert accept(StepperPosition, {"stepperid": 1, "position": "far"}) is None
     assert accept(StepperPosition, None) is None
-    assert accept(GalvoFlags, {"raw": 2, "scan_active": 1, "temperature": 40}) == GalvoFlags(
+    assert accept(GalvoFlags, {"raw": 2, "scanActive": 1, "temperature": 40}) == GalvoFlags(
         raw=2, scan_active=True
     )
-
-
-@pytest.mark.parametrize(
-    ("data", "said"),
-    [
-        ({"steppers": [{"axis": 1, "pos": 0, "isDone": 1}]}, [("X", 2)]),
-        ({"steppers": {"axis": 0, "isDone": 0}}, [("A", 1)]),
-        ({"steppers": [{"stepperid": 2, "isDone": 1}, {"stepperid": 3}]}, [("Y", 2), ("Z", 1)]),
-        ({"axis": "z", "isHomed": 1}, [("Z", 2)]),
-        ({"stepperid": 1, "state": 3}, [("X", 3)]),
-        ({"stepperid": 9, "isDone": 1}, [(None, 2)]),
-        ({"isDone": 1}, [(None, 2)]),
-        ("nonsense", []),
-    ],
-)
-def test_a_homing_is_read_however_the_firmware_says_it(data: Any, said: list[Any]) -> None:  # noqa: ANN401
-    """The motor by number or letter, one or several; done, going on or failed."""
-    assert [(one.letter, one.phase) for one in homings_of(data)] == said
-
-
-@pytest.mark.parametrize(
-    ("answer", "positions"),
-    [
-        ([{"motor": {"steppers": [{"stepperid": 1, "position": 320}]}, "qid": 4}], {"X": 320.0}),
-        ([{"qid": 4}, {"motor": {"steppers": [{"stepperid": 0, "position": -5}]}}], {"A": -5.0}),
-        ([{"motor": {"steppers": [{"stepperid": 1}]}}], {}),
-        ([{"motor": {}}], {}),
-        ("No response received", {}),
-        (None, {}),
-    ],
-)
-def test_no_position_is_not_position_zero(answer: Any, positions: dict[str, float]) -> None:  # noqa: ANN401
-    """UC2-REST answers with a text when the board is silent."""
-    assert positions_of(answer) == positions
 
 
 @pytest.mark.parametrize(("data", "active"), [({}, True), ({"active": 0}, False), (None, True)])

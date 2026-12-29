@@ -138,20 +138,6 @@ class UC2CanBus:
         """Convert hardware steps into micrometers (degrees for A)."""
         return steps / self.scale_for_axis(axis)
 
-    def homing_for_axis(self, axis: str) -> AxisHoming:
-        """How an axis homes: its own settings over the home_* defaults."""
-        own = next(
-            (how for name, how in self.config.homing.items() if name.upper() == axis.upper()),
-            AxisHoming(),
-        )
-        return AxisHoming(
-            direction=self.config.home_direction if own.direction is None else own.direction,
-            speed=own.speed or self.config.home_speed_steps,
-            timeout_ms=own.timeout_ms or self.config.home_timeout_ms,
-            release=own.release,
-            polarity=own.polarity,
-        )
-
     # -- lifecycle ------------------------------------------------------------------
 
     async def abackground(self) -> None:
@@ -506,7 +492,7 @@ class UC2CanBus:
                 self.node_for_axis(axis),
                 self.sub_for_axis(axis),
                 f"homing axis {axis}",
-                self.homing_for_axis(axis),
+                self.config.homing_for_axis(axis),
             )
         except BaseException:
             self._broker.publish(HomingChanged(axis=axis.upper(), status=3))
@@ -517,7 +503,7 @@ class UC2CanBus:
         """Home a motor, and wait until it is (`_run`)."""
         from uc2canopen.od import OD
 
-        assert homing.timeout_ms is not None  # `homing_for_axis` fills it in
+        assert homing.timeout_ms is not None  # `BusOptions.homing_for_axis` fills it in
         timeout_ms = homing.timeout_ms
         polarity = STORED_POLARITY if homing.polarity is None else homing.polarity
 

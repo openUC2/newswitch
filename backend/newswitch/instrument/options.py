@@ -37,8 +37,9 @@ class Options(Record):
 
 
 class AxisHoming(Options):
-    """How one axis homes. What it leaves out is the bus's ``home_*``; release and polarity, then,
-    what the node holds."""
+    """How one axis homes. What it leaves out is the bus's ``home_*``; a polarity, then, what the
+    motor's board holds (one that is stated, it keeps from then on), and a release 0 (rest), or what
+    the node was last told since it started (canopen)."""
 
     direction: Literal[-1, 1] | None = None
     speed: PositiveInt | None = None
@@ -67,6 +68,33 @@ class BusOptions(Options):
     allow_motion: StrictBool = True
     """False: every motion command (moves, homing, the objective changer) is refused before it
     reaches the board; stopping still works. For a frame whose stage must not move."""
+    home_speed_steps: PositiveInt = 15000
+    home_direction: Literal[-1, 1] = -1
+    homing: dict[AxisName, AxisHoming] = Field(default_factory=dict)
+    """How each axis homes. Sent with every homing."""
+    # Objective changer: a motor driving between calibrated slot positions (steps).
+    # Index 0 = slot 1, index 1 = slot 2, ...
+    objective_slot_positions_steps: tuple[StrictInt, ...] = (0, 20000)
+    objective_speed_steps: PositiveInt = 20000
+
+    @property
+    def home_limit_ms(self) -> int:
+        """How long an axis that does not say has to find its end switch."""
+        raise NotImplementedError
+
+    def homing_for_axis(self, axis: str) -> AxisHoming:
+        """How an axis homes: its own settings over the home_* defaults."""
+        own = next(
+            (how for name, how in self.homing.items() if name.upper() == axis.upper()),
+            AxisHoming(),
+        )
+        return AxisHoming(
+            direction=self.home_direction if own.direction is None else own.direction,
+            speed=own.speed or self.home_speed_steps,
+            timeout_ms=own.timeout_ms or self.home_limit_ms,
+            release=own.release,
+            polarity=own.polarity,
+        )
 
 
 class UC2RestBusConfig(BusOptions):
@@ -75,13 +103,18 @@ class UC2RestBusConfig(BusOptions):
     serialport: StrictStr | None = None
     """None: autodetected. A description states its board's ``port``."""
     baudrate: PositiveInt = 115200
-    identity: StrictStr = "UC2_Feather"
     device_id: StrictStr | None = None
     require_master: StrictBool = False
+    home_direction: Literal[-1, 1] = 1
     home_timeout_s: PositiveNumber = 30.0
-    position_update_min_interval_s: Annotated[Number, Field(ge=0)] = 0.05
-    """Minimum spacing of PositionUpdate events per axis; the firmware's `steppers` stream can flood
-    during fast moves."""
+    position_update_min_interval_s: Annotated[Number, Field(ge=0)] = 0.1
+    """How long to wait before the board is asked again where its axes are, while one moves: it
+    does not say so by itself."""
+
+    @property
+    def home_limit_ms(self) -> int:
+        """Its `home_timeout_s`."""
+        return round(self.home_timeout_s * 1000)
 
 
 class UC2CanBusConfig(BusOptions):
@@ -109,21 +142,18 @@ class UC2CanBusConfig(BusOptions):
     sub_y: Count = 0
     sub_z: Count = 0
     sub_a: Count = 0
-    home_speed_steps: PositiveInt = 15000
-    home_direction: Literal[-1, 1] = -1
     home_timeout_ms: PositiveInt = 20000
-    homing: dict[AxisName, AxisHoming] = Field(default_factory=dict)
-    """How each axis homes. Written to the node before every homing."""
     position_update_min_interval_s: Annotated[Number, Field(ge=0)] = 0.1
     """How often a moving axis's position is passed on at most: a motor node broadcasts it every
     10 ms while running, and each one passed on is a state update and a new coordinate graph. Where
     it stops is always passed on."""
-    # Objective changer, realized as a motor node driving between calibrated slot positions (steps).
-    # Index 0 = slot 1, index 1 = slot 2, ...
     objective_node: NodeId = 15
     objective_sub: Count = 0
-    objective_slot_positions_steps: tuple[StrictInt, ...] = (0, 20000)
-    objective_speed_steps: PositiveInt = 20000
+
+    @property
+    def home_limit_ms(self) -> int:
+        """Its `home_timeout_ms`."""
+        return self.home_timeout_ms
 
 
 #: What each transport's board takes.
@@ -180,8 +210,7 @@ class WheelConfig(DriverOptions):
 
 
 class TurretConfig(DriverOptions):
-    """The board's objective changer. Only a canopen bus is told where its slots are: the firmware
-    of a serial board keeps its own."""
+    """The board's objective changer: a motor of its own node (canopen), or axis A (rest)."""
 
     positions: dict[StrictInt, StrictInt] | None = None
     """Where each slot is, in steps."""

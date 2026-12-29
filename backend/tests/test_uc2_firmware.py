@@ -109,18 +109,16 @@ def test_an_empty_scan_reply_is_no_nodes(reply: Any) -> None:  # noqa: ANN401
 
 
 def test_the_board_identifies_itself_by_its_state() -> None:
-    """``/state_get``: its image, version and build, and what it is, from the image."""
+    """``/state_get``: its image and version, and what it is, from the image."""
     reply = {
-        "state": {
-            "identifier_name": "UC2_Feather",
-            "identifier_version": RELEASE,
-            "identifier_image": "esp32_UC2_canopen_master_release.bin",
-            "identifier_date": "Nov 20 2026",
-            "pindef": "UC2_canopen_master",
-        },
-        "qid": 1,
+        "uc2": 3,
+        "firmware": RELEASE,
+        "image": "esp32_UC2_canopen_master_release.bin",
+        "board": "UC2_canopen_master",
+        "role": "master",
+        "mac": "AA:BB:CC:DD:EE:01",
     }
-    board = fw.board_from_state([reply], wanted="UC2_canopen_master_release")
+    board = fw.board_from_state(reply, wanted="UC2_canopen_master_release")
     assert board is not None
     assert (board.kind, board.firmware, board.wanted) == (
         "master",
@@ -391,24 +389,21 @@ class FakeRestClient:
             def scan(self, timeout: float = 5) -> Any:  # noqa: ANN401
                 return outer._scan
 
-        class State:
-            def get_state(self, timeout: float = 3) -> Any:  # noqa: ANN401
-                return outer._state
-
         self._scan, self._state = scan, state
-        self.sync = type("Sync", (), {"can": Can(), "state": State()})()
+        self.sync = type("Sync", (), {"can": Can()})()
 
     async def call(self, fn: Any) -> Any:  # noqa: ANN401
         return fn()
+
+    async def get_firmware_info(self) -> Any:  # noqa: ANN401
+        return self._state
 
 
 def test_the_serial_bus_scans_through_the_master() -> None:
     """The master's scan and state, as nodes; the wanted env from the description."""
     bus = UC2RestBus(UC2State(), firmware=FIRMWARE)
-    bus._client = FakeRestClient(
-        [SCAN_REPLY], {"state": {"identifier_image": "esp32_UC2_canopen_master_release.bin"}}
-    )  # type: ignore[assignment]
-    bus._connected.set()
+    bus._client = FakeRestClient(SCAN_REPLY, {"image": "esp32_UC2_canopen_master_release.bin"})  # type: ignore[assignment]
+    bus._answered.set()
     nodes = asyncio.run(bus.ascan_nodes())
     assert [(n.can_id, n.wanted) for n in nodes] == [
         (11, FIRMWARE.nodes[11].env),
@@ -717,12 +712,15 @@ def test_a_laser_on_its_own_node_is_set_there() -> None:
 
 def test_an_axis_homes_as_it_says_over_the_defaults() -> None:
     """Its own direction, speed, timeout, back-off and polarity; the rest the bus's home_*."""
-    from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+    from newswitch.instrument.options import UC2CanBusConfig, UC2RestBusConfig
 
     own = {"direction": 1, "speed": 10000, "release": -10000, "polarity": 1}
-    bus = UC2CanBus(UC2State(), UC2CanBusConfig(homing={"Z": own}))
-    assert bus.homing_for_axis("X") == AxisHoming(direction=-1, speed=15000, timeout_ms=20000)
-    assert bus.homing_for_axis("Z") == AxisHoming(timeout_ms=20000, **own)
+    can = UC2CanBusConfig(homing={"Z": own})
+    assert can.homing_for_axis("X") == AxisHoming(direction=-1, speed=15000, timeout_ms=20000)
+    assert can.homing_for_axis("Z") == AxisHoming(timeout_ms=20000, **own)
+    rest = UC2RestBusConfig(homing={"Z": own}, home_timeout_s=30)
+    assert rest.homing_for_axis("X") == AxisHoming(direction=1, speed=15000, timeout_ms=30000)
+    assert rest.homing_for_axis("z") == AxisHoming(timeout_ms=30000, **own)
     with pytest.raises(ValidationError, match="dir"):
         UC2CanBusConfig(homing={"X": {"dir": 1}})
 

@@ -531,7 +531,7 @@ and is then held on a rig.
 | `uc2.laser` | A source's power; its tune must state a `max`, the board's full scale | `board`, `channel`, `pwm_max` |
 | `uc2.ledarray` | A source's power as the fill of the board's LED array (on a CAN master: the illumination board's RGB ring): its color scaled by the power's share of the `max`; none turns it off | `board`, `r`, `g`, `b` (0-255, default white) |
 | `uc2.wheel` | A swap, by moving an axis | `board`, `axis`, `positions` per slot |
-| `uc2.turret` | A swap, by the objective changer | `board`, `positions` per slot in steps on a `canopen` board; a `rest` board's firmware keeps its own |
+| `uc2.turret` | A swap, by the objective changer: a motor of its own node (`canopen`), axis A (`rest`) | `board`, `positions` per slot in steps |
 
 A board with `allow_motion: false` refuses every motion command (moves, homing, the objective
 changer) before anything is sent; stopping still works. `configs/johannes-frame` uses it, with its
@@ -548,12 +548,18 @@ Others can be added: `register_driver(name, factory, options)` in `newswitch/man
 `options` a model of what it takes (a `DriverOptions`), which its factory is handed. A wire in `drives` has no driver
 that can arm it yet, so one whose ends are real is refused.
 
+Every board and node has to run a firmware with **serial protocol 3** (uc2-esp32
+`DOCS/SERIAL_PROTOCOL.md`): older ones are refused before anything moves, and the error names the
+board. No release has it yet (the newest, `v2026.01.19-4`, is older): until one does, flash a build of
+[uc2-esp32#142](https://github.com/youseetoo/uc2-esp32/pull/142) with its `tools/flash_frame.py`.
+
 ### UC2 master over USB serial
 
-Bench-validated 2026-07 against firmware `UC2_canopen_master` V2.0, at 921600 baud. This also covers
-the CAN-HAT master: the host talks serial JSON to the master, which bridges to its CAN slaves. Without
-a `port` it is autodetected; `require_master` keeps that from picking a slave board. `steps_per_um`
-3.2 is 0.3125 um/step, the openUC2 default lead screw: adjust it per machine.
+This also covers the CAN-HAT master: the host talks serial JSON to the master, which bridges to its
+CAN slaves. Without a `port` it is autodetected; `require_master` keeps that from picking a slave
+board. `steps_per_um` 3.2 is 0.3125 um/step, the openUC2 default lead screw: adjust it per machine.
+An axis homes as `homing` says (direction, speed, timeout, polarity, release), else towards
+`home_direction` (default 1 here, -1 on `canopen`) at `home_speed_steps`.
 
 ```yaml
 hardware:
@@ -562,7 +568,6 @@ hardware:
       transport: rest
       port: /dev/cu.SLAB_USBtoUART
       baudrate: 921600
-      identity: UC2_Feather
       require_master: true
       steps_per_deg_a: 1.0
       default_speed: 5000.0
@@ -628,7 +633,9 @@ node run and compares it with this (the background task `keep_firmware`). As `on
 flashes what differs (`flash`, the default), only says so in `UC2State.last_error` (`check`), or
 does nothing (`off`). Every image is fetched first and its own version, read off its app descriptor,
 checked against the pin: an image that is not the pinned build is refused before anything is
-written. `just uc2` and the action `update_firmware` do the same on demand.
+written. `just uc2` and the action `update_firmware` do the same on demand. Until a release has serial
+protocol 3, a description that pins one says `on_start: check`: `flash` would put an older firmware
+on the boards.
 
 ```yaml
 hardware:
@@ -670,6 +677,8 @@ just uc2 scan --no-description --port /dev/ttyUSB0 --baudrate 921600   # any boa
   bootloader already: flash a blank satellite over its own USB once.
 - The order is the documented one: the board first, then each node. A board counts as updated once it
   reports the image of the env and the pinned version.
+- On `rest`, a board older than serial protocol 3 cannot be asked for its nodes: `just uc2 flash`
+  then flashes the board alone. Run it again for the nodes.
 - `just uc2` opens the port itself: stop whatever holds it first. A running agent does the same with
   the actions `uc2_scan_nodes` and `update_firmware`, which hold the motion, swap, tune and galvo
   locks while the bus is down.

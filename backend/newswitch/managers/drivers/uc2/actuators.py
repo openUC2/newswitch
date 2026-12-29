@@ -202,10 +202,6 @@ def _turret(variable: Variable, options: TurretConfig, context: Context) -> Driv
     # Where each slot is, in steps, is the board's to know: the bus is built with them.
     if not isinstance(variable, Swap):
         raise TypeError("a turret swaps: its variable is a slot")
-    if options.positions is not None and not hasattr(
-        _bus(context).config, "objective_slot_positions_steps"
-    ):
-        raise TypeError("only a canopen board takes positions, this board's firmware keeps its own")
     return Turret(_bus(context), min(variable.slots))
 
 
