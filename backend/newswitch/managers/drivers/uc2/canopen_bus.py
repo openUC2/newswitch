@@ -5,7 +5,8 @@ physical board is a CAN node; this adapter owns the axis/peripheral →
 node-id map and the micrometer ↔ step conversion. The blocking
 ``uc2canopen`` client is driven through its asyncio facade
 (``uc2canopen.aio.AsyncUC2Client``), which runs SDO transfers off-loop and
-bridges TPDO/heartbeat telemetry onto the event loop.
+bridges heartbeats onto the event loop. What a motor node reports of its axes is
+read here (`motion`): uc2canopen knows the reports of older firmware only.
 
 Requires the optional dependency ``uc2canopen>=0.2.0`` (install the
 ``uc2`` extra).
@@ -15,15 +16,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from collections.abc import AsyncIterator
+from collections import defaultdict
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
 from newswitch.instrument.hardware import Firmware
 from newswitch.instrument.options import AxisHoming, UC2CanBusConfig
-from newswitch.managers.drivers.uc2 import canopen_sdo
+from newswitch.managers.drivers.uc2 import canopen_sdo, motion
 from newswitch.managers.drivers.uc2 import firmware as fw
 from newswitch.managers.drivers.uc2.event_broker import UC2EventBroker
+from newswitch.managers.drivers.uc2.motion import AxisReport, End
 from newswitch.managers.drivers.uc2.replies import GalvoFlags, ObjectiveStatus, accept
 from newswitch.models.uc2 import (
     BusError,
@@ -42,26 +45,14 @@ if TYPE_CHECKING:  # pragma: no cover
 logger = logging.getLogger(__name__)
 
 
-def _arrived(motor: Any, steps: int, since: float) -> bool:  # noqa: ANN401 - uc2canopen's MotorState
-    """Whether a broadcast sent after `since` (wall clock) says the motor stands at `steps`: not 0,
-    which the firmware also broadcasts of a motor anywhere."""
-    return bool(
-        steps != 0
-        and motor is not None
-        and motor.seen
-        and not motor.running
-        and motor.last_update > since
-        and motor.position == steps
-    )
+#: How long a node may take to start a command it was sent.
+TAKEN_S = 2.0
 
+#: How long a node may say nothing of an axis: it reports each at least once a second.
+SILENT_S = 3.0
 
-#: How long a move has to say it runs before it is taken to be over: one to where the motor is,
-#: or too short to show between two broadcasts (they come every 0.1 s or so while it runs).
-MOVE_START_S = 0.6
-
-#: How long a homing has to say it started before its node's last homing status counts as its
-#: own end: it broadcasts a change at once, its regular TPDO every half second.
-START_GRACE_S = 2.0
+#: The polarity that has a node use the one it stored. (Any other it stores.)
+STORED_POLARITY = 0xFF
 
 
 class UC2CanBus:
@@ -83,8 +74,18 @@ class UC2CanBus:
         self.firmware = firmware
         self._broker = UC2EventBroker()
         self._client: AsyncUC2Client | None = None
-        # Where each axis is known to be, in steps (`_believed`).
-        self._known_steps: dict[str, int] = {}
+        # What each axis, by its node and sub-axis, reported last, and when; who waits for more.
+        self._reports: dict[tuple[int, int], AxisReport] = {}
+        self._heard_at: dict[tuple[int, int], float] = {}
+        self._waiting: defaultdict[tuple[int, int], list[asyncio.Queue[AxisReport]]] = defaultdict(
+            list
+        )
+        # The number of the last command, and those of the stops sent since an axis was started.
+        self._command = motion.LAST_COMMAND
+        self._stops: dict[tuple[int, int], int] = {}
+        # One command after the other to each node, and the protocol each speaks.
+        self._sending: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._protocols: dict[int, int] = {}
         # When each axis's position was last passed on (`_due`).
         self._last_passed: dict[str, float] = {}
         self._connected = asyncio.Event()
@@ -179,13 +180,7 @@ class UC2CanBus:
     async def _connect_and_pump(self) -> None:
         """One connection lifetime: open the bus, translate events until failure."""
         try:
-            from uc2canopen.aio import (
-                AsyncUC2Client,
-                HeartbeatEvent,
-                HomingChangedEvent,
-                MotorDoneEvent,
-                MotorUpdateEvent,
-            )
+            from uc2canopen.aio import AsyncUC2Client, HeartbeatEvent
         except ImportError as exc:  # pragma: no cover
             raise RuntimeError(
                 "uc2canopen is not installed; install newswitch with the 'uc2' "
@@ -201,6 +196,16 @@ class UC2CanBus:
             sdo_timeout=self.config.sdo_timeout,
         )
         self._client = client
+        self._protocols.clear()
+        loop = asyncio.get_running_loop()
+
+        def heard(message: Any) -> None:  # noqa: ANN401 - a can.Message, on the notifier's thread
+            report = motion.report_of(message.arbitration_id, bytes(message.data))
+            if report is not None:
+                with suppress(RuntimeError):  # the loop is closed: shutting down
+                    loop.call_soon_threadsafe(self._heard, report)
+
+        client.sync._notifier.add_listener(heard)
         self.state.connected = True
         self.state.transport = "canopen"
         self._connected.set()
@@ -208,29 +213,9 @@ class UC2CanBus:
 
         try:
             async for event in client.events():
-                if isinstance(event, MotorUpdateEvent):
-                    axis = self.axis_for_node(event.node_id, event.axis)
-                    if (
-                        axis is not None
-                        and self._believed(axis, event.position, event.running)
-                        and self._due(axis, event.running)
-                    ):
-                        self._broker.publish(
-                            PositionUpdate(axis=axis, position=self.to_units(axis, event.position))
-                        )
-                elif isinstance(event, MotorDoneEvent):
-                    axis = self.axis_for_node(event.node_id, event.axis)
-                    if axis is not None and self._believed(axis, event.position, False):
-                        self._broker.publish(
-                            MotionDone(axis=axis, position=self.to_units(axis, event.position))
-                        )
-                elif isinstance(event, HomingChangedEvent):
-                    axis = self.axis_for_node(event.node_id, event.axis)
-                    if axis is not None:
-                        if event.status == 2:  # homed: the count is what the node says next
-                            self._known_steps.pop(axis, None)
-                        self._broker.publish(HomingChanged(axis=axis, status=event.status))
-                elif isinstance(event, HeartbeatEvent):
+                if isinstance(event, HeartbeatEvent):
+                    if event.nmt_state == 0:  # it has started: with other firmware, maybe
+                        self._protocols.pop(event.node_id, None)
                     if event.node_id not in self.state.nodes_online:
                         self.state.nodes_online = sorted(
                             set(self.state.nodes_online) | {event.node_id}
@@ -253,6 +238,23 @@ class UC2CanBus:
                 f"{what}: motion is disabled on this board (allow_motion: false); nothing was sent"
             )
 
+    def _heard(self, report: AxisReport) -> None:
+        """Take a node's report of an axis: to who waits for it, and as an event."""
+        key = (report.node, report.sub)
+        before = self._reports.get(key)
+        self._reports[key] = report
+        self._heard_at[key] = asyncio.get_running_loop().time()
+        for reports in self._waiting[key]:
+            reports.put_nowait(report)
+        axis = self.axis_for_node(*key)
+        if axis is None:
+            return
+        position = self.to_units(axis, report.position)
+        if before is not None and before.moving and not report.moving:
+            self._broker.publish(MotionDone(axis=axis, position=position))
+        elif self._due(axis, report.moving):
+            self._broker.publish(PositionUpdate(axis=axis, position=position))
+
     def _due(self, axis: str, running: bool) -> bool:
         """Whether a position report of a moving axis is passed on now: at most every
         `position_update_min_interval_s`. One of an axis at rest always is (it stopped there, or
@@ -264,21 +266,6 @@ class UC2CanBus:
         ):
             return False
         self._last_passed[axis] = now
-        return True
-
-    def _believed(self, axis: str, steps: int, running: bool) -> bool:
-        """Whether a node's position report is where the axis is.
-
-        The motor firmware sends two kinds of position broadcast on the same TPDO, alternately,
-        twice a second: one with the step count and one with 0 in its place, standing still too
-        (seen on 2026-11-23, v2026.0.0-beta.4-9). So a 0 from an axis at rest that is known to be
-        elsewhere is not believed. Known: what it reported while running or not 0 at rest, where
-        a move of this bus ended, and anything after homing (which does make it 0).
-        """
-        known = self._known_steps.get(axis)
-        if not running and steps == 0 and known not in (None, 0):
-            return False
-        self._known_steps[axis] = steps
         return True
 
     async def _require_client(self, timeout: float = 30.0) -> AsyncUC2Client:
@@ -304,166 +291,259 @@ class UC2CanBus:
         speed: float | None = None,
         acceleration: float | None = None,
     ) -> float:
-        """Move one axis (event-driven wait on the TPDO done edge)."""
+        """Move one axis, and return where its node says it got to.
+
+        Raises:
+            RuntimeError: It did not get there: stopped, at an end switch, ... (`_run`).
+        """
         self._may_move("amove_axis")
-        client = await self._require_client()
         speed_steps = int(abs((speed or self.config.default_speed) * self.scale_for_axis(axis)))
-        steps = self.to_steps(axis, target)
-        if is_absolute and self._resting_at(client, axis, steps):
-            # Already there: a move would never say it runs, and be waited out (`MOVE_START_S`).
-            return self.to_units(axis, steps)
-        final_steps = await self._move_and_wait(
-            client,
-            node=self.node_for_axis(axis),
-            sub=self.sub_for_axis(axis),
-            steps=steps,
+        end = await self._move(
+            self.node_for_axis(axis),
+            self.sub_for_axis(axis),
+            f"axis {axis}",
+            steps=self.to_steps(axis, target),
             speed=max(speed_steps, 1),
             acceleration=int(acceleration or 0),
             is_absolute=is_absolute,
         )
-        if is_absolute:
-            self._known_steps[axis.upper()] = final_steps
-        return self.to_units(axis, final_steps)
+        return self.to_units(axis, end.position)
 
-    def _resting_at(self, client: AsyncUC2Client, axis: str, steps: int) -> bool:
-        """Whether `axis` stands still at `steps`: where it is believed to be (`_believed`), its
-        node seen not running."""
-        if self._known_steps.get(axis.upper()) != steps:
-            return False
-        motor = client.sync._listener.get_motor(self.node_for_axis(axis), self.sub_for_axis(axis))
-        return bool(motor is not None and motor.seen and not motor.running)
-
-    async def _move_and_wait(
+    async def _move(
         self,
-        client: AsyncUC2Client,
         node: int,
         sub: int,
+        what: str,
         steps: int,
         speed: int,
         acceleration: int = 0,
         is_absolute: bool = True,
-    ) -> int:
-        """Start a move and return once it is over: where it went (absolute), or where the node
-        says it is (relative).
+    ) -> AxisReport:
+        """Move a motor, and wait until it is there (`_run`)."""
+        at = await self._report(node, sub)
+        if is_absolute and not at.moving and at.position == steps:
+            return at  # already there: saves the seven objects of a move, some 0.1 s
 
-        A node says it runs, and then that it stopped; a move to where it is, or one shorter than
-        between two of its broadcasts, never says it runs. So: over once it was seen running and
-        is not; an absolute one also once a broadcast sent after it started says the motor stands
-        at its target (a focus sweep's steps of a few micrometres, each over in a broadcast or two,
-        not `MOVE_START_S`); else once it was not seen running within `MOVE_START_S`. A target of
-        0 is not taken from a broadcast: the firmware alternates its position with a 0, at rest too
-        (`_believed`). (uc2canopen's own wait knows only the first, and waits out its timeout on
-        the others.) Cancelled, the motor is stopped.
+        async def start(client: AsyncUC2Client) -> None:
+            await client.move(
+                axis=sub,
+                position=steps,
+                speed=speed,
+                acceleration=acceleration,
+                is_absolute=is_absolute,
+                node_id=node,
+            )
+
+        return await self._run(node, sub, what, start, self.config.move_timeout_s)
+
+    async def _run(
+        self,
+        node: int,
+        sub: int,
+        what: str,
+        start: Callable[[AsyncUC2Client], Awaitable[None]],
+        timeout: float,
+    ) -> AxisReport:
+        """`start` a command on a motor, and wait for the report that says it got there.
+
+        The command has a number of its own, which the node's reports then name: neither the end
+        of an earlier command nor of somebody else's is taken for its own. Cancelled, overdue or
+        not heard of, the motor is stopped.
+
+        Raises:
+            RuntimeError: It did not get there, its node's firmware is too old, or it is silent.
+            TimeoutError: It is not over after `timeout` seconds.
+        """
+        client = await self._require_client()
+        await self._report(node, sub)  # so that `_send` knows the number of its last command
+        key = (node, sub)
+        reports: asyncio.Queue[AxisReport] = asyncio.Queue()
+        self._waiting[key].append(reports)
+        try:
+            async with asyncio.timeout(timeout):
+                # Shielded: a command is sent as a whole, and stopped after.
+                command = await asyncio.shield(self._send(client, key, start))
+                report = await self._ended(key, command, reports)
+        except BaseException as exc:
+            with suppress(Exception):
+                await asyncio.shield(self._stop(client, key))
+            if isinstance(exc, TimeoutError):
+                raise TimeoutError(f"{what}: not over after {timeout:g} s; stopped") from exc
+            raise
+        finally:
+            self._waiting[key].remove(reports)
+        if report.command not in (command, self._stops.get(key)):
+            why = (
+                "its board has started again"
+                if report.command == motion.RESTARTED
+                else "another command (a gamepad's, say) took it over"
+            )
+        elif report.end is not End.REACHED:
+            why = motion.PROBLEMS[report.end]
+        else:
+            return report
+        raise RuntimeError(f"{what} did not get there: {why}, at {report.position} steps")
+
+    async def _send(
+        self,
+        client: AsyncUC2Client,
+        key: tuple[int, int],
+        start: Callable[[AsyncUC2Client], Awaitable[None]],
+        is_stop: bool = False,
+    ) -> int:
+        """Send a command to a motor under a number none of its reports has yet: the number."""
+        node, sub = key
+        async with self._sending[node]:
+            reported = self._reports.get(key)
+            command = self._command
+            while command == self._command or (reported and command == reported.command):
+                command = motion.FIRST_COMMAND if command >= motion.LAST_COMMAND else command + 1
+            self._command = command
+            self._stops.pop(key, None)
+            if is_stop:
+                self._stops[key] = command
+            await asyncio.to_thread(
+                client.sync._sdo.write_u8, node, motion.COMMAND_NUMBER, sub + 1, command
+            )
+            await start(client)
+        return command
+
+    async def _stop(self, client: AsyncUC2Client, key: tuple[int, int]) -> None:
+        """Stop a motor. What it was doing then ends as stopped, not as replaced (`_ended`)."""
+
+        async def stop(client: AsyncUC2Client) -> None:
+            await client.stop(axis=key[1], node_id=key[0])
+
+        await self._send(client, key, stop, is_stop=True)
+
+    async def _ended(
+        self, key: tuple[int, int], command: int, reports: asyncio.Queue[AxisReport]
+    ) -> AxisReport:
+        """The report that ends `command`: its own, that of a stop, or one of another command.
+
+        Raises:
+            RuntimeError: The node reports nothing any more, or never started the command.
         """
         loop = asyncio.get_running_loop()
-        commanded = time.time()  # the clock of a broadcast's `last_update`
-        await client.move(
-            axis=sub,
-            position=steps,
-            speed=speed,
-            acceleration=acceleration,
-            is_absolute=is_absolute,
-            node_id=node,
-        )
-        started = loop.time()
-        seen_running = False
+        sent, taken = loop.time(), False
+        while True:
+            try:
+                report = await asyncio.wait_for(reports.get(), SILENT_S)
+            except TimeoutError:
+                raise RuntimeError(f"node {key[0]} reports nothing any more") from None
+            if report.command in (command, self._stops.get(key)):
+                taken = True
+                if report.end is not End.OPEN:
+                    return report
+            elif taken:
+                return report
+            elif loop.time() - sent > TAKEN_S:
+                raise RuntimeError(f"node {key[0]} did not start the command")
+
+    async def _report(self, node: int, sub: int) -> AxisReport:
+        """What a motor reported last; waited for, when that was a while ago.
+
+        Raises:
+            RuntimeError: It reports nothing, or its node's firmware is too old.
+        """
+        await self._require_protocol(await self._require_client(), node)
+        key = (node, sub)
+        now = asyncio.get_running_loop().time()
+        if now - self._heard_at.get(key, -1e9) < SILENT_S:
+            return self._reports[key]
+        reports: asyncio.Queue[AxisReport] = asyncio.Queue()
+        self._waiting[key].append(reports)
         try:
-            while True:
-                motor = client.sync._listener.get_motor(node, sub)
-                running = bool(motor is not None and motor.seen and motor.running)
-                if running:
-                    seen_running = True
-                elif (
-                    seen_running
-                    or loop.time() - started > MOVE_START_S
-                    or (is_absolute and _arrived(motor, steps, commanded))
-                ):
-                    break
-                if loop.time() - started > self.config.move_timeout_s:
-                    raise TimeoutError(
-                        f"node {node} still moving after {self.config.move_timeout_s:.0f} s"
-                    )
-                await asyncio.sleep(0.02)
-        except asyncio.CancelledError:
-            await asyncio.shield(client.stop(axis=sub, node_id=node))
-            raise
-        if is_absolute:
-            return steps
-        motor = client.sync._listener.get_motor(node, sub)
-        return int(motor.position) if motor is not None else 0
+            return await asyncio.wait_for(reports.get(), SILENT_S)
+        except TimeoutError:
+            raise RuntimeError(
+                f"node {node} reports no motor {sub}: is it on the bus, and a motor board?"
+            ) from None
+        finally:
+            self._waiting[key].remove(reports)
+
+    async def _require_protocol(self, client: AsyncUC2Client, node: int) -> None:
+        """Refuse a node whose firmware speaks another protocol: it would move, but nobody here
+        could tell when, or whether, it got there.
+
+        Raises:
+            RuntimeError: It does.
+        """
+        from uc2canopen.sdo import SdoError
+
+        if node not in self._protocols:
+            try:
+                spoken = await asyncio.to_thread(
+                    client.sync._sdo.read_u8, node, motion.NODE_PROTOCOL, 0
+                )
+            except SdoError as exc:
+                if not exc.abort_code:  # no answer
+                    raise
+                spoken = motion.PROTOCOL - 1  # it has no such object
+            self._protocols[node] = spoken
+        spoken = self._protocols[node]
+        if spoken != motion.PROTOCOL:
+            raise RuntimeError(
+                f"the firmware of node {node} is too {'old' if spoken < motion.PROTOCOL else 'new'}: "
+                f"newswitch needs one with serial protocol {motion.PROTOCOL}; nothing was sent"
+            )
 
     async def astop_axis(self, axis: str) -> None:
         """Stop one axis via the motor command word."""
         client = await self._require_client()
-        await client.stop(axis=self.sub_for_axis(axis), node_id=self.node_for_axis(axis))
+        await self._stop(client, (self.node_for_axis(axis), self.sub_for_axis(axis)))
 
     async def ahome_axis(self, axis: str) -> None:
-        """Home one axis, as its homing settings say, and wait for the homing-done status."""
-        self._may_move("ahome_axis")
-        client = await self._require_client()
-        homing = self.homing_for_axis(axis)
-        assert homing.timeout_ms is not None  # `homing_for_axis` fills it in
-        node, sub = self.node_for_axis(axis), self.sub_for_axis(axis)
-        await self._write_homing(client, node, sub, homing)
-        await client.home(
-            axis=sub,
-            speed=homing.speed,
-            direction=homing.direction,
-            timeout_ms=homing.timeout_ms,
-            node_id=node,
-        )
-        homed = await self._homed(client, node, sub, homing.timeout_ms / 1000.0 + 10.0)
-        if not homed:
-            raise RuntimeError(f"Homing axis {axis} failed or timed out")
+        """Home one axis, as its homing settings say, and wait until it is.
 
-    @staticmethod
-    async def _homed(client: AsyncUC2Client, node: int, sub: int, timeout: float) -> bool:
-        """Whether the homing just started ends done (not timed out), as the node broadcasts it.
-
-        A node keeps saying "done" of its last homing until the next one starts: so first its
-        "homing", then its end. A homing that ends before its "homing" is seen (an axis that
-        sits on its endstop) is taken from the status once `START_GRACE_S` passed.
+        Raises:
+            RuntimeError: It did not home: no end switch in time, stopped, ... (`_run`).
         """
-        homing, done, timed_out = 1, 2, 3
-        loop = asyncio.get_running_loop()
-        started = loop.time()
-        seen_homing = False
-        while loop.time() - started < timeout:
-            motor = client.sync._listener.get_motor(node, sub)
-            status = None if motor is None or not motor.seen else motor.homing_status
-            if status == homing:
-                seen_homing = True
-            elif status in (done, timed_out) and (
-                seen_homing or loop.time() - started > START_GRACE_S
-            ):
-                return status == done
-            await asyncio.sleep(0.05)
-        return False
+        self._may_move("ahome_axis")
+        self._broker.publish(HomingChanged(axis=axis.upper(), status=1))
+        try:
+            await self._home(
+                self.node_for_axis(axis),
+                self.sub_for_axis(axis),
+                f"homing axis {axis}",
+                self.homing_for_axis(axis),
+            )
+        except BaseException:
+            self._broker.publish(HomingChanged(axis=axis.upper(), status=3))
+            raise
+        self._broker.publish(HomingChanged(axis=axis.upper(), status=2))
 
-    @staticmethod
-    async def _write_homing(
-        client: AsyncUC2Client, node: int, sub: int, homing: AxisHoming
-    ) -> None:
-        """Write the endstop's polarity and the back-off to the node, where they are given."""
+    async def _home(self, node: int, sub: int, what: str, homing: AxisHoming) -> AxisReport:
+        """Home a motor, and wait until it is (`_run`)."""
         from uc2canopen.od import OD
 
-        sdo = client.sync._sdo
-        if homing.polarity is not None:
+        assert homing.timeout_ms is not None  # `homing_for_axis` fills it in
+        timeout_ms = homing.timeout_ms
+        polarity = STORED_POLARITY if homing.polarity is None else homing.polarity
+
+        async def start(client: AsyncUC2Client) -> None:
+            sdo = client.sync._sdo
             await asyncio.to_thread(
-                sdo.write_u8, node, OD.HOMING_ENDSTOP_POLARITY, sub + 1, homing.polarity
+                sdo.write_u8, node, OD.HOMING_ENDSTOP_POLARITY, sub + 1, polarity
             )
-        if homing.release is not None:
-            await asyncio.to_thread(
-                sdo.write_i32, node, OD.HOMING_ENDSTOP_RELEASE, sub + 1, homing.release
+            if homing.release is not None:
+                await asyncio.to_thread(
+                    sdo.write_i32, node, OD.HOMING_ENDSTOP_RELEASE, sub + 1, homing.release
+                )
+            await client.home(
+                axis=sub,
+                speed=homing.speed,
+                direction=homing.direction,
+                timeout_ms=timeout_ms,
+                node_id=node,
             )
 
+        return await self._run(node, sub, what, start, timeout_ms / 1000.0 + 10.0)
+
     async def aget_position(self, axis: str) -> float:
-        """Read one axis position (TPDO cache preferred)."""
-        client = await self._require_client()
-        steps = await client.get_position(
-            axis=self.sub_for_axis(axis), node_id=self.node_for_axis(axis)
-        )
-        return self.to_units(axis, steps)
+        """Where one axis is, as its node reported last."""
+        report = await self._report(self.node_for_axis(axis), self.sub_for_axis(axis))
+        return self.to_units(axis, report.position)
 
     # -- bus / fleet --------------------------------------------------------------
 
@@ -517,6 +597,7 @@ class UC2CanBus:
                 attached.detach()
 
         await asyncio.to_thread(send)
+        self._protocols.pop(can_id, None)
 
     # -- objective changer ---------------------------------------------------------
 
@@ -526,11 +607,10 @@ class UC2CanBus:
         positions = self.config.objective_slot_positions_steps
         if not 1 <= slot <= len(positions):
             raise ValueError(f"Objective slot {slot} out of range 1..{len(positions)}")
-        client = await self._require_client()
-        await self._move_and_wait(
-            client,
-            node=self.config.objective_node,
-            sub=self.config.objective_sub,
+        await self._move(
+            self.config.objective_node,
+            self.config.objective_sub,
+            "the objective changer",
             steps=positions[slot - 1],
             speed=self.config.objective_speed_steps,
         )
@@ -539,26 +619,22 @@ class UC2CanBus:
     async def aobjective_home(self) -> None:
         """Home the objective motor node."""
         self._may_move("aobjective_home")
-        client = await self._require_client()
-        homed = await client.home_and_wait(
-            axis=self.config.objective_sub,
-            speed=self.config.home_speed_steps,
-            direction=self.config.home_direction,
-            timeout_ms=self.config.home_timeout_ms,
-            node_id=self.config.objective_node,
-            timeout=self.config.home_timeout_ms / 1000.0 + 10.0,
+        await self._home(
+            self.config.objective_node,
+            self.config.objective_sub,
+            "homing the objective changer",
+            AxisHoming(
+                direction=self.config.home_direction,
+                speed=self.config.home_speed_steps,
+                timeout_ms=self.config.home_timeout_ms,
+            ),
         )
-        if not homed:
-            raise RuntimeError("Homing the objective changer failed or timed out")
         self._objective_slot = 1
 
     async def aobjective_status(self) -> ObjectiveStatus:
         """Return the last commanded objective slot and node position."""
-        client = await self._require_client()
-        position = await client.get_position(
-            axis=self.config.objective_sub, node_id=self.config.objective_node
-        )
-        return ObjectiveStatus(slot=self._objective_slot, position_steps=position)
+        report = await self._report(self.config.objective_node, self.config.objective_sub)
+        return ObjectiveStatus(slot=self._objective_slot, position_steps=report.position)
 
     # -- illumination -----------------------------------------------------------------
 
