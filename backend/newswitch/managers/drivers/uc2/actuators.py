@@ -42,17 +42,24 @@ class Stepper:
     def set_together(
         cls, targets: Iterable[tuple[Driver, Any, Report]], task: Task | None = None
     ) -> None:
-        """Move all of them at once. Cancelling stops them on the board: it propagates into the bus."""
+        """Move all of them at once. Cancelling stops them on the board: it propagates into the bus.
+        So does one that does not get there: nothing moves any more once this has failed."""
 
         async def go() -> None:
-            await asyncio.gather(
-                *(
+            moves = [
+                asyncio.ensure_future(
                     driver.bus.amove_axis(
                         driver.config.axis, value, is_absolute=True, speed=driver.speed
                     )
-                    for driver, value, _ in targets
                 )
-            )
+                for driver, value, _ in targets
+            ]
+            try:
+                await asyncio.gather(*moves)
+            finally:
+                for move in moves:
+                    move.cancel()
+                await asyncio.gather(*moves, return_exceptions=True)
 
         targets = list(targets)
         unkoil(go)

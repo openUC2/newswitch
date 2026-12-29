@@ -707,6 +707,36 @@ def test_a_laser_on_its_own_node_is_set_there() -> None:
     assert calls == [(0, 512, 30), (2, 1023, None)]
 
 
+def test_an_axis_that_does_not_get_there_stops_those_that_move_with_it() -> None:
+    """Else they would drive on after the move has failed, with nobody watching."""
+    import koil
+
+    from newswitch.instrument.options import StepperConfig
+    from newswitch.managers.drivers.uc2.actuators import Stepper
+
+    stopped: list[str] = []
+
+    class Bus:
+        async def amove_axis(self, axis: str, target: float, **_: Any) -> float:  # noqa: ANN401
+            if axis == "X":
+                raise RuntimeError("axis X did not get there: an end switch blocks it")
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                stopped.append(axis)
+                raise
+            return target
+
+    axes = [
+        Stepper(Bus(), StepperConfig(axis=axis, steps_per_um=1.0), None)  # type: ignore[arg-type]
+        for axis in ("Y", "X")
+    ]
+    with koil.Koil():
+        with pytest.raises(RuntimeError, match="axis X did not get there"):
+            Stepper.set_together([(axis, 5.0, lambda value: None) for axis in axes])
+        assert stopped == ["Y"]
+
+
 # --- where an axis's 0 is, and how it homes ---------------------------------------------------
 
 
