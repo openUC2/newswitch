@@ -17,8 +17,7 @@ SYNC master, so a request (0x600 + node), an RPDO, NMT and SYNC go out (``->``);
 
 Without ``--all``, a periodic frame (a TPDO, a heartbeat, SYNC) is shown when its node sent nothing
 the same in the last `REPEATS_S` seconds: a motor reporting where it stands every half second is
-shown once (also when it alternates, as a node at rest reports 0 now and then), every position of
-a move is. The segments of an SDO transfer are shown as the one value they make.
+shown once (also when it alternates, as a bit of its status does), every position of a move is. The segments of an SDO transfer are shown as the one value they make.
 Ctrl-C stops it and says how much went each way.
 """
 
@@ -34,6 +33,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from newswitch.instrument.options import UC2CanBusConfig
+from newswitch.managers.drivers.uc2 import motion
 
 #: How long a periodic frame that came before is left out when it comes again, in seconds.
 REPEATS_S = 3.0
@@ -64,7 +64,6 @@ NMT_COMMANDS = {
     0x82: "reset communication",
 }
 NMT_STATES = {0x00: "boot-up", 0x04: "stopped", 0x05: "operational", 0x7F: "pre-operational"}
-HOMING = {0: "idle", 1: "homing", 2: "done", 3: "timeout"}
 
 SDO_ABORTS = {
     0x05030000: "toggle bit not alternated",
@@ -131,6 +130,10 @@ def object_types() -> dict[int, ObjectType]:
     from uc2canopen.od import OD, SDO_TYPES
 
     types = {index: ObjectType(name) for index, name in STANDARD_OBJECTS.items()}
+    types |= {
+        motion.COMMAND_NUMBER: ObjectType("motor_command_id", "B"),
+        motion.NODE_PROTOCOL: ObjectType("protocol", "B"),
+    }
     for attribute, index in vars(OD).items():
         if attribute.isupper() and isinstance(index, int):
             types.setdefault(index, ObjectType(attribute.lower()))  # the first name, not an alias
@@ -207,14 +210,13 @@ class Decoder:
         if function in (SDO_REQUEST, SDO_RESPONSE):
             return self._sdo(function == SDO_REQUEST, node, data)
         motor = self.motors is None or node in self.motors
-        if function == TPDO1 and len(data) >= 5 and motor:
-            position, status = struct.unpack_from("<iB", data)
-            text = f"at {position} steps, {'running' if status & 0x01 else 'stopped'}"
-            if status & ~0x01:
-                text += f" (status 0x{status:02X})"
-            if len(data) >= 6:
-                text += f", homing {HOMING.get(data[5], data[5])}"
-            return Frame(False, node, "TPDO1", text, periodic=True)
+        report = motion.report_of(cob_id, data) if motor else None
+        if report is not None:
+            text = f"at {report.position} steps, {'running' if report.moving else 'stopped'}"
+            text += f", command {report.command} {report.end.name.lower()}"
+            if function == TPDO1:
+                return Frame(False, node, "TPDO1", text, periodic=True)
+            return Frame(False, node, "TPDO4", f"motor {report.sub} {text}", periodic=True)
         if function == TPDO3 and len(data) >= 6 and motor:
             position, count = struct.unpack_from("<iH", data)
             text = f"latched {position} steps at SYNC #{count}"
@@ -244,10 +246,7 @@ class Decoder:
             and known.fmt is not None
             and struct.calcsize("<" + known.fmt) == len(raw)
         ):
-            value = struct.unpack("<" + known.fmt, raw)[0]
-            if index == 0x2016:
-                return f"{value} ({HOMING.get(value, '?')})"
-            return str(value)
+            return str(struct.unpack("<" + known.fmt, raw)[0])
         if raw and all(32 <= b < 127 for b in raw.rstrip(b"\0")) and raw.rstrip(b"\0"):
             return repr(raw.rstrip(b"\0").decode())
         if len(raw) <= 4:
