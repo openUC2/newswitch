@@ -12,6 +12,24 @@ master in between).*
 **Hosts affected:** newswitch (uc2canopen), and ImSwitch (uc2rest), whose FRAME calibration notes
 report the same class of problems.
 
+**What became of it (2026-12-29).** The firmware's serial protocol 3
+([uc2-esp32#142](https://github.com/youseetoo/uc2-esp32/pull/142), not released yet) solves most of it
+in its own objects rather than with CiA 402's:
+
+| Observed / proposed | Now |
+|---|---|
+| 2.1, 2.3, 3.2 the broadcast | one producer; position, status byte and the number of the command they belong to. Every command ends as reached, stopped, limit, timeout or error, also one with nothing to do |
+| 2.2, 3.1 whose "done" it is | the host numbers each command (`0x200F`, written before it), and the report carries the number |
+| 2.4, 3.3 objects that hold their value | `0x2001` and `0x2004` hold what the broadcast says; `0x2016` is gone |
+| 2.5, 3.6 a count nobody vouches for | the status byte says whether the axis was homed since the board started. newswitch does not show it yet |
+| 2.6, 3.5 homing defaults | a homing without a speed ends with an error; no "home is here" |
+| 3.7 a version | `0x250B`. newswitch checks it before it sends the first command |
+| 2.7, 3.4 the rate | as it was: 10 ms at least between two reports while running, a report every 500 ms at rest |
+| 2.8 the serial path | every request has a number, events are apart from replies, and a lost reply is an error |
+| 4 the conformance test | not written; `backend/tests/test_uc2_canopen.py` checks newswitch against a node that behaves like this |
+
+So newswitch dropped the workarounds of section 5, but for the throttling (2.7).
+
 ## 1 · Summary
 
 CANopen is the right transport for the FRAME: standard, binary, robust, with broadcasts, object
@@ -190,8 +208,8 @@ will carry it as `just uc2 conformance --node <id>`:
 
 ## 5 · What hosts can then drop
 
-newswitch carries these workarounds today (`newswitch/managers/drivers/uc2/canopen_bus.py`), each to be
-removed once the matching test passes:
+newswitch carried these workarounds when this was written
+(`newswitch/managers/drivers/uc2/canopen_bus.py`):
 
 - **ignoring a 0 position** at rest from an axis known elsewhere (2.1);
 - **waiting for "homing" to appear** before waiting for "done" (2.2);
