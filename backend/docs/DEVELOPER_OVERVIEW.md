@@ -83,12 +83,10 @@ What a tool reports as its result goes through `console("<tool>")` (loggers unde
 Libraries: a library that logs to a logger of its own name without a handler, or is handed a
 logger of the `newswitch` tree, follows these levels and this file. uc2_cam_py is such a library:
 `managers/drivers/uc2/uc2_detector.py` hands each camera `logging.getLogger("newswitch.camera.<name>")`,
-which also gets what its C++ core says. `route_to_root` and `log_prints` take away the handlers
-of a library that attaches its own, or turn its prints into records (uc2rest while its client is
-built, `managers/drivers/uc2/rest_bus.py`). Not covered: `arkitekt run …` (arkitekt's command line sets up
+which also gets what its C++ core says. `route_to_root` takes away the handlers of a library that
+attaches its own. Not covered: `arkitekt run …` (arkitekt's command line sets up
 logging itself and does not call `app.main`), uvicorn's reloader process under `--reload`,
-warnings raised while the backend is imported, prints of libraries outside `log_prints` (uc2rest
-while it runs), native output.
+warnings raised while the backend is imported, prints of libraries, native output.
 
 ### Registered functions
 
