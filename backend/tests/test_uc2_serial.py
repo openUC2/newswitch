@@ -165,7 +165,7 @@ def test_an_axis_homes_as_it_says() -> None:
         await until(lambda: len(of(events, HomingChanged)) == 4)
         said = [(event.axis, event.status) for event in of(events, HomingChanged)]
         assert said == [("X", 1), ("X", 2), ("Z", 1), ("Z", 2)]
-        assert [e.position for e in of(events, PositionUpdate) if e.axis == "X"][-1] == 0
+        assert [e.position for e in of(events, MotionDone) if e.axis == "X"][-1] == 0
 
     own = {"direction": -1, "speed": 9000, "timeout_ms": 2000, "polarity": 0, "release": 20}
     run(scenario, near, homing={"X": own}, home_timeout_s=90)
@@ -248,9 +248,9 @@ def test_what_the_board_says_unasked_is_passed_on() -> None:
         await until(lambda: bus.state.estop_active)
         board.event("gpio", node=60, estop=0, trip=1)
         board.event("gpio", node=60, estop=0, trip=0)
-        await until(lambda: not bus.state.estop_active)
+        await until(lambda: len(of(events, EStopChanged)) == 4)
         said = [event.active for event in of(events, EStopChanged)]
-        assert said == [True, False, True, False]
+        assert said == [True, False, True, False] and not bus.state.estop_active
 
     run(scenario)
 
