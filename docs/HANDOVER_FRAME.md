@@ -79,8 +79,10 @@ What the branch brings, beside serial protocol 3: positions as the board tells t
 - One program at a time has the serial port and the camera: close ImSwitch first, and the other way round.
 - +Z goes towards the sample, homing Z ends at 0. The turret turns only with Z at 0.
 - Never set DTR or RTS when opening `/dev/ttyUSB0`: the main board would restart.
-- State on 2026-12-31: tissue slides in positions 2 and 3, calibration slides in 1 and 4. In focus with the 4x at Z 7,420 µm
-  on the slide in position 3.
+- State on 2026-12-31: tissue slides in positions 2 and 3, calibration slides in 1 and 4. In focus on the
+  slide in position 3 (ImSwitch's autofocus, nine places): 4x at Z 7,307 to 7,328 µm, 20x at 10,078 to 10,115 µm. The 20x
+  has 1 mm of working distance. On the calibration slide in position 1 it is in focus at 9,850 µm and would touch the
+  board at about 10,850 µm.
 
 ## 5. How to run it on this Pi
 
