@@ -1,3 +1,17 @@
+## [2.2.0](https://github.com/openUC2/newswitch/compare/v2.1.0...v2.2.0) (2026-12-31)
+
+### Features
+
+* **backend:** serve the API below /newswitch/api in the container ([9fb4f31](https://github.com/openUC2/newswitch/commit/9fb4f31e920d1aff50651b1ffff67cfd220984a4))
+
+### Bug Fixes
+
+* **deps:** lock uc2_cam_py 4.0.1 from its release wheels ([7d57088](https://github.com/openUC2/newswitch/commit/7d57088eb6ce2d32a4378de7a0697904ca629b5d))
+* **docker:** build the image on Python 3.12 ([2a9fd70](https://github.com/openUC2/newswitch/commit/2a9fd7009f233a883a04076b63d87e6e7a23def9))
+* **docker:** install ffmpeg for the live view ([450ad23](https://github.com/openUC2/newswitch/commit/450ad23b1bc31c040404bcbc3f781e858a614c32))
+* **docker:** keep docker/wheels in git, so the image builds in CI ([4d98417](https://github.com/openUC2/newswitch/commit/4d984176d82ceb99bbc218056e203e1d6ad7a378))
+* **docs:** show information at startup ([b2cc2ed](https://github.com/openUC2/newswitch/commit/b2cc2ed10490bf1a5b14b6a70a666235e1426869))
+
 ## [2.1.0](https://github.com/openUC2/newswitch/compare/v2.0.0...v2.1.0) (2026-12-18)
 
 ### Features
