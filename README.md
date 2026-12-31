@@ -181,10 +181,8 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 **Prerequisites:**
 
 - Linux with a graphical session (X11, or Wayland with XWayland: `DISPLAY` must be set).
-- For HikRobot cameras only: the MVS SDK in `/opt/MVS`, which `backend/pyproject.toml` hands to
-  the build as `MVS_ROOT` (uc2_cam_py ignores `MVCAM_SDK_PATH`). Without it uc2_cam_py builds all
-  the same, with the simulated camera and USB webcams (V4L2).
-- Python 3.12.
+- Python 3.12, on 64-bit ARM or x86_64. No camera SDK: the drivers of HikRobot, Daheng and ToupTek
+  are in uc2_cam_py's wheel ([docs/CAMERA-DRIVERS.md](docs/CAMERA-DRIVERS.md)).
 - The extra installed: `just install` (it syncs `--all-extras`) or `cd backend && uv sync --extra camera`.
   Check it with:
 
@@ -192,7 +190,7 @@ to the image in a debug window; no camera hardware and no frontend are needed.
   cd backend && uv run python -c "import uc2_cam_py; print(uc2_cam_py.vendors())"
   ```
 
-  It should print `['HikRobot', 'Simulated', 'V4L2']`; without the MVS SDK `HikRobot` is missing.
+  It should print `['HikRobot', 'Daheng', 'ToupTek', 'Simulated', 'V4L2']`, in any order.
 
 **Steps** (paths are relative to `backend/`):
 
@@ -234,7 +232,8 @@ to the image in a debug window; no camera hardware and no frontend are needed.
 
 1. Copy `configs/cam-test` and change its camera in `hardware.cameras`: `protocol:
    gige-vision` or `usb3-vision`, and the vendor as uc2_cam_py names it, e.g. `vendor: HikRobot`.
-   Set the sensor's size and pitch in its cube.
+   Set the sensor's size and pitch in its cube. `configs/hik-test` and `configs/touptek-test` are
+   such instruments.
 2. Select the camera with `serial_number` in its entry. List the connected cameras with:
 
    ```bash
@@ -250,7 +249,7 @@ Keys and options are described in [`configs/README.md`](configs/README.md).
 | Symptom | Cause |
 | --- | --- |
 | No window, and an error `debug_window=True: no X11 display available` | No display (headless session, or `DISPLAY` not set). The camera works anyway. |
-| No window, and an error `this build has no X11 support` | uc2_cam_py was built without the X11 headers. Install `libX11-devel` (Fedora) or `libx11-dev` (Debian/Ubuntu), then `uv sync --extra camera --reinstall-package uc2-cam-py`. |
+| `ImportError: libX11.so.6` | uc2_cam_py's wheel needs the system's X11 library, also without a window: `libx11-6` (Debian/Ubuntu), `libX11` (Fedora). |
 | The start is refused: `uc2_cam_py cannot be imported` | The extra is not installed. Its twin (`just simulate cam-test`) renders the camera instead. |
 | No window and no error | `camera_debug_window` is `false` in `backend/sys_config.yaml`, or it runs on its twin (`just simulate`), which opens no camera; check that `NEWSWITCH_CONFIG` reached the backend. |
 | `camera_debug_window` should stay off | Set it to `false` in `backend/sys_config.yaml` (the default), e.g. on headless machines. It applies to every instrument. |

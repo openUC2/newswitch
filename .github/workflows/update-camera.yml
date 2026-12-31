@@ -1,0 +1,53 @@
+name: update-camera
+
+# Opens a pull request when uc2_cam_py has a newer release (`just update-camera`): its wheels
+# hold the camera drivers, so this is how a driver update arrives here. Merging it releases
+# newswitch, whose image then gets the new version, and os-rpi's updatecli takes that.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests" in the repository's settings
+# (Actions > General).
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'uc2_cam_py version, e.g. 4.1.0 (empty: the newest release)'
+
+permissions:
+  actions: write # start the checks
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: deps/uc2-cam-py
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: extractions/setup-just@v3
+      - name: Update
+        run: just update-camera "$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+      - name: Open the pull request
+        run: |
+          if git diff --quiet; then echo "uc2_cam_py is up to date"; exit 0; fi
+          version="$(grep -oPm1 'UC2_cam_py/releases/download/v\K[0-9.]+' backend/pyproject.toml)"
+          title="fix(deps): uc2_cam_py $version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -am "$title"
+          git push --force origin "$BRANCH"
+          gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -qx OPEN ||
+            gh pr create --base main --head "$BRANCH" --title "$title" \
+              --body "Release notes: https://github.com/openUC2/UC2_cam_py/releases/tag/v$version"
+          gh pr edit "$BRANCH" --title "$title"
+          # What GITHUB_TOKEN pushes starts no workflow - except by asking for it.
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run build-container.yml --ref "$BRANCH"

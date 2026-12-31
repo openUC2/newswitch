@@ -49,14 +49,6 @@ uc2 = [
     "esptool>=4.8",
     "canopen>=2.3",
 ]
-# Cameras through uc2_cam_py (newswitch.managers.drivers.uc2.uc2_detector), pinned to a commit (4.0.0,
-# tag v4.0.0; Python 3.12 to 3.15): the live stream to lovekit is converted with its
-# `ImgData.to_rgba`. Since 3.0 `Camera.start()` waits for an image that is still held before it
-# reuses its slot (full_policy="wait", at most 1 s), and newswitch keeps that default. To update,
-# enter the new SHA and run `uv lock --upgrade-package uc2-cam-py`. It is a C++
-# extension built from source on Linux - hence the markers, and CI leaves this extra out. With the
-# MVS SDK (MVS_ROOT, see [tool.uv] below) it supports HikRobot cameras, without it only its
-# simulated camera.
 # Running as an arkitekt agent (`python app.py`, the standard way): connected to an arkitekt
 # server through rekuest, the cameras streamed through lovekit (newswitch.infra.streaming), its images
 # and their metadata in the mikro that server provides.
@@ -71,8 +63,15 @@ agent = [
 mikro = [
     "mikro==16.2.0",
 ]
+# Cameras through uc2_cam_py (newswitch.managers.drivers.uc2.uc2_detector): the wheel of its GitHub
+# release, which holds the drivers of HikRobot, Daheng and ToupTek, so neither their SDKs nor a
+# compiler are needed (docs/CAMERA-DRIVERS.md). For 64-bit Linux with Python 3.12; elsewhere the
+# extra is empty. The live stream to lovekit is converted with its `ImgData.to_rgba`. Since 3.0
+# `Camera.start()` waits for an image that is still held before it reuses its slot
+# (full_policy="wait", at most 1 s), and newswitch keeps that default. To update: `just update-camera`.
 camera = [
-    "uc2-cam-py @ git+https://github.com/openUC2/UC2_cam_py.git@ff8d1e1e868f9333bfd85a6f42c0cedec622ed90 ; sys_platform == 'linux' and python_version >= '3.12'",
+    "uc2-cam-py @ https://github.com/openUC2/UC2_cam_py/releases/download/v4.0.1/uc2_cam_py-4.0.1-cp312-cp312-manylinux_2_36_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.12'",
+    "uc2-cam-py @ https://github.com/openUC2/UC2_cam_py/releases/download/v4.0.1/uc2_cam_py-4.0.1-cp312-cp312-manylinux_2_36_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
 ]
 # newswitch's native parts (backend/native, Rust): acquisitions streamed into mikro exposure by
 # exposure, straight from the camera's ring slot (newswitch.infra.mikro.stream). Building it needs a
@@ -104,13 +103,6 @@ newswitch-native = { path = "native" }
 # The optics and the digital twin (../optismall): what the tests run the microscope on, and what
 # `just predict` / `just simulate` run. newswitch itself never imports it.
 optismall = { path = "../optismall", editable = true }
-
-[tool.uv]
-# Root of the MVS SDK that uc2-cam-py (extra "camera") builds against for HikRobot support; it
-# ignores an /opt/MVS installation unless named here. A path without a fitting SDK is no error:
-# uc2-cam-py then builds with the simulated camera only, and its import logs why.
-config-settings-package = { uc2-cam-py = { "cmake.define.MVS_ROOT" = "/opt/MVS" } }
-
 
 [tool.ruff.lint]
 # T20: no print in the backend, the command-line tools included; everything logs

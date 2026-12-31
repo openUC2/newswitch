@@ -1,0 +1,46 @@
+# Runs the newswitch container image on a Raspberry Pi (or any Linux host with the hardware
+# attached). Modelled on ImSwitch's Forklift deployment (os-rpi:
+# deployments/imswitch.pkg/deployment.compose.yml): no `privileged`, but device cgroup rules
+# and groups. Guide: docs/INSTALL-RPI.md. Development setup: ../docker-compose.yml (`just up`).
+#
+#   docker compose -f docker/docker-compose.yml pull
+#   docker compose -f docker/docker-compose.yml up -d          (or: just prod-up)
+#
+# `up --build` builds this checkout instead.
+#
+# Settings come from docker/.env (read automatically, git-ignored; template docker/.env.example)
+# or from the shell environment.
+name: newswitch-prod
+
+services:
+  server:
+    image: ${NEWSWITCH_IMAGE:-ghcr.io/openuc2/newswitch:edge}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "8069:8069" # frontend (/newswitch/), HTTP API, WebSockets
+    volumes:
+      - /etc/machine-id:/etc/machine-id:ro
+      - /run/udev:/run/udev:ro # udev database: stable names such as /dev/serial/by-id/...
+      - /dev:/dev
+      # What survives an update: accounts, the agent's history, calibration, recordings
+      - data:/opt/newswitch/backend/data
+    device_cgroup_rules:
+      - 'a 188:* rwm' # USB serial devices (CP2102, CH340, ...), e.g. /dev/ttyUSB0
+      - 'a 166:* rwm' # USB serial devices (CDC ACM, e.g. XIAO), e.g. /dev/ttyACM0
+      # Not in ImSwitch's deployment: raw USB access for USB cameras (/dev/bus/usb/...);
+      # OpenPoints_installChain.md #8
+      - 'a 189:* rwm'
+    group_add:
+      - tty
+      - dialout
+      - video
+      - plugdev
+    environment:
+      # The instrument: a folder of configs/ in the image, or an absolute path to a mounted one
+      NEWSWITCH_CONFIG: ${NEWSWITCH_CONFIG:-cam-test}
+    restart: always
+
+volumes:
+  data:
