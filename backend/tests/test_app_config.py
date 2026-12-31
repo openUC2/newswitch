@@ -135,3 +135,16 @@ def test_the_old_settings_are_refused(tmp_path: Path, key: str, value: Any) -> N
     """A key that is no longer one of the description's is an error that names it, not ignored."""
     with pytest.raises(spec.SpecError, match=key):
         load_settings(str(edited(tmp_path, **{key: value})))
+
+
+def test_main_runs_the_instrument_its_config_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``--config`` wins over the environment, for whichever way it is served."""
+    import main
+    import main_fastapi
+
+    monkeypatch.setenv(CONFIG_ENV_VAR, "configs/cam-test")
+    monkeypatch.setattr(main_fastapi, "main", lambda: None)
+    main.main(["fastapi"])
+    assert load_settings().instrument == CONFIGS_DIR / "cam-test"
+    main.main(["fastapi", "--config", "configs/fake-microscope"])
+    assert load_settings().instrument == FAKE

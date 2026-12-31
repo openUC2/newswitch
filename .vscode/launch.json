@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "newswitch on a rig",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/main.py",
+      "args": ["${input:mode}", "--config", "configs/${input:rig}"],
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "justMyCode": false
+    },
+    {
+      "name": "newswitch on a twin (nothing real touched)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["optismall.simulate:create", "--factory", "--port", "8069"],
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "env": { "NEWSWITCH_CONFIG": "configs/${input:rig}" },
+      "justMyCode": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "rig",
+      "type": "promptString",
+      "description": "The folder in configs/",
+      "default": "frame-berry-muscle"
+    },
+    {
+      "id": "mode",
+      "type": "pickString",
+      "description": "Served to the newswitch frontend (fastapi), or as an arkitekt agent",
+      "options": ["fastapi", "arkitekt"],
+      "default": "fastapi"
+    }
+  ]
+}

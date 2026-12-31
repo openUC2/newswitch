@@ -13,6 +13,7 @@
 **/.vscode/*
 !**/.vscode/settings.json
 !**/.vscode/extensions.json
+!**/.vscode/launch.json
 # Personal Claude Code settings and notes
 .claude/
 
