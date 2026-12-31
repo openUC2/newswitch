@@ -125,7 +125,7 @@ def _node_map_problems(bus: UC2BusManager, nodes: list[UC2Node]) -> list[str]:
 async def _connected(bus: UC2BusManager, timeout: float) -> asyncio.Task[None]:
     task = asyncio.ensure_future(bus.abackground())
     for _ in range(int(timeout * 10)):
-        if bus.state.connected:
+        if bus.state.connected or bus.state.board is not None:  # one too old can be flashed
             return task
         if task.done():
             task.result()

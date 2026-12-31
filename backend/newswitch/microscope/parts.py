@@ -149,7 +149,7 @@ def bus_config(hardware: Hardware) -> UC2RestBusConfig | UC2CanBusConfig:
                 told["steps_per_deg_a"] = steps
             case StepperConfig(axis=axis, steps_per_um=steps):
                 told[f"steps_per_um_{axis.lower()}"] = steps
-            case TurretConfig(positions=dict(positions)) if board.transport == "canopen":
+            case TurretConfig(positions=dict(positions)):
                 told["objective_slot_positions_steps"] = tuple(
                     positions[slot] for slot in sorted(positions)
                 )

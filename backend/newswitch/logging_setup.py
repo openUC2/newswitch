@@ -15,22 +15,18 @@ logger of the ``newswitch`` tree, follows these levels and this file without any
 uc2_cam_py is such a library: `newswitch.managers.drivers.uc2.uc2_detector` hands each camera
 ``logging.getLogger("newswitch.camera.<name>")``, which also gets what its C++ core says, and its
 own logger ``uc2_cam_py`` has no handler. A library that attaches handlers of its own bypasses the
-levels; `route_to_root` takes them away (uvicorn, uc2rest). `log_prints` turns what a library
-prints into log records.
+levels; `route_to_root` takes them away (uvicorn).
 
 Not covered: what arkitekt's own command line (``arkitekt run ...``) sets up, uvicorn's reloader
 process under ``--reload``, warnings raised while the backend is imported (before this file is
-read), prints of libraries outside `log_prints`, native output.
+read), prints of libraries, native output.
 """
 
 from __future__ import annotations
 
-import contextlib
-import io
 import logging
 import logging.handlers
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
 
@@ -247,38 +243,10 @@ def _rotating_file_handler(path: Path) -> logging.Handler:
 def route_to_root(*names: str) -> None:
     """Take away the handlers of these loggers, so their records go through the root logger.
 
-    For libraries that attach handlers of their own (uvicorn, uc2rest), which would write
-    regardless of the levels set by `configure_logging`.
+    For libraries that attach handlers of their own (uvicorn), which would write regardless of the levels set by `configure_logging`.
     """
     for name in names:
         library_logger = logging.getLogger(name)
         for handler in list(library_logger.handlers):
             library_logger.removeHandler(handler)
         library_logger.propagate = True
-
-
-class _PrintsToLog(io.TextIOBase):
-    """Text stream that logs every non-empty line written to it."""
-
-    def __init__(self, target: logging.Logger, level: int) -> None:
-        """Log to `target` at `level`."""
-        self._target = target
-        self._level = level
-
-    def write(self, text: str) -> int:
-        """Log each non-empty line of `text`."""
-        for line in text.splitlines():
-            if line.strip():
-                self._target.log(self._level, "%s", line)
-        return len(text)
-
-
-@contextlib.contextmanager
-def log_prints(target: logging.Logger, level: int) -> Iterator[None]:
-    """Log what is printed inside the block instead of writing it to stdout.
-
-    `sys.stdout` is replaced for the whole process while the block runs, so prints of other
-    threads land in the log as well.
-    """
-    with contextlib.redirect_stdout(_PrintsToLog(target, level)):
-        yield

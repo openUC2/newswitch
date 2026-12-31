@@ -1,15 +1,18 @@
 """Tests for the Wave-1 UC2 additions: reconnect, objective, filter, autofocus."""
 
 import asyncio
+from typing import Any
 
 import pytest
 from optismall.twin.drivers import unwired
 from optismall.twin.uc2_bus import VirtualUC2Bus, VirtualUC2BusConfig
 
 from newswitch.instrument import spec
+from newswitch.instrument.options import TurretConfig
 from newswitch.managers.drivers.base import Driver
 from newswitch.managers.drivers.uc2.actuators import Turret, Wheel, WheelConfig
 from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfig
+from newswitch.managers.drivers.uc2.replies import ObjectiveStatus
 from newswitch.managers.services.values import Values
 from newswitch.models.uc2 import BusError
 from newswitch.reference import REFERENCE_INSTRUMENT
@@ -138,6 +141,51 @@ def test_a_turret_drives_the_bus_and_says_what_is_in_place() -> None:
 
         with pytest.raises(ValueError):
             values.set({"objective.slot": 99})
+
+
+def test_z_makes_room_before_the_turret_turns() -> None:
+    """With ``clear_z_um``, Z goes there first and then back; a lens that is in place already moves
+    nothing, and Z stays down when the turret does not arrive."""
+    import koil
+    from koil import unkoil
+
+    did: list[tuple[str, float]] = []
+
+    class Board(VirtualUC2Bus):
+        turret = 0
+
+        async def amove_axis(self, axis: str, position: float, **how: Any) -> None:  # noqa: ANN401
+            did.append((axis, position))
+            await super().amove_axis(axis, position, **how)
+
+        async def aobjective_move(self, slot: int) -> None:
+            if slot == 3:
+                raise RuntimeError("stuck")
+            did.append(("turret", slot))
+            self.turret = {1: 0, 2: 29000}[slot]
+
+        async def aobjective_home(self) -> None:
+            did.append(("turret", 0))
+
+        async def aobjective_status(self) -> ObjectiveStatus:
+            return ObjectiveStatus(position_steps=self.turret)
+
+    with koil.Koil():
+        bus = Board(state=UC2State(), config=VirtualUC2BusConfig(default_speed=1_000_000.0))
+        turret = Turret(bus, config=TurretConfig(positions={1: 0, 2: 29000}, clear_z_um=0))
+        unkoil(bus.amove_axis, "Z", 90, is_absolute=True)
+        did.clear()
+        turret.set(1, lambda _: None)
+        assert did == []
+        turret.set(2, lambda _: None)
+        assert did == [("Z", 0), ("turret", 2), ("Z", 90)]
+        did.clear()
+        turret.home(lambda _: None)
+        assert did == [("Z", 0), ("turret", 0), ("Z", 90)]
+        did.clear()
+        with pytest.raises(RuntimeError, match="stuck"):
+            turret.set(3, lambda _: None)
+        assert did == [("Z", 0)]
 
 
 def test_a_wheel_moves_its_axis() -> None:

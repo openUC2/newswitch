@@ -112,6 +112,24 @@ cd backend && uv sync --extra agent
 NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent   # extra args go to the agent, e.g. --url
 ```
 
+`backend/main.py` starts either, on the instrument a parameter names. No `just` and no docker are
+needed, and it can be run in a debugger:
+
+```bash
+cd backend
+uv run python main.py fastapi --config configs/frame-berry-muscle   # or arkitekt, or a path to a description
+```
+
+VS Code has the same under *Run and Debug* (`.vscode/launch.json`): "newswitch on a rig" and "newswitch on a
+twin", which touches no hardware. Both ask for the folder in `configs/`. The page comes from
+`cd frontend && yarn dev`.
+
+Two descriptions are of an openUC2 FRAME. In `frame-berry-muscle`, newswitch talks to the CAN master over
+USB (UC2-REST 0.3.0 or newer, and firmware with serial protocol 3 on every board). In `johannes-frame`, it
+talks to the satellites on the Pi's own CAN bus. For another FRAME, copy the one with the same wiring, and
+change the camera's serial number, the travel, the homing and the objectives. Start with
+`allow_motion: false` on the board: positions, the camera and the light work, and every motion is refused.
+
 The agent serves no HTTP routes: the files and the frame cache that
 `main_fastapi.py` serves (`/files/...`, `/cache/...`) are not reachable from Orkestrator yet. The agent is
 tested offline only, against a fake lovekit client; it has not been run against a real arkitekt

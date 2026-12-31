@@ -1541,7 +1541,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.17.0" },
     { name = "tifffile", specifier = ">=2026.1.28" },
     { name = "uc2-cam-py", marker = "python_full_version >= '3.12' and sys_platform == 'linux' and extra == 'camera'", git = "https://github.com/openUC2/UC2_cam_py.git?rev=ff8d1e1e868f9333bfd85a6f42c0cedec622ed90" },
-    { name = "uc2-rest", marker = "extra == 'uc2'", git = "https://github.com/openUC2/UC2-REST.git?rev=60f15bfc543baf41e46996cd149b298419de5eac" },
+    { name = "uc2-rest", marker = "extra == 'uc2'", specifier = ">=0.3.0" },
     { name = "uc2canopen", marker = "extra == 'uc2'", specifier = ">=0.2.0" },
     { name = "uvicorn", specifier = ">=0.40.0" },
     { name = "websockets", specifier = ">=15" },
@@ -2821,13 +2821,16 @@ dependencies = [
 
 [[package]]
 name = "uc2-rest"
-version = "0.0.0"
-source = { git = "https://github.com/openUC2/UC2-REST.git?rev=60f15bfc543baf41e46996cd149b298419de5eac#60f15bfc543baf41e46996cd149b298419de5eac" }
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pyserial" },
-    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3f/5d/5937005fda98787f993868a28ff03626b68fc2d730c58208086af3c23b10/uc2_rest-0.3.0.tar.gz", hash = "sha256:5e473a9c7a2a5cee141d49fbe6a421a96233e6494b0da9ad5f7ecb909ae60ee8", size = 89954, upload-time = "2026-12-30T21:58:14.106Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/66/35/5751f36f6a720f8f249271fc9836f6bba50b5a909564e39909bbc7d8a2f3/uc2_rest-0.3.0-py3-none-any.whl", hash = "sha256:3f6a80177daf964c63834ff7e4d0752e1948f89d03a35a12417b31bfb6a1ac21", size = 81276, upload-time = "2026-12-30T21:58:13.358Z" },
 ]
 
 [[package]]

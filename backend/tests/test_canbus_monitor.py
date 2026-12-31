@@ -7,7 +7,7 @@ from newswitch.tools.canbus import Decoder, ObjectType, node_names
 
 TYPES = {
     0x2000: ObjectType("motor_target_position", "i"),
-    0x2016: ObjectType("homing_status", "B"),
+    0x2010: ObjectType("homing_command", "B"),
     0x2500: ObjectType("firmware_version"),
 }
 
@@ -36,11 +36,11 @@ def test_a_write_and_its_answer_are_named_by_the_object() -> None:
 
 
 def test_a_read_answer_is_unpacked_as_its_type() -> None:
-    """A value is unpacked as the dictionary types it, and a homing status named."""
+    """A value is unpacked as the dictionary types it."""
     sdo = decoder()
-    assert sdo.decode(0x60D, frame("40 16 20 01 00 00 00 00")).text == "read homing_status[1]"
-    answer = sdo.decode(0x58D, frame("4f 16 20 01 02 00 00 00"))
-    assert answer.text == "homing_status[1] = 2 (done)"
+    assert sdo.decode(0x60D, frame("40 10 20 01 00 00 00 00")).text == "read homing_command[1]"
+    answer = sdo.decode(0x58D, frame("4f 10 20 01 02 00 00 00"))
+    assert answer.text == "homing_command[1] = 2"
 
 
 def test_a_segmented_read_is_shown_as_the_one_value_it_makes() -> None:
@@ -64,10 +64,13 @@ def test_an_abort_says_why() -> None:
 
 
 def test_a_motor_reports_its_position_other_nodes_their_bytes() -> None:
-    """A motor's TPDO1 is a position; a laser's is shown as it is."""
+    """A motor's TPDO1 is a position and the command it belongs to; a laser's is shown as it is. A
+    node with several motors sends one frame for each."""
     sdo = decoder()
-    motor = sdo.decode(0x18D, frame("00 fb ff ff 01 02 00 00"))
-    assert motor.periodic and motor.text == "at -1280 steps, running, homing done"
+    motor = sdo.decode(0x18D, frame("00 fb ff ff 01 11"))
+    assert motor.periodic and motor.text == "at -1280 steps, running, command 17 open"
+    third = sdo.decode(0x48D, frame("02 04 11 4d 00 fb ff ff"))
+    assert third.text == "motor 2 at -1280 steps, stopped, command 17 reached"
     laser = sdo.decode(0x194, frame("00 00 00 00 02 00 00 00"))
     assert laser.text == "00 00 00 00 02 00 00 00"
 
@@ -112,5 +115,6 @@ def test_the_firmwares_objects_are_named_and_typed() -> None:
     types = object_types()
     assert types[0x2000] == ObjectType("motor_target_position", "i")
     assert types[0x2500].name == "firmware_version" and types[0x2500].fmt is None
+    assert types[0x200F].name == "motor_command_id" and types[0x250B].name == "protocol"
     assert types[0x260F].name == "galvo_camera_trigger_mode"  # not its deprecated alias
     assert types[0x1017].name == "heartbeat_time"

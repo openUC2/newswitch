@@ -17,7 +17,6 @@ from newswitch.logging_setup import (
     configure_logging,
     console,
     log_file,
-    log_prints,
     route_to_root,
     setup_logging,
 )
@@ -177,18 +176,6 @@ def test_route_to_root() -> None:
 
     assert library_logger.handlers == []
     assert library_logger.propagate is True
-
-
-def test_log_prints(caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture) -> None:
-    """Every non-empty printed line becomes a record; nothing reaches stdout."""
-    caplog.set_level(logging.DEBUG, logger="test.prints")
-    with log_prints(logging.getLogger("test.prints"), logging.DEBUG):
-        print({1: [], 2: []})  # noqa: T201 - what a library would print
-        print("two\nlines")  # noqa: T201
-
-    assert [record.getMessage() for record in caplog.records] == ["{1: [], 2: []}", "two", "lines"]
-    assert all(record.levelno == logging.DEBUG for record in caplog.records)
-    assert capsys.readouterr().out == ""
 
 
 # --- the console loggers: what a command-line tool reports

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 
-from newswitch.managers.drivers.uc2.actuators import Stepper
+from newswitch.managers.drivers.uc2.actuators import Stepper, Turret
 from newswitch.managers.protocols.uc2 import UC2BusManager
 from newswitch.managers.services.values import Values
 from newswitch.models.uc2 import (
@@ -19,6 +19,7 @@ from newswitch.models.uc2 import (
     EStopChanged,
     MotionDone,
     NodeSeen,
+    ObjectiveInPlace,
     PositionUpdate,
     UC2Event,
 )
@@ -33,6 +34,10 @@ def apply_uc2_event(event: UC2Event, values: Values, uc2_state: UC2State) -> Non
         for name, driver in values.drivers.items():
             if isinstance(driver, Stepper) and driver.config.axis == event.axis.upper():
                 values.stepped(name, event.position)
+    elif isinstance(event, ObjectiveInPlace):
+        for name, driver in values.drivers.items():
+            if isinstance(driver, Turret):
+                values.stepped(name, event.slot)
     elif isinstance(event, EStopChanged):
         uc2_state.estop_active = event.active
     elif isinstance(event, NodeSeen):

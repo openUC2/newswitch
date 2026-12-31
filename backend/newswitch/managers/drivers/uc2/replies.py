@@ -1,7 +1,7 @@
-"""What a UC2 board answers, as pydantic models: the keys of its firmware's JSON that are read here.
+"""What a UC2 board answers, as pydantic models: the keys of its firmware's JSON that are read here
+(uc2-esp32 ``DOCS/SERIAL_PROTOCOL.md``).
 
-A board is asked over a serial line that also carries its log, by a firmware older or newer than
-this: what it adds is passed over, what it leaves out has a default, and what makes no sense is
+What a firmware adds is passed over, what it leaves out has a default, and what makes no sense is
 said and dropped (`accept`) rather than ending the link.
 """
 
@@ -11,7 +11,7 @@ import logging
 from collections.abc import Iterator, Mapping
 from typing import Annotated, Any, TypeVar
 
-from pydantic import BeforeValidator, Field, ValidationError
+from pydantic import AliasChoices, BeforeValidator, Field, ValidationError
 
 from newswitch.instrument.errors import problems_of
 from newswitch.instrument.records import Reply
@@ -51,75 +51,40 @@ class Scan(Reply):
 class BoardState(Reply):
     """What the board on the port says of itself (``/state_get``)."""
 
-    name: Text = Field(default="", alias="identifier_name")
-    version: Text = Field(default="", alias="identifier_version")
-    id: Text = Field(default="", alias="identifier_id")
-    image: Text = Field(default="", alias="identifier_image")
-    date: Text = Field(default="", alias="identifier_date")
-    pindef: Text = ""
+    firmware: Text = ""
+    image: Text
+    board: Text = ""
     mac: Text = ""
 
 
 class StepperPosition(Reply):
-    """Where one motor says it is, in steps."""
+    """Where a motor is, in steps."""
 
-    stepper: int = Field(default=-1, alias="stepperid")
-    position: float | None = None
+    stepper: int = Field(alias="stepperid")
+    position: float
 
 
 class Positions(Reply):
-    """Where every motor says it is (``/motor_get``)."""
+    """What the board says by itself 5 times a second while motors move, whoever moves them, and
+    once when they rest (event ``position``)."""
 
-    steppers: tuple[StepperPosition, ...]
-
-
-class MotorReply(Reply):
-    """The answer to ``/motor_get``."""
-
-    motor: Positions
-
-
-class Homed(Reply):
-    """How far the homing of one motor is. Firmware names the motor by its number (``stepperid``,
-    or ``axis``) or by its letter, and says ``isDone``, ``isHomed`` or a phase (``state``)."""
-
-    stepper: int | None = Field(default=None, alias="stepperid")
-    axis: Text = ""
-    is_done: Flag | None = Field(default=None, alias="isDone")
-    is_homed: Flag | None = Field(default=None, alias="isHomed")
-    state: int = 1
-
-    @property
-    def letter(self) -> str | None:
-        """The axis, as newswitch names it; None: the answer names none there is."""
-        if self.stepper is not None:
-            return STEPPER_ID_TO_AXIS.get(self.stepper)
-        if self.axis.isdigit():
-            return STEPPER_ID_TO_AXIS.get(int(self.axis))
-        return self.axis.upper() if self.axis.upper() in STEPPER_ID_TO_AXIS.values() else None
-
-    @property
-    def phase(self) -> int:
-        """1: it goes on, 2: it is done, 3: it failed (`newswitch.models.uc2.HomingChanged`)."""
-        done = self.is_homed if self.is_done is None else self.is_done
-        if done is None:
-            return self.state
-        return 2 if done else 1
+    steppers: tuple[StepperPosition, ...] = ()
 
 
 class EmergencyStop(Reply):
-    """The emergency stop: pressed, unless it says it is not."""
+    """The emergency stop: pressed, unless it says it is not. The board's own (event ``estop``), or the
+    one at the GPIO node (event ``gpio``)."""
 
-    active: Flag = True
+    active: Flag = Field(default=True, validation_alias=AliasChoices("active", "estop"))
 
 
 class GalvoFlags(Reply):
     """The galvo's status word, decoded."""
 
     raw: int = 0
-    moving: Flag = False
-    scan_active: Flag = False
-    scan_complete: Flag = False
+    moving: Flag = Field(default=False, alias="running")
+    scan_active: Flag = Field(default=False, alias="scanActive")
+    scan_complete: Flag = Field(default=False, alias="scanComplete")
     error: Flag = False
 
 
@@ -169,31 +134,4 @@ def scan_of(reply: Any) -> Scan:  # noqa: ANN401
 
 def board_state_of(reply: Any) -> BoardState | None:  # noqa: ANN401
     """What a ``/state_get`` reply says the board is; None if it says nothing of itself."""
-    for found in _mappings(reply):
-        state = found.get("state", found)
-        if isinstance(state, Mapping) and any(str(k).startswith("identifier_") for k in state):
-            return accept(BoardState, state)
-    return None
-
-
-def homings_of(data: Any) -> Iterator[Homed]:  # noqa: ANN401 - whatever came over the line
-    """The motors a ``home`` message is about: one, or those under ``steppers``."""
-    found = data.get("steppers", data) if isinstance(data, Mapping) else data
-    for one in found if isinstance(found, list) else [found]:
-        homed = accept(Homed, one)
-        if homed is not None:
-            yield homed
-
-
-def positions_of(answer: Any) -> dict[str, float]:  # noqa: ANN401 - likewise
-    """Axis -> steps, from UC2-REST's answer to ``/motor_get``: a list of messages, or a text when
-    the board did not answer. Empty when no position is in it."""
-    for message in answer if isinstance(answer, list) else []:
-        if isinstance(message, Mapping) and "motor" in message:
-            reply = accept(MotorReply, message)
-            return {
-                STEPPER_ID_TO_AXIS[one.stepper]: one.position
-                for one in (() if reply is None else reply.motor.steppers)
-                if one.stepper in STEPPER_ID_TO_AXIS and one.position is not None
-            }
-    return {}
+    return accept(BoardState, reply) if isinstance(reply, Mapping) and "image" in reply else None

@@ -2,7 +2,7 @@
 
     NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just agent --url <server>  # app.py
     NEWSWITCH_CONFIG=configs/fake-microscope/microscope.yml just dev                   # main_fastapi.py
-    uv run python main.py [arkitekt | fastapi]
+    uv run python main.py [arkitekt | fastapi] [--config configs/<name>]
 
 newswitch is an arkitekt app (``app.py``), which Orkestrator shows: the standard way to run it. The
 same app can be served by FastAPI to the newswitch frontend instead (``main_fastapi.py``). Both
@@ -31,6 +31,9 @@ microscope (auth, routes, streams, mikro, the UI) is `newswitch.infra`; the rest
 """
 
 import argparse
+import os
+
+from newswitch.settings import CONFIG_ENV_VAR
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -43,7 +46,13 @@ def main(argv: list[str] | None = None) -> None:
         choices=["arkitekt", "fastapi"],
         help="how to serve newswitch (default: arkitekt)",
     )
+    parser.add_argument(
+        "--config",
+        help=f"the instrument to run: configs/<name>, or a path (default: ${CONFIG_ENV_VAR})",
+    )
     args = parser.parse_args(argv)
+    if args.config is not None:
+        os.environ[CONFIG_ENV_VAR] = args.config
     if args.mode == "fastapi":
         import main_fastapi
 

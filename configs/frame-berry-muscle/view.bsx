@@ -1,0 +1,20 @@
+<Blok kind="agent" context="panel" catalog="newswitch">
+<div className="flex h-full w-full gap-3 overflow-hidden p-3">
+<ScrollArea className="h-full w-[400px] shrink-0">
+<div className="flex flex-col gap-3 pb-3 pr-3">
+    <SourceControl />
+    <SwapsControl />
+    <MoveControl className="locked:opacity-60" />
+    <DetectorControl className="locked:opacity-60" />
+</div>
+</ScrollArea>
+<div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-border/60 bg-background">
+    <LiveView className="h-full w-full past:opacity-40" />
+    <div className="absolute bottom-4 right-4 z-10 flex gap-1 rounded-full border border-border/60 bg-card/80 p-1 backdrop-blur past:hidden">
+        <Button icon="play" size="sm" variant="ghost" className="rounded-full" onClick={self.start_live_view()}>Live</Button>
+        <Button icon="square" size="sm" variant="ghost" className="rounded-full" onClick={self.stop_live_view()}>Stop</Button>
+        <Button icon="camera" size="sm" variant="ghost" className="rounded-full" onClick={self.capture_image()}>Snap</Button>
+    </div>
+</div>
+</div>
+</Blok>

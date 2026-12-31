@@ -23,6 +23,7 @@ from .uc2 import (
     HomingChanged,
     MotionDone,
     NodeSeen,
+    ObjectiveInPlace,
     PositionUpdate,
     UC2Event,
 )
@@ -59,6 +60,7 @@ __all__ = [
     "MotionDone",
     "MoveValue",
     "NodeSeen",
+    "ObjectiveInPlace",
     "OpticalChannel",
     "PositionOrder",
     "PositionUpdate",
