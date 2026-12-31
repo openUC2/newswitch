@@ -84,6 +84,20 @@ class BusError:
     message: str
 
 
+@dataclass(frozen=True)
+class ObjectiveInPlace:
+    """The objective changer stands at one of its slots."""
+
+    slot: int
+
+
 UC2Event = (
-    PositionUpdate | MotionDone | HomingChanged | EStopChanged | ButtonPressed | NodeSeen | BusError
+    PositionUpdate
+    | MotionDone
+    | HomingChanged
+    | EStopChanged
+    | ButtonPressed
+    | NodeSeen
+    | BusError
+    | ObjectiveInPlace
 )

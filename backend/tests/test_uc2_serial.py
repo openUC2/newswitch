@@ -19,6 +19,7 @@ from newswitch.models.uc2 import (
     EStopChanged,
     HomingChanged,
     MotionDone,
+    ObjectiveInPlace,
     PositionUpdate,
     UC2Event,
 )
@@ -300,5 +301,20 @@ def test_the_objective_changer_is_axis_a() -> None:
         assert homing["home"]["steppers"][0]["direction"] == -1
         assert "endstoppolarity" not in homing["home"]["steppers"][0]
         assert (await bus.aobjective_status()).slot == 1
+
+    run(scenario, changer, objective_slot_positions_steps=[100, 700])
+
+
+def test_the_board_says_which_objective_is_in_place() -> None:
+    """From the start on: whoever turned the changer before, newswitch does not guess."""
+    changer = SimulatedBoard()
+    changer.axes[0].position = 700
+
+    async def scenario(bus: UC2RestBus, board: SimulatedBoard, events: list[UC2Event]) -> None:
+        await until(lambda: of(events, ObjectiveInPlace))
+        await bus.amove_axis("A", 400, is_absolute=True)  # between two slots
+        await bus.amove_axis("A", 100, is_absolute=True)
+        await until(lambda: len(of(events, ObjectiveInPlace)) == 2)
+        assert [event.slot for event in of(events, ObjectiveInPlace)] == [2, 1]
 
     run(scenario, changer, objective_slot_positions_steps=[100, 700])

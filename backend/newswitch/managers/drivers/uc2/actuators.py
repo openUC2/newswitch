@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from arkitekt import Task
@@ -160,19 +161,42 @@ class Wheel(_OneAtATime):
 class Turret(_OneAtATime):
     """A swap by the board's objective changer, which homes to its first slot."""
 
-    def __init__(self, bus: UC2BusManager, first: Any = 1) -> None:  # noqa: ANN401 - a slot
+    def __init__(
+        self,
+        bus: UC2BusManager,
+        first: Any = 1,  # noqa: ANN401 - a slot
+        config: TurretConfig | None = None,
+    ) -> None:
         """A turret on `bus`, whose first slot is `first`."""
         self.bus = bus
         self.first = first
+        self.config = config or TurretConfig()
+
+    @contextmanager
+    def _z_clear(self) -> Iterator[None]:
+        """Axis Z where no lens touches the sample holder, then back. It stays there when the
+        turret does not arrive."""
+        clear = self.config.clear_z_um
+        if clear is None:
+            yield
+            return
+        at = unkoil(self.bus.aget_position, "Z")
+        unkoil(self.bus.amove_axis, "Z", clear, is_absolute=True)
+        yield
+        unkoil(self.bus.amove_axis, "Z", at, is_absolute=True)
 
     def set(self, value: Any, report: Report, task: Task | None = None) -> None:  # noqa: ANN401
-        """Change to the slot."""
-        unkoil(self.bus.aobjective_move, value)
+        """Change to the slot; where it is there already, Z need not make room."""
+        there = (self.config.positions or {}).get(value)
+        if there is None or unkoil(self.bus.aobjective_status).position_steps != there:
+            with self._z_clear():
+                unkoil(self.bus.aobjective_move, value)
         report(value)
 
     def home(self, report: Report, task: Task | None = None) -> None:
         """Home the changer, which leaves it at its first slot."""
-        unkoil(self.bus.aobjective_home)
+        with self._z_clear():
+            unkoil(self.bus.aobjective_home)
         report(self.first)
 
 
@@ -209,7 +233,7 @@ def _turret(variable: Variable, options: TurretConfig, context: Context) -> Driv
     # Where each slot is, in steps, is the board's to know: the bus is built with them.
     if not isinstance(variable, Swap):
         raise TypeError("a turret swaps: its variable is a slot")
-    return Turret(_bus(context), min(variable.slots))
+    return Turret(_bus(context), min(variable.slots), options)
 
 
 register_driver("uc2.stepper", _stepper, StepperConfig)

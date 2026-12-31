@@ -211,6 +211,9 @@ class TurretConfig(DriverOptions):
 
     positions: dict[StrictInt, StrictInt] | None = None
     """Where each slot is, in steps."""
+    clear_z_um: Number | None = None
+    """Where axis Z goes before the changer turns, so that no lens touches the sample holder; then
+    it goes back. None: Z stays where it is."""
 
 
 _drivers: dict[str, type[DriverOptions]] = {

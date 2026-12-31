@@ -14,7 +14,14 @@ from newswitch.managers.drivers.uc2.canopen_bus import UC2CanBus, UC2CanBusConfi
 from newswitch.managers.drivers.uc2.dispatch import apply_uc2_event
 from newswitch.managers.protocols.uc2 import UC2BusManager
 from newswitch.managers.services.values import Values
-from newswitch.models.uc2 import BusError, EStopChanged, MotionDone, NodeSeen, PositionUpdate
+from newswitch.models.uc2 import (
+    BusError,
+    EStopChanged,
+    MotionDone,
+    NodeSeen,
+    ObjectiveInPlace,
+    PositionUpdate,
+)
 from newswitch.reference import REFERENCE_INSTRUMENT
 from newswitch.states.uc2 import UC2State
 from newswitch.states.values import MoveState, SourceState, SwapState, TuneState
@@ -148,7 +155,7 @@ def test_what_moved_by_itself_reaches_the_optics() -> None:
 
 
 def test_homing_the_objective_changer_says_where_it_is_now() -> None:
-    """Its first slot, whichever it was on: the board does not report it."""
+    """Its first slot, whichever the board said it was on."""
     bus = make_virtual_bus()
     values = Values(
         spec.load(REFERENCE_INSTRUMENT),
@@ -160,7 +167,8 @@ def test_homing_the_objective_changer_says_where_it_is_now() -> None:
         unwired=unwired,
     )
     assert "objective.slot" in values.swap_state.homes
-    values.stepped("objective.slot", 2)
+    apply_uc2_event(ObjectiveInPlace(2), values, UC2State())
+    assert values.swap_state.swaps["objective"]["slot"].current == 2
     with Koil():
         home_objective(values, "objective.slot")
     assert values.swap_state.swaps["objective"]["slot"].current == 1

@@ -37,6 +37,7 @@ from newswitch.models.uc2 import (
     EStopChanged,
     HomingChanged,
     MotionDone,
+    ObjectiveInPlace,
     PositionUpdate,
     UC2Event,
     UC2Node,
@@ -165,8 +166,15 @@ class UC2RestBus:
         for stepper, at in steps.items():
             axis = STEPPER_ID_TO_AXIS.get(stepper)
             if axis is not None and at is not None and self._steps.get(axis) != at:
-                self._steps[axis] = at
+                self._stands(axis, at)
                 self._broker.publish(PositionUpdate(axis=axis, position=self.to_units(axis, at)))
+
+    def _stands(self, axis: str, at: float) -> None:
+        """Note where an axis is, in steps; for A, publish the objective that this puts in place."""
+        self._steps[axis] = at
+        if axis == "A" and at in (slots := self.config.objective_slot_positions_steps):
+            self._objective_slot = slots.index(int(at)) + 1
+            self._broker.publish(ObjectiveInPlace(self._objective_slot))
 
     async def _connect_and_pump(self) -> None:
         """One connection lifetime: open the serial link, translate events until failure."""
@@ -341,7 +349,7 @@ class UC2RestBus:
         stepper = AXIS_TO_STEPPER_ID[axis.upper()]
         steps = move.positions.get(stepper)
         if steps is not None:
-            self._steps[axis.upper()] = steps
+            self._stands(axis.upper(), steps)
             self._broker.publish(MotionDone(axis=axis.upper(), position=self.to_units(axis, steps)))
         if move.end != "reached":
             why = PROBLEMS.get(move.end) or move.result.get("message") or "its board gave up"
