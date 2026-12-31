@@ -27,7 +27,7 @@ from newswitch.managers.drivers.uc2.replies import (
     EmergencyStop,
     GalvoFlags,
     ObjectiveStatus,
-    StepperPosition,
+    Positions,
     accept,
     scan_of,
 )
@@ -85,9 +85,7 @@ class UC2RestBus:
         self._client: AsyncUC2Client | None = None
         self._answered = asyncio.Event()  # by a board: connected to, or too old for that
         self._outdated: UC2Node | None = None  # that board, which can only be flashed
-        self._steps: dict[str, float] = {}  # where each axis was when the board was asked last
-        self._moving = 0  # how many motions run
-        self._follower: asyncio.Task[None] | None = None  # asks for positions while they do
+        self._steps: dict[str, float] = {}  # where the board last said each axis is
         self._updating = False  # a CAN node is sent an image: UC2-REST has the port for itself
         self._objective_slot = 1
         self._port: str | None = None  # the port the board answered on
@@ -170,29 +168,6 @@ class UC2RestBus:
                 self._steps[axis] = at
                 self._broker.publish(PositionUpdate(axis=axis, position=self.to_units(axis, at)))
 
-    @asynccontextmanager
-    async def _followed(self, client: AsyncUC2Client) -> AsyncIterator[None]:
-        """While a motion runs, ask the board where its axes are: it does not say so by itself."""
-
-        async def follow() -> None:
-            while self._moving:
-                await asyncio.sleep(self.config.position_update_min_interval_s)
-                try:
-                    steps = await client.get_positions()
-                except Exception as exc:  # noqa: BLE001 - the motion itself says what is wrong
-                    logger.debug("no positions: %s", exc)
-                    continue
-                if self._moving:  # else they may be from before the end
-                    self._publish_steps(steps)
-
-        self._moving += 1
-        if self._follower is None or self._follower.done():
-            self._follower = asyncio.ensure_future(follow())
-        try:
-            yield
-        finally:
-            self._moving -= 1
-
     async def _connect_and_pump(self) -> None:
         """One connection lifetime: open the serial link, translate events until failure."""
         try:
@@ -263,9 +238,8 @@ class UC2RestBus:
         """Publish what the board says unasked."""
         match event["event"]:
             case "position":
-                found = accept(StepperPosition, event)
-                if found is not None:
-                    self._publish_steps({found.stepper: found.position})
+                found = accept(Positions, event) or Positions()
+                self._publish_steps({at.stepper: at.position for at in found.steppers})
             case "estop" | "gpio":
                 # One that makes no sense counts as pressed.
                 active = (accept(EmergencyStop, event) or EmergencyStop()).active
@@ -358,12 +332,11 @@ class UC2RestBus:
             TimeoutError: It is not over after its timeout.
             uc2rest.UC2Error: The board refused the motion, or does not answer any more.
         """
-        async with self._followed(client):
-            try:
-                move = await motion
-            except TimeoutError:
-                await client.stop(axis=axis.upper())
-                raise
+        try:
+            move = await motion
+        except TimeoutError:
+            await client.stop(axis=axis.upper())
+            raise
         stepper = AXIS_TO_STEPPER_ID[axis.upper()]
         steps = move.positions.get(stepper)
         if steps is not None:

@@ -89,18 +89,17 @@ def test_a_move_is_over_where_the_board_says_it_ended() -> None:
 
 
 def test_a_moving_axis_says_where_it_is() -> None:
-    """The board is asked for it, as long as something moves and no longer."""
+    """The board does so by itself, also for a motor that something else moves: it is never asked."""
 
     async def scenario(bus: UC2RestBus, board: SimulatedBoard, events: list[UC2Event]) -> None:
-        await bus.amove_axis("X", 500, is_absolute=True, speed=1000)
-        on_the_way = [e.position for e in of(events, PositionUpdate) if 0 < e.position < 500]
-        assert len(on_the_way) >= 2 and on_the_way == sorted(on_the_way)
-        await until(lambda: bus._follower is not None and bus._follower.done())
+        await until(lambda: bus.state.connected)
         asked = len(sent(board, "/motor_get"))
-        await asyncio.sleep(0.3)
+        await bus.amove_axis("X", 1000, is_absolute=True, speed=1000)
+        on_the_way = [e.position for e in of(events, PositionUpdate) if 0 < e.position < 1000]
+        assert len(on_the_way) >= 3 and on_the_way == sorted(on_the_way)
         assert len(sent(board, "/motor_get")) == asked
 
-    run(scenario, position_update_min_interval_s=0.05)
+    run(scenario)
 
 
 def test_a_move_into_an_end_switch_did_not_get_there() -> None:

@@ -107,9 +107,6 @@ class UC2RestBusConfig(BusOptions):
     require_master: StrictBool = False
     home_direction: Literal[-1, 1] = 1
     home_timeout_s: PositiveNumber = 30.0
-    position_update_min_interval_s: Annotated[Number, Field(ge=0)] = 0.1
-    """How long to wait before the board is asked again where its axes are, while one moves: it
-    does not say so by itself."""
 
     @property
     def home_limit_ms(self) -> int:

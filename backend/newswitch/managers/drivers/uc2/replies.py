@@ -58,10 +58,17 @@ class BoardState(Reply):
 
 
 class StepperPosition(Reply):
-    """Where a motor came to rest that the host did not move, in steps (event ``position``)."""
+    """Where a motor is, in steps."""
 
     stepper: int = Field(alias="stepperid")
     position: float
+
+
+class Positions(Reply):
+    """What the board says by itself 5 times a second while motors move, whoever moves them, and
+    once when they rest (event ``position``)."""
+
+    steppers: tuple[StepperPosition, ...] = ()
 
 
 class EmergencyStop(Reply):

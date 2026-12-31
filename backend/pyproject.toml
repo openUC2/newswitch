@@ -39,10 +39,9 @@ dependencies = [
 types = [
     "annotated-types>=0.5.0",
 ]
-# Real openUC2 hardware transports. No release of UC2-REST speaks serial protocol 3 yet,
-# so use the revision of its branch feat/protocol-3 that newswitch was tested with.
+# Real openUC2 hardware transports. UC2-REST speaks serial protocol 3 since 0.3.0.
 uc2 = [
-    "uc2-rest @ git+https://github.com/openUC2/UC2-REST.git@e60049137c3867cf35c0b294c1093d79815d3559",
+    "uc2-rest>=0.3.0",
     "uc2canopen>=0.2.0",
     # Flashing (newswitch.managers.drivers.uc2.firmware): esptool for the USB board, python-canopen for
     # reading node identities and updating satellites directly on socketcan (segmented/block SDO).
