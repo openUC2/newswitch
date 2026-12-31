@@ -207,29 +207,28 @@ class UC2RestBus:
             self._answered.set()
             raise RuntimeError(self.state.last_error) from exc
 
-        self._client = client
-        self._outdated = None
-        self._port = client.sync.serial.serialport or self._port
-        self.state.connected = True
-        self.state.transport = "rest"
-        self.state.firmware = str(client.sync.serial.info.get("firmware") or "")
-        self._answered.set()
-        logger.info("UC2 serial bus connected (port=%s)", self._port)
-        for node in client.sync.outdated_nodes:
-            self.state.last_error = (
-                f"the firmware of node {node['canId']} does not speak serial protocol 3: the board "
-                "moves none of its motors. Flash it (just uc2 flash)"
-            )
-            self._broker.publish(BusError(message=self.state.last_error))
-
         async def translate() -> None:
-            # The board says it by itself only once something moves.
-            self._publish_steps(await client.get_positions())
             async for event in client.events():
                 self._translate(event)
 
-        events = asyncio.ensure_future(translate())
+        events = asyncio.ensure_future(translate())  # from here on nothing the board says is lost
         try:
+            # The board says where it stands by itself only once something moves.
+            self._publish_steps(await client.get_positions())
+            self._client = client
+            self._outdated = None
+            self._port = client.sync.serial.serialport or self._port
+            self.state.connected = True
+            self.state.transport = "rest"
+            self.state.firmware = str(client.sync.serial.info.get("firmware") or "")
+            self._answered.set()
+            logger.info("UC2 serial bus connected (port=%s)", self._port)
+            for node in client.sync.outdated_nodes:
+                self.state.last_error = (
+                    f"the firmware of node {node['canId']} does not speak serial protocol 3: the "
+                    "board moves none of its motors. Flash it (just uc2 flash)"
+                )
+                self._broker.publish(BusError(message=self.state.last_error))
             while not events.done():
                 await asyncio.wait([events], timeout=LINK_CHECK_S)
                 if not client.is_connected and not self._updating:  # UC2-REST does not reconnect

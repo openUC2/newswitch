@@ -312,9 +312,11 @@ def test_the_board_says_which_objective_is_in_place() -> None:
 
     async def scenario(bus: UC2RestBus, board: SimulatedBoard, events: list[UC2Event]) -> None:
         await until(lambda: of(events, ObjectiveInPlace))
+        assert of(events, ObjectiveInPlace) == [ObjectiveInPlace(slot=2)]
         await bus.amove_axis("A", 400, is_absolute=True)  # between two slots
         await bus.amove_axis("A", 100, is_absolute=True)
-        await until(lambda: len(of(events, ObjectiveInPlace)) == 2)
-        assert [event.slot for event in of(events, ObjectiveInPlace)] == [2, 1]
+        await until(lambda: of(events, ObjectiveInPlace)[-1].slot == 1)
+        # It may say so twice, on the way and at the end; between the slots it says nothing.
+        assert {event.slot for event in of(events, ObjectiveInPlace)[1:]} == {1}
 
     run(scenario, changer, objective_slot_positions_steps=[100, 700])
