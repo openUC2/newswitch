@@ -88,6 +88,17 @@ def test_a_move_is_over_where_the_board_says_it_ended() -> None:
     run(scenario)
 
 
+def test_where_the_axes_are_is_known_before_anything_moves() -> None:
+    """The board is asked once it is connected: a move by some way starts from there."""
+    parked = SimulatedBoard()
+    parked.axes[1].position = 900
+
+    async def scenario(bus: UC2RestBus, board: SimulatedBoard, events: list[UC2Event]) -> None:
+        await until(lambda: PositionUpdate(axis="X", position=450) in events)
+
+    run(scenario, parked)
+
+
 def test_a_moving_axis_says_where_it_is() -> None:
     """The board does so by itself, also for a motor that something else moves: it is never asked."""
 

@@ -215,7 +215,8 @@ class UC2RestBus:
             self._broker.publish(BusError(message=self.state.last_error))
 
         async def translate() -> None:
-            self._publish_steps(client.sync.motor.position)
+            # The board says it by itself only once something moves.
+            self._publish_steps(await client.get_positions())
             async for event in client.events():
                 self._translate(event)
 
